@@ -671,8 +671,10 @@ The answer is nil, without calling THUNK, if there is no emacsclient to reach it
                      (let* ((process-environment environment)
                             (hook (make-process :name "hook" :connection-type 'pipe
                                                 :command (list "sh" "-c" ponteggio-garzone-hook-command))))
-                       (process-send-string hook json)
-                       (process-send-eof hook)
+                       ;; Outside a tile the hook ends without reading: it may be gone already.
+                       (ignore-errors
+                         (process-send-string hook json)
+                         (process-send-eof hook))
                        (ponteggio-test--until (lambda () (not (process-live-p hook))))
                        (process-exit-status hook)))))
          (should (equal (funcall tell (ponteggio-garzone--environment "token-1")
