@@ -9,14 +9,17 @@
 ;; The door of the package: it requires the parts, so that (require 'ponteggio) is enough.
 ;;
 ;; - `ponteggio-pontata': tiles on a frame, read, arranged and applied
+;; - `ponteggio-garzone': who works in a tile, its events and its state
 ;;
 ;; The commands are `ponteggio-add', `ponteggio-remove', `ponteggio-show', `ponteggio-back' and
-;; `ponteggio-arrange'; `ponteggio-command-map' has them, to bind to a prefix, and
-;; `ponteggio-mode' shows the pontata in the mode line.
+;; `ponteggio-arrange' for the tiles, `ponteggio-garzone' to open one with an agent in it, and
+;; `ponteggio-next' to go to the one that waits.  `ponteggio-command-map' has them, to bind to
+;; a prefix, and `ponteggio-mode' shows the pontata in the mode line.
 
 ;;; Code:
 
 (require 'ponteggio-pontata)
+(require 'ponteggio-garzone)
 
 (provide 'ponteggio)
 ;;; ponteggio.el ends here

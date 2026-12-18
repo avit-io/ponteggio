@@ -1,7 +1,8 @@
 ;;; ponteggio-test.el --- The laws of Ponteggio, as tests  -*- lexical-binding: t; -*-
 
 ;;; Commentary:
-;; The laws of arranging and of the layouts are checked on values, without a frame.  The laws
+;; The laws of arranging, of the layouts, of the events and of the state are checked on values,
+;; without a frame and without an agent.  The laws
 ;; of the effect want a frame that can be split: `ponteggio-test--frame' gives the one of the
 ;; batch a size, and on a frame that is too small those tests are skipped, not passed.
 ;;   emacs --batch -Q -L lisp -L ../sinopia/lisp -l ../sinopia/tools/good-parts.el \
@@ -11,8 +12,10 @@
 
 (require 'ert)
 (require 'seq)
+(require 'server)
 (require 'sinopia-law)
 (require 'sinopia-sum)
+(require 'sinopia-codec)
 (require 'ponteggio)
 
 (defconst ponteggio-test--root
@@ -22,9 +25,15 @@
 ;;;; Tiles and layouts: values
 
 (ert-deftest ponteggio-tile-is-a-list-and-refuses-what-is-not-one ()
-  (should (equal (ponteggio-tile "a" 80) '(tile "a" 80)))
+  (should (equal (ponteggio-tile "a" 80) '(tile "a" 80 (buffer))))
+  (should (equal (ponteggio-tile "a" 80 (ponteggio-what-garzone '("claude") "/work/api/"))
+                 '(tile "a" 80 (garzone ("claude") "/work/api/"))))
   (should-error (ponteggio-tile "a" 0) :type 'wrong-type-argument)
-  (should-error (ponteggio-tile 'a 80) :type 'wrong-type-argument))
+  (should-error (ponteggio-tile 'a 80) :type 'wrong-type-argument)
+  (should-error (ponteggio-tile "a" 80 '(terminal)) :type 'wrong-type-argument))
+
+;; What a tile is, and the state of who works in it: two sums, and their laws.
+(seq-do #'sinopia-law-ert (seq-mapcat #'sinopia-card-laws (list ponteggio-what ponteggio-state)))
 
 ;; The card of the layouts: its laws are not written, they are asked for.
 (seq-do #'sinopia-law-ert (sinopia-card-laws ponteggio-layout))
@@ -111,7 +120,7 @@
 
 (defun ponteggio-test--needs (tiles)
   "The columns that TILES need, in their order."
-  (seq-map (pcase-lambda (`(tile ,_ ,needs)) needs) tiles))
+  (seq-map (pcase-lambda (`(tile ,_ ,needs . ,_)) needs) tiles))
 
 (defconst ponteggio-test-arrange-laws
   (list
@@ -173,13 +182,13 @@
   (let ((tiles (list (ponteggio-tile "a" 80) (ponteggio-tile "b" 80) (ponteggio-tile "c" 80))))
     ;; Two fit in 200 columns, and share the 40 that are left; the third waits.
     (should (equal (ponteggio-pontata-arrange '(200 50) tiles)
-                   '((row ((leaf "a" 100 50) (leaf "b" 100 50))) (tile "c" 80))))
+                   '((row ((leaf "a" 100 50) (leaf "b" 100 50))) (tile "c" 80 (buffer)))))
     ;; An odd column goes to the first.
     (should (equal (ponteggio-pontata-arrange '(161 50) tiles)
-                   '((row ((leaf "a" 81 50) (leaf "b" 80 50))) (tile "c" 80))))
+                   '((row ((leaf "a" 81 50) (leaf "b" 80 50))) (tile "c" 80 (buffer)))))
     ;; A tile alone has the frame, also one that is too narrow for it.
     (should (equal (ponteggio-pontata-arrange '(60 20) tiles)
-                   '((leaf "a" 60 20) (tile "b" 80) (tile "c" 80))))
+                   '((leaf "a" 60 20) (tile "b" 80 (buffer)) (tile "c" 80 (buffer)))))
     (should (equal (ponteggio-pontata-arrange '(240 50) tiles)
                    '((row ((leaf "a" 80 50) (leaf "b" 80 50) (leaf "c" 80 50))))))
     (should (equal (ponteggio-pontata-arrange '(200 50) nil) '(nil)))))
@@ -189,31 +198,31 @@
 (defconst ponteggio-test--snapshot
   (ponteggio-snapshot :size '(200 50)
                       :layout '(row ((leaf "a" 100 50) (leaf "b" 100 50)))
-                      :tiles '((tile "a" 80) (tile "b" 80) (tile "c" 80))
+                      :tiles '((tile "a" 80 (buffer)) (tile "b" 80 (buffer)) (tile "c" 80 (buffer)))
                       :selected "b")
   "Two tiles shown and one in reserve; one is on the second.")
 
 (ert-deftest ponteggio-plans-give-the-tiles-and-where-to-be ()
   (should (equal (ponteggio-pontata-keep ponteggio-test--snapshot)
-                 '(((tile "a" 80) (tile "b" 80) (tile "c" 80)) . "b")))
+                 '(((tile "a" 80 (buffer)) (tile "b" 80 (buffer)) (tile "c" 80 (buffer))) . "b")))
   (should (equal (funcall (ponteggio-pontata-first "c") ponteggio-test--snapshot)
-                 '(((tile "c" 80) (tile "a" 80) (tile "b" 80)) . "c")))
+                 '(((tile "c" 80 (buffer)) (tile "a" 80 (buffer)) (tile "b" 80 (buffer))) . "c")))
   (should (equal (funcall (ponteggio-pontata-last "a") ponteggio-test--snapshot)
-                 '(((tile "b" 80) (tile "c" 80) (tile "a" 80)) . "b")))
+                 '(((tile "b" 80 (buffer)) (tile "c" 80 (buffer)) (tile "a" 80 (buffer))) . "b")))
   ;; What is not a tile changes no order.
   (should (equal (car (funcall (ponteggio-pontata-first "z") ponteggio-test--snapshot))
                  (ponteggio-snapshot-tiles ponteggio-test--snapshot))))
 
 (ert-deftest ponteggio-line-says-what-one-sees-and-what-waits ()
-  (should (equal (ponteggio-snapshot-shown ponteggio-test--snapshot) '((tile "a" 80) (tile "b" 80))))
-  (should (equal (ponteggio-snapshot-reserve ponteggio-test--snapshot) '((tile "c" 80))))
+  (should (equal (ponteggio-snapshot-shown ponteggio-test--snapshot) '((tile "a" 80 (buffer)) (tile "b" 80 (buffer)))))
+  (should (equal (ponteggio-snapshot-reserve ponteggio-test--snapshot) '((tile "c" 80 (buffer)))))
   (should (equal (ponteggio-pontata-line ponteggio-test--snapshot) "[a | b] c"))
   (should (equal (ponteggio-pontata-line
                   (ponteggio-snapshot :layout '(leaf "a" 200 50)
-                                      :tiles '((tile "a" 80) (tile "b" 80) (tile "c" 80))))
+                                      :tiles '((tile "a" 80 (buffer)) (tile "b" 80 (buffer)) (tile "c" 80 (buffer)))))
                  "[a] b, c"))
   (should (equal (ponteggio-pontata-line
-                  (ponteggio-snapshot :layout '(leaf "a" 200 50) :tiles '((tile "a" 80))))
+                  (ponteggio-snapshot :layout '(leaf "a" 200 50) :tiles '((tile "a" 80 (buffer)))))
                  "[a]"))
   (should (equal (ponteggio-pontata-line
                   (ponteggio-snapshot :layout '(leaf "*scratch*" 200 50) :tiles nil))
@@ -398,13 +407,13 @@ plan's and not the one the buffers happen to have."
               "After a command the tiles read are the ones the plan gave, in its order."
               (list (ponteggio-gen-tiles))
               (lambda (generated)
-                (let ((tiles (seq-map (pcase-lambda (`(tile ,name ,needs))
+                (let ((tiles (seq-map (pcase-lambda (`(tile ,name ,needs . ,_))
                                         (ponteggio-tile name (+ window-min-width needs)))
                                       (reverse generated))))
                   (ponteggio-test--on-frame
                    (seq-map #'cadr generated)
                    (lambda ()
-                     (seq-do (pcase-lambda (`(tile ,name ,needs))
+                     (seq-do (pcase-lambda (`(tile ,name ,needs . ,_))
                                (with-current-buffer name (setq-local ponteggio-tile-columns needs)))
                              tiles)
                      (let* ((size (ponteggio-snapshot-size (ponteggio-pontata-read)))
@@ -415,6 +424,323 @@ plan's and not the one the buffers happen to have."
                                 (equal (ponteggio-snapshot-layout after) layout)
                                 (equal (ponteggio-snapshot-tiles after) tiles)))))))))))
     (should (equal (sinopia-law-check law) nil))))
+
+;;;; The garzone: events, and the state after them
+
+(seq-do #'sinopia-law-ert (sinopia-card-laws ponteggio-event))
+(seq-do #'sinopia-law-ert (sinopia-codec-laws ponteggio-event-codec))
+
+(ert-deftest ponteggio-event-reads-what-claude-code-says ()
+  "The JSON is the one of its documentation: of all it says, the event is read."
+  (let ((read (lambda (json) (sinopia-codec-read ponteggio-event-codec json))))
+    (should (equal (funcall read "{\"session_id\": \"abc123\", \"cwd\": \"/Users/me\",
+  \"permission_mode\": \"default\", \"hook_event_name\": \"PermissionRequest\",
+  \"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm -rf node_modules\"}}")
+                   '(ok (permission "Bash"))))
+    (should (equal (funcall read "{\"hook_event_name\": \"Notification\",
+  \"message\": \"Claude needs your permission\", \"notification_type\": \"permission_prompt\"}")
+                   '(ok (notice "permission_prompt"))))
+    (should (equal (funcall read "{\"hook_event_name\": \"Stop\", \"stop_hook_active\": true}")
+                   '(ok (stop))))
+    (should (equal (funcall read "{\"hook_event_name\": \"PostToolUseFailure\"}") '(ok (tool))))
+    (should (equal (funcall read "{\"hook_event_name\": \"Interrupt\"}") '(ok (stop))))
+    ;; An event that is not listened to, one that lacks what says it, and what is not JSON.
+    (should (equal (car (funcall read "{\"hook_event_name\": \"PreToolUse\"}")) 'err))
+    (should (equal (car (funcall read "{\"hook_event_name\": \"PermissionRequest\"}")) 'err))
+    (should (equal (car (funcall read "{\"tool_name\": \"Bash\"}")) 'err))
+    (should (equal (car (funcall read "Stop")) 'err))))
+
+(defun ponteggio-test--gen-event ()
+  "A generator of events: the one of their codec."
+  (sinopia-codec-gen ponteggio-event-codec))
+
+(defun ponteggio-test--gen-state ()
+  "A generator of states, also of ones that wait for a tool or for something else."
+  (sinopia-gen-element (list (ponteggio-state-idle) (ponteggio-state-working) (ponteggio-state-gone)
+                             (ponteggio-state-waiting "Bash") (ponteggio-state-waiting nil))))
+
+(defconst ponteggio-test-step-laws
+  (list
+   (sinopia-law 'ponteggio-step-gives-a-state
+                "After any event a garzone is in a state."
+                (list (ponteggio-test--gen-state) (ponteggio-test--gen-event))
+                (lambda (state event)
+                  (funcall (sinopia-card-pred ponteggio-state)
+                           (ponteggio-garzone-step state event))))
+   (sinopia-law 'ponteggio-step-is-said-by-the-event
+                "But for a notification, the event says the state: what was before does not count."
+                (list (ponteggio-test--gen-state) (ponteggio-test--gen-state)
+                      (ponteggio-test--gen-event))
+                (lambda (one other event)
+                  (or (eq (car event) 'notice)
+                      (equal (ponteggio-garzone-step one event)
+                             (ponteggio-garzone-step other event)))))
+   (sinopia-law 'ponteggio-step-waits-when-it-is-asked
+                "A notification that asks makes it wait, and does not forget what it waited for."
+                (list (ponteggio-test--gen-state)
+                      (sinopia-gen-element ponteggio-garzone-asking))
+                (lambda (state kind)
+                  (let ((after (ponteggio-garzone-step state (ponteggio-event-notice kind))))
+                    (if (eq (car state) 'waiting)
+                        (equal after state)
+                      (equal after (ponteggio-state-waiting nil))))))
+   (sinopia-law 'ponteggio-step-is-not-moved-by-other-notices
+                "A notification that does not ask changes nothing."
+                (list (ponteggio-test--gen-state)
+                      (sinopia-gen-element '("idle_prompt" "auth_success" "agent_completed")))
+                (lambda (state kind)
+                  (equal (ponteggio-garzone-step state (ponteggio-event-notice kind)) state))))
+  "The laws of `ponteggio-garzone-step'.")
+
+(seq-do #'sinopia-law-ert ponteggio-test-step-laws)
+
+(ert-deftest ponteggio-step-follows-a-turn ()
+  "A turn of Claude Code, an event after the other, and the state after each."
+  (should (equal (cdr (seq-reduce (pcase-lambda (`(,state . ,seen) event)
+                                    (let ((after (ponteggio-garzone-step state event)))
+                                      (cons after (append seen (list after)))))
+                                  '((start) (prompt) (permission "Bash") (notice "permission_prompt")
+                                    (tool) (notice "idle_prompt") (stop) (end))
+                                  (list (ponteggio-state-idle))))
+                 '((idle) (working) (waiting "Bash") (waiting "Bash")
+                   (working) (working) (idle) (gone)))))
+
+(ert-deftest ponteggio-settings-give-every-event-the-one-command ()
+  "The JSON for --settings, read again: a hook for each event, all the same."
+  (let ((hooks (alist-get 'hooks (json-parse-string (ponteggio-garzone-settings)
+                                                    :object-type 'alist :array-type 'list))))
+    (should (equal (seq-map (lambda (entry) (symbol-name (car entry))) hooks)
+                   (seq-map #'car ponteggio-garzone-hooks)))
+    (should (seq-every-p (pcase-lambda (`(,_ . ,groups))
+                           (equal groups `(((hooks ((type . "command")
+                                                    (command . ,ponteggio-garzone-hook-command)
+                                                    (timeout . 5)))))))
+                         hooks))
+    (should (equal (ponteggio-garzone-arguments (ponteggio-what-garzone '("claude" "-n" "api") "/w/"))
+                   (list "claude" "-n" "api" "--settings" (ponteggio-garzone-settings))))))
+
+(defun ponteggio-test--payload (event)
+  "EVENT as a hook hands it over: its JSON, in base64."
+  (base64-encode-string
+   (encode-coding-string (sinopia-codec-show ponteggio-event-codec event) 'utf-8) t))
+
+(ert-deftest ponteggio-garzone-event-is-where-the-state-changes ()
+  (with-temp-buffer
+    (setq-local ponteggio-garzone-token "token-1")
+    (let ((tell (lambda (token event)
+                  (should (equal (ponteggio-garzone-event token (ponteggio-test--payload event))
+                                 nil))
+                  ponteggio-tile-state)))
+      (should (equal (funcall tell "token-1" '(prompt)) '(working)))
+      (should (equal (funcall tell "token-1" '(permission "Bash")) '(waiting "Bash")))
+      ;; Of a garzone that is not there, and what is not an event: nothing changes.
+      (should (equal (funcall tell "token-2" '(stop)) '(waiting "Bash")))
+      (should (equal (ponteggio-garzone-event "token-1" "not base64, not JSON") nil))
+      (should (equal (ponteggio-garzone-event "token-1" (base64-encode-string "{}" t)) nil))
+      (should (equal ponteggio-tile-state '(waiting "Bash")))
+      (should (equal (funcall tell "token-1" '(stop)) '(idle)))
+      ;; What a buffer is and how it is doing are of the buffer, whatever its mode becomes.
+      (setq-local ponteggio-tile-columns 80)
+      (setq-local ponteggio-tile-what (ponteggio-what-garzone '("claude") "/w/"))
+      (text-mode)
+      (should (equal (list ponteggio-tile-columns ponteggio-tile-what ponteggio-tile-state)
+                     '(80 (garzone ("claude") "/w/") (idle))))
+      (should (equal (funcall tell "token-1" '(prompt)) '(working))))))
+
+;;;; The spia: the state in the line, and the next that waits
+
+(defconst ponteggio-test--busy
+  (ponteggio-snapshot :size '(200 50)
+                      :layout '(row ((leaf "a" 100 50) (leaf "b" 100 50)))
+                      :tiles '((tile "a" 80 (buffer))
+                               (tile "b" 80 (garzone ("claude") "/w/b/"))
+                               (tile "c" 80 (garzone ("claude") "/w/c/"))
+                               (tile "d" 80 (garzone ("claude") "/w/d/")))
+                      :selected "a"
+                      :states '(("b" working) ("c" waiting "Bash") ("d" gone)))
+  "A buffer and three garzoni: one works and is shown, one waits and one is gone, in reserve.")
+
+(ert-deftest ponteggio-line-has-the-mark-of-each-state ()
+  (should (equal (ponteggio-pontata-line ponteggio-test--busy) "[a | b*] c!, d~"))
+  (should (equal (seq-map #'ponteggio-state-mark '((idle) (working) (waiting nil) (gone) nil))
+                 '("" "*" "!" "~" "")))
+  (should (equal (get-text-property 0 'face (ponteggio-state-mark '(waiting "Bash")))
+                 'ponteggio-waiting)))
+
+(defun ponteggio-test--with (snapshot &rest changes)
+  "SNAPSHOT with CHANGES, keywords and values as in its constructor."
+  (apply #'ponteggio-snapshot
+         (append changes
+                 (list :size (ponteggio-snapshot-size snapshot)
+                       :layout (ponteggio-snapshot-layout snapshot)
+                       :tiles (ponteggio-snapshot-tiles snapshot)
+                       :selected (ponteggio-snapshot-selected snapshot)
+                       :states (ponteggio-snapshot-states snapshot)))))
+
+(ert-deftest ponteggio-next-goes-to-who-waits ()
+  (let ((tiles (ponteggio-snapshot-tiles ponteggio-test--busy)))
+    (should (equal (ponteggio-snapshot-waiting ponteggio-test--busy) '("c")))
+    ;; One that waits in the reserve is put first.
+    (should (equal (ponteggio-pontata-next ponteggio-test--busy)
+                   (cons (list (nth 2 tiles) (nth 0 tiles) (nth 1 tiles) (nth 3 tiles)) "c")))
+    ;; One that a window shows stays where it is, and one is on it.
+    (should (equal (ponteggio-pontata-next
+                    (ponteggio-test--with ponteggio-test--busy
+                                          :states '(("b" waiting nil) ("d" gone))))
+                   (cons tiles "b")))
+    ;; From the one after the selected, and around: the selected is the last to be asked.
+    (should (equal (ponteggio-snapshot-waiting
+                    (ponteggio-test--with ponteggio-test--busy
+                                          :selected "c"
+                                          :states '(("b" waiting nil) ("c" waiting nil)
+                                                    ("d" waiting "Edit"))))
+                   '("d" "b" "c")))
+    ;; Nobody waits: nothing moves.
+    (should (equal (ponteggio-pontata-next
+                    (ponteggio-test--with ponteggio-test--busy :states '(("b" working))))
+                   (cons tiles "a")))))
+
+(ert-deftest ponteggio-next-moves-what-waits-and-leaves-the-windows ()
+  "On the frame: a tile that waits in the reserve comes first; one shown keeps its window."
+  (skip-unless (ponteggio-test--frame))
+  (pcase-let* ((`(,columns ,_) (ponteggio-snapshot-size (ponteggio-pontata-read)))
+               (needs (/ (* 2 columns) 5))
+               (shown (lambda () (seq-map #'cadr (ponteggio-snapshot-shown (ponteggio-pontata-read)))))
+               (wait (lambda (name state)
+                       (with-current-buffer name (setq-local ponteggio-tile-state state)))))
+    (ponteggio-test--on-frame
+     '("p-a" "p-b" "p-c")
+     (lambda ()
+       (seq-do (lambda (name) (with-current-buffer name (ponteggio-add needs))) '("p-a" "p-b" "p-c"))
+       (should (equal (funcall shown) '("p-c" "p-b")))
+       ;; Nobody waits: it is said, and nothing moves.
+       (ponteggio-next)
+       (should (equal (funcall shown) '("p-c" "p-b")))
+       ;; The one in the reserve waits: it comes first, and one is on it.
+       (funcall wait "p-a" (ponteggio-state-waiting "Bash"))
+       (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) "[p-c | p-b] p-a!"))
+       (ponteggio-next)
+       (should (equal (funcall shown) '("p-a" "p-c")))
+       (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-a"))
+       ;; One that is shown waits: one goes there, and the windows are the ones they were.
+       (funcall wait "p-a" (ponteggio-state-working))
+       (funcall wait "p-c" (ponteggio-state-waiting nil))
+       (let ((windows (window-list nil 'no-minibuffer (frame-first-window))))
+         (ponteggio-next)
+         (should (equal (funcall shown) '("p-a" "p-c")))
+         (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-c"))
+         (should (equal (window-list nil 'no-minibuffer (frame-first-window)) windows)))))))
+
+;;;; The garzone, from the hook to the line: with a server, and emacsclient
+
+(defun ponteggio-test--until (done)
+  "Let Emacs hear its processes until DONE gives non-nil, for ten seconds at most.
+The answer is what DONE gave last."
+  (named-let next ((tries 200))
+    (or (funcall done)
+        (and (> tries 0)
+             (progn (accept-process-output nil 0.05)
+                    (next (1- tries)))))))
+
+(defun ponteggio-test--with-server (thunk)
+  "Call THUNK while this Emacs is a server, with a socket of its own.
+The answer is nil, without calling THUNK, if there is no emacsclient to reach it."
+  (and (file-executable-p (ponteggio-garzone--client))
+       (let* ((directory (make-temp-file "ponteggio" t))
+              (server-socket-dir directory)
+              (server-name "test")
+              (server-use-tcp nil))
+         (unwind-protect
+             (progn (server-start)
+                    (funcall thunk)
+                    t)
+           (server-start t)
+           (delete-directory directory t)))))
+
+(ert-deftest ponteggio-hook-hands-the-event-to-emacs ()
+  "The command of the hooks, run as Claude Code runs it: the state of the tile changes."
+  (skip-unless (file-executable-p (ponteggio-garzone--client)))
+  (ponteggio-test--with-server
+   (lambda ()
+     (with-temp-buffer
+       (setq-local ponteggio-garzone-token "token-1")
+       (let ((tell (lambda (environment json)
+                     (let* ((process-environment environment)
+                            (hook (make-process :name "hook" :connection-type 'pipe
+                                                :command (list "sh" "-c" ponteggio-garzone-hook-command))))
+                       (process-send-string hook json)
+                       (process-send-eof hook)
+                       (ponteggio-test--until (lambda () (not (process-live-p hook))))
+                       (process-exit-status hook)))))
+         (should (equal (funcall tell (ponteggio-garzone--environment "token-1")
+                                 "{\"hook_event_name\": \"PermissionRequest\", \"tool_name\": \"Bash\",
+  \"tool_input\": {\"command\": \"echo 'it is \\\"quoted\\\"' && true\"}}")
+                        0))
+         (should (equal ponteggio-tile-state '(waiting "Bash")))
+         ;; Outside a tile the hook does nothing, and ends well; and so if nobody answers.
+         (should (equal (funcall tell process-environment "{\"hook_event_name\": \"Stop\"}") 0))
+         (should (equal (funcall tell (cons "EMACS_SOCKET_NAME=/nowhere/at/all"
+                                            (ponteggio-garzone--environment "token-1"))
+                                 "{\"hook_event_name\": \"Stop\"}")
+                        0))
+         (should (equal ponteggio-tile-state '(waiting "Bash"))))))))
+
+(ert-deftest ponteggio-garzone-tells-from-its-terminal ()
+  "A garzone is opened as a tile, and a stand-in for Claude Code tells a turn from there.
+The stand-in is test/garzone/agent.el: it runs the hooks it is given as Claude
+Code does.  So the environment, the settings, the command and the way in are
+tried together."
+  (skip-unless (and (ponteggio-test--frame) (file-executable-p (ponteggio-garzone--client))))
+  (let* ((directory (file-name-as-directory (make-temp-file "work" t)))
+         (ponteggio-garzone-command
+          (list (expand-file-name invocation-name invocation-directory) "--batch" "-Q" "-l"
+                (expand-file-name "test/garzone/agent.el" ponteggio-test--root)))
+         (name (format "%s: %s" invocation-name (file-name-nondirectory (directory-file-name directory))))
+         (state (lambda () (buffer-local-value 'ponteggio-tile-state (get-buffer name))))
+         (answer (lambda () (process-send-string (get-buffer-process name) "\n"))))
+    (unwind-protect
+        (should
+         (ponteggio-test--with-server
+          (lambda ()
+            (ponteggio-test--on-frame
+             nil
+             (lambda ()
+               (ponteggio-garzone directory)
+               ;; What is read of a tile just opened is what it was opened with.
+               (should (equal (ponteggio-snapshot-tiles (ponteggio-pontata-read))
+                              (list (ponteggio-tile name ponteggio-columns
+                                                    (ponteggio-what-garzone ponteggio-garzone-command
+                                                                            directory)))))
+               (should (equal (funcall state) '(idle)))
+               ;; A message: it works, then it asks leave, and waits.
+               (funcall answer)
+               (should (equal (ponteggio-test--until
+                               (lambda () (and (equal (funcall state) '(waiting "Bash")) t)))
+                              t))
+               (should (equal (ponteggio-pontata-line (ponteggio-pontata-read))
+                              (format "[%s!]" name)))
+               (should (equal (ponteggio-snapshot-waiting (ponteggio-pontata-read)) (list name)))
+               ;; Leave is given: the tool, and the end of the turn.
+               (funcall answer)
+               (should (equal (ponteggio-test--until (lambda () (and (equal (funcall state) '(idle)) t)))
+                              t))
+               ;; The session ends.
+               (funcall answer)
+               (should (equal (ponteggio-test--until (lambda () (and (equal (funcall state) '(gone)) t)))
+                              t))
+               (should (equal (ponteggio-pontata-line (ponteggio-pontata-read))
+                              (format "[%s~]" name))))))))
+      ;; The terminal is the garzone's: it goes with its buffer, without asking.
+      (when-let* ((buffer (get-buffer name)))
+        (when-let* ((process (get-buffer-process buffer)))
+          (set-process-query-on-exit-flag process nil))
+        (kill-buffer buffer))
+      (delete-directory directory t))))
+
+(ert-deftest ponteggio-garzone-wants-emacs-to-be-a-server ()
+  (let ((server-process nil))
+    (should-error (ponteggio-garzone-open "nobody" (ponteggio-what-garzone '("true") "/tmp/"))
+                  :type 'user-error)))
 
 ;;;; The good parts
 
