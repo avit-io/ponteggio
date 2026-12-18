@@ -49,6 +49,7 @@
 (declare-function ponteggio-sessione-claude-start "ponteggio-sessione")
 (declare-function ponteggio-sessione-claude-read "ponteggio-sessione")
 (declare-function ponteggio-sessione-claude-write "ponteggio-sessione")
+(declare-function ponteggio-sessione-claude-answer "ponteggio-sessione")
 
 (defcustom ponteggio-garzone-environment nil
   "What to change in the environment of the agent, a list of strings.
@@ -260,7 +261,8 @@ Emacs; nothing is written in the files of Qwen Code."
                                        ;; `ponteggio-sessione-claude', which is defined after this.
                                        (list 'session #'ponteggio-sessione-claude-start
                                              #'ponteggio-sessione-claude-read
-                                             #'ponteggio-sessione-claude-write)))
+                                             #'ponteggio-sessione-claude-write
+                                             #'ponteggio-sessione-claude-answer)))
         (cons 'qwen (ponteggio-agent '("qwen") #'ponteggio-agent-qwen-launch
                                      ponteggio-event-codec)))
   "The agents a garzone can be: an alist from a name to a `ponteggio-agent'.

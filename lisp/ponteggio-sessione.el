@@ -20,10 +20,14 @@
 ;; A session says which one it is: its id is chosen here, when it is opened, so that what the
 ;; tile is says how to take it up again.
 ;;
-;; shortcut: nobody answers a request for leave.  The agent is told no by its own rules, and
-;; the session says so; a session never waits for you.  Until leave is asked in the tile (the
-;; fourth degree), what an agent may do in a session is what its settings and its arguments
-;; allow: a garzone is for the rest.
+;; Leave is asked in the tile.  What the agent may not do by its own rules it asks, and the
+;; request is an event like the others: the session waits for you, the line says so, and y or
+;; n is the answer, a line written back.  What needs leave is the agent's to say, by its rules
+;; and its settings: Ponteggio asks you what it is asked, and decides nothing.
+;; shortcut: an answer is yes or no, for that one use; "always", and rules of Ponteggio's own
+;; (what only reads passes, what changes the world waits), when one is tired of answering.
+;; shortcut: of what the agent asks its host only leave to use a tool is read; another
+;; request is not answered, and the agent may wait for it.
 ;; shortcut: a turn cannot be stopped but by killing the process, and one says a line read in
 ;; the minibuffer; an interrupt and a place to write in the buffer when they are missed.
 
@@ -46,7 +50,9 @@
 ;; Said: a message of yours.  Reply: text of the agent.  Use: it uses TOOL, and INPUT is what
 ;; it gives it, as JSON.  Result: what a tool gave, TEXT, and whether it went well.  Denied: it
 ;; was not given leave to use TOOL.  Note: a line of the agent that is not an event, such as an
-;; error it prints.  Done: the turn has ended, well or not.  End: the process is no more.
+;; error it prints.  Ask: it asks leave to use TOOL with INPUT, and ID is what the answer says.
+;; Answered: your answer to the request ID, yes or no.  Done: the turn has ended, well or not.
+;; End: the process is no more.
 (sinopia-defdata ponteggio-told
   (ready id)
   (said text)
@@ -55,6 +61,8 @@
   (result ok text)
   (denied tool message)
   (note text)
+  (ask id tool input)
+  (answered id yes)
   (done ok)
   (end))
 
@@ -76,20 +84,44 @@ The buffer of a session is its events, shown one after the other."
        (format "  %s %s\n" (if ok "=" "!") (ponteggio-sessione--brief text))))
     (`(denied ,tool ,_) (format "  ! %s was not given leave\n" tool))
     (`(note ,text) (format "  # %s\n" text))
+    (`(ask ,_ ,tool ,_) (format "  ? %s asks leave: y, or n\n" tool))
+    (`(answered ,_ ,yes) (if yes "  = yes\n" "  ! no\n"))
     (`(done ,ok) (if ok "" "\n! the turn failed\n"))
     (`(end) "\n~ the session has ended\n")))
 
 (defun ponteggio-sessione-step (state event)
   "The state of a session that was in STATE, after EVENT.
-A message of yours, and whatever the agent does: it works.  A turn that ends:
-it is idle.  The process that ends: it is gone.  That it is ready, and a line
-that is not an event, change nothing.  It never waits: nobody is asked."
+A message of yours, and whatever the agent does: it works.  It asks leave: it
+waits, for that tool.  A turn that ends: it is idle.  The process that ends: it
+is gone.  That it is ready, and a line that is not an event, change nothing.
+This is the state when nothing else is asked: `ponteggio-sessione-after' knows
+what is."
   (pcase-exhaustive event
     ((or `(ready ,_) `(note ,_)) state)
-    ((or `(said ,_) `(reply ,_) `(use ,_ ,_) `(result ,_ ,_) `(denied ,_ ,_))
+    ((or `(said ,_) `(reply ,_) `(use ,_ ,_) `(result ,_ ,_) `(denied ,_ ,_) `(answered ,_ ,_))
      (ponteggio-state-working))
+    (`(ask ,_ ,tool ,_) (ponteggio-state-waiting tool))
     (`(done ,_) (ponteggio-state-idle))
     (`(end) (ponteggio-state-gone))))
+
+(defun ponteggio-sessione-after (session event)
+  "SESSION after EVENT: both are (STATE . ASKS).
+STATE is the state of the tile, and ASKS what is asked and not answered: the
+requests for leave, in the order they came.  A request joins them,
+an answer takes its own away, and the end of the turn or of the process takes
+them all.  While something is asked the session waits, for the first; when
+nothing is, the state is what `ponteggio-sessione-step' says."
+  (pcase-let* ((`(,state . ,asks) session)
+               (left (pcase event
+                       (`(ask . ,_) (append asks (list event)))
+                       (`(answered ,id ,_)
+                        (seq-remove (pcase-lambda (`(ask ,asked . ,_)) (equal asked id)) asks))
+                       ((or `(done ,_) `(end)) nil)
+                       (_ asks))))
+    (cons (pcase left
+            (`((ask ,_ ,tool ,_) . ,_) (ponteggio-state-waiting tool))
+            (_ (ponteggio-sessione-step state event)))
+          left)))
 
 ;;;; Lines
 
@@ -106,10 +138,12 @@ the same."
 (defun ponteggio-sessione-claude-start (command id again)
   "How Claude Code is started as the session ID: (ARGUMENTS).
 COMMAND with what makes it read and write a line of JSON at a time.  The
-session is new and has that id; if AGAIN, it is the one to take up again."
+session is new and has that id; if AGAIN, it is the one to take up again.  Leave
+is asked on the same lines, of whoever started it."
   (list (append command
                 (list "-p" "--output-format" "stream-json" "--input-format" "stream-json"
-                      "--verbose" (if again "--resume" "--session-id") id))))
+                      "--verbose" "--permission-prompt-tool" "stdio"
+                      (if again "--resume" "--session-id") id))))
 
 (defun ponteggio-sessione--text (value)
   "VALUE if it is a string, and the empty string if it is not."
@@ -124,6 +158,13 @@ session is new and has that id; if AGAIN, it is the one to take up again."
       (`("system" "init")
        (list (ponteggio-told-ready
               (ponteggio-sessione--text (alist-get 'session_id object)))))
+      (`("control_request" ,_)
+       (let ((request (alist-get 'request object)))
+         (and (equal (alist-get 'subtype request) "can_use_tool")
+              (list (ponteggio-told-ask
+                     (ponteggio-sessione--text (alist-get 'request_id object))
+                     (ponteggio-sessione--text (alist-get 'tool_name request))
+                     (json-serialize (alist-get 'input request)))))))
       (`("system" "permission_denied")
        (list (ponteggio-told-denied
               (ponteggio-sessione--text (alist-get 'tool_name object))
@@ -172,30 +213,53 @@ something is wrong; an empty one is nothing."
   "TEXT, a message of yours, as the line Claude Code reads."
   (json-serialize `((type . "user") (message . ((role . "user") (content . ,text))))))
 
+(defun ponteggio-sessione-claude-answer (id input yes)
+  "Your answer to the request ID, as the line Claude Code reads.
+YES is whether leave is given.  INPUT is what the tool was to be given, as JSON:
+with leave, it is what it is given."
+  (json-serialize
+   `((type . "control_response")
+     (response . ((subtype . "success")
+                  (request_id . ,id)
+                  (response . ,(if yes
+                                   `((behavior . "allow")
+                                     (updatedInput . ,(json-parse-string input
+                                                                         :object-type 'alist)))
+                                 '((behavior . "deny") (message . "The user said no.")))))))))
+
 (defconst ponteggio-sessione-claude
   (list 'session #'ponteggio-sessione-claude-start #'ponteggio-sessione-claude-read
-        #'ponteggio-sessione-claude-write)
-  "The handles of a session of Claude Code: (session START READ WRITE).
+        #'ponteggio-sessione-claude-write #'ponteggio-sessione-claude-answer)
+  "The handles of a session of Claude Code: (session START READ WRITE ANSWER).
 START takes the command, an id and whether to take it up again, and gives
 \(ARGUMENTS . ENVIRONMENT).  READ takes a line and gives its events.  WRITE
-takes a message of yours and gives the line that says it.")
+takes a message of yours and gives the line that says it.  ANSWER takes the id
+of a request for leave, what the tool was to be given and whether leave is
+given, and gives the line that says so.")
 
 ;;;; The way in
 
+(defvar-local ponteggio-sessione-asks nil
+  "What the agent of this session asks and is not answered: its requests, in order.")
+
 (defun ponteggio-sessione-event (buffer event)
   "Take EVENT, a `ponteggio-told', for the session in BUFFER.
-This is where the tile of a session changes, and only here: its state, and its
-text, to which what the event shows is added.  A window that was at the end
-stays at the end."
+This is where the tile of a session changes, and only here: its state and what
+it is asked, and its text, to which what the event shows is added.  A window
+that was at the end stays at the end.  When it begins to wait, it is said."
   (when (buffer-live-p buffer)
     (with-current-buffer buffer
       (let ((following (seq-filter (lambda (window) (= (window-point window) (point-max)))
                                    (get-buffer-window-list buffer nil t)))
             (at-end (= (point) (point-max)))
             (inhibit-read-only t))
-        (setq-local ponteggio-tile-state
-                    (ponteggio-sessione-step (or ponteggio-tile-state (ponteggio-state-idle))
-                                             event))
+        (pcase-let* ((before (or ponteggio-tile-state (ponteggio-state-idle)))
+                     (`(,after . ,asks)
+                      (ponteggio-sessione-after (cons before ponteggio-sessione-asks) event)))
+          (setq-local ponteggio-tile-state after)
+          (setq-local ponteggio-sessione-asks asks)
+          (when (and (eq (car after) 'waiting) (not (eq (car before) 'waiting)))
+            (message "%s waits for you: y, or n" (buffer-name buffer))))
         (sinopia-edit-apply (sinopia-edit (point-max) (point-max)
                                           (ponteggio-sessione-show event)))
         (when at-end (goto-char (point-max)))
@@ -204,7 +268,7 @@ stays at the end."
 
 (defun ponteggio-sessione--filter (process chunk)
   "Take CHUNK, what PROCESS has just told: its lines are events of its buffer."
-  (pcase-let ((`(session ,_ ,read ,_) (process-get process 'ponteggio-session))
+  (pcase-let ((`(session ,_ ,read . ,_) (process-get process 'ponteggio-session))
               (`(,lines . ,pending)
                (ponteggio-sessione-lines (or (process-get process 'ponteggio-pending) "") chunk)))
     (process-put process 'ponteggio-pending pending)
@@ -219,13 +283,16 @@ stays at the end."
 ;;;; The effect
 
 (defvar-keymap ponteggio-sessione-mode-map
-  :doc "The keys of a session: RET, or s, says something to the agent."
+  :doc "The keys of a session: RET, or s, says something; y and n answer a request."
   "RET" #'ponteggio-sessione-say
-  "s" #'ponteggio-sessione-say)
+  "s" #'ponteggio-sessione-say
+  "y" #'ponteggio-sessione-yes
+  "n" #'ponteggio-sessione-no)
 
 (define-derived-mode ponteggio-sessione-mode special-mode "Sessione"
   "The mode of a session: what the agent and you have said, to read.
-One does not write in it: \\[ponteggio-sessione-say] says something."
+One does not write in it: \\[ponteggio-sessione-say] says something, and
+\\[ponteggio-sessione-yes] or \\[ponteggio-sessione-no] answers when leave is asked."
   (setq-local truncate-lines nil)
   (setq-local word-wrap t))
 
@@ -244,7 +311,7 @@ the session is taken up again, and what was read stays; otherwise it is new."
                  (`(agent ,command ,_ ,_ ,session)
                   (or (ponteggio-garzone--agent ponteggio-tile-what)
                       (user-error "No agent named %s in `ponteggio-agents'" agent)))
-                 (`(session ,start ,_ ,_)
+                 (`(session ,start . ,_)
                   (or session (user-error "The agent %s has no sessions: a garzone has it" agent)))
                  ;; A message of yours is a line that begins so, and no session has one before it.
                  (again (save-excursion (goto-char (point-min))
@@ -258,6 +325,7 @@ the session is taken up again, and what was read stays; otherwise it is new."
                                  :sentinel #'ponteggio-sessione--sentinel)
                    'ponteggio-session session)
       (setq-local ponteggio-tile-state (ponteggio-state-idle))
+      (setq-local ponteggio-sessione-asks nil)
       (force-mode-line-update t)
       buffer)))
 
@@ -280,11 +348,30 @@ The buffer says what it is, as `ponteggio-pontata-read' reads it."
   (interactive (list (read-string "Say: ")) ponteggio-sessione-mode)
   (let ((process (get-buffer-process (current-buffer))))
     (pcase (and process (process-get process 'ponteggio-session))
-      ((and `(session ,_ ,_ ,write) (guard (not (string-blank-p text))))
+      ((and `(session ,_ ,_ ,write . ,_) (guard (not (string-blank-p text))))
        (process-send-string process (concat (funcall write text) "\n"))
        (ponteggio-sessione-event (current-buffer) (ponteggio-told-said text)))
       ('nil (user-error "No agent runs here: `ponteggio-garzone-again' starts it again"))
       (_ (user-error "Nothing to say")))))
+
+(defun ponteggio-sessione--answer (yes)
+  "Answer the first thing the agent of the session one is on asks: YES, or no."
+  (pcase (list (get-buffer-process (current-buffer)) (car ponteggio-sessione-asks))
+    (`(,(and process (pred processp)) (ask ,id ,_ ,input))
+     (pcase-let ((`(session ,_ ,_ ,_ ,answer) (process-get process 'ponteggio-session)))
+       (process-send-string process (concat (funcall answer id input yes) "\n"))
+       (ponteggio-sessione-event (current-buffer) (ponteggio-told-answered id yes))))
+    (_ (user-error "Nothing is asked here"))))
+
+(defun ponteggio-sessione-yes ()
+  "Give the agent of the session one is on the leave it asks, for this once."
+  (interactive nil ponteggio-sessione-mode)
+  (ponteggio-sessione--answer t))
+
+(defun ponteggio-sessione-no ()
+  "Deny the agent of the session one is on the leave it asks."
+  (interactive nil ponteggio-sessione-mode)
+  (ponteggio-sessione--answer nil))
 
 ;;;###autoload
 (defun ponteggio-sessione (directory &optional agent)
