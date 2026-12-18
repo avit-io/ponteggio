@@ -56,7 +56,7 @@ terminale, dove gli altri tasti vanno a chi ci lavora.
 
 | Tasto     | Comando             | Che cosa fa                                                           |
 |-----------|---------------------|-----------------------------------------------------------------------|
-| `C-c p g` | `ponteggio-garzone` | apre un terminale con l'agente in una cartella, come tessera, in testa |
+| `C-c p g` | `ponteggio-garzone` | apre un terminale con l'agente in una cartella, come tessera, in testa; col prefisso chiede quale agente |
 | `C-c p G` | `ponteggio-garzone-again` | rilancia il garzone della tessera, quando l'agente è uscito     |
 | `C-c p n` | `ponteggio-next`    | va alla prossima tessera che ti aspetta                               |
 | `C-c p a` | `ponteggio-add`     | il buffer diventa una tessera, in testa; col prefisso, le sue colonne |
@@ -89,6 +89,18 @@ l'abbonamento (Pro, Max) funziona come in un terminale qualunque, perché è un 
 Lo stato arriva dagli hook di Claude Code. Glieli dà Ponteggio al lancio, con `--settings`: nei
 file di Claude Code non scrive niente, e raccontano solo gli agenti partiti da qui.
 
+L'agente è un valore: il comando, come lo si lancia perché racconti, e come si legge ciò che
+racconta. `ponteggio-agents` ne ha due, `claude` e `qwen` ([Qwen Code](https://github.com/QwenLM/qwen-code),
+che ha gli stessi hook), e `ponteggio-garzone-agent` dice quale parte se non lo chiedi. Un altro
+agente, o uno di questi con altri argomenti, è un'altra voce:
+
+```elisp
+(push (cons 'claude-opus
+            (ponteggio-agent '("claude" "--model" "opus")
+                             #'ponteggio-agent-claude-launch ponteggio-event-codec))
+      ponteggio-agents)
+```
+
 Da sapere:
 
 - Se l'Emacs da cui parte ha `ANTHROPIC_API_KEY` nell'ambiente, la sessione può usare quella
@@ -99,6 +111,7 @@ Da sapere:
   `vterm`) si dà una funzione a `ponteggio-garzone-terminal`.
 - Dopo il tuo sì a un permesso la tessera resta `!` finché lo strumento non ha finito: Claude
   Code dice quando chiede, non quando riceve.
+- Con Qwen Code non è stato provato: il lancio segue la sua documentazione.
 - Con `claude` vero (Claude Code 2.1.346) si è visto che parte nella tessera e che `!` arriva
   quando chiede. Il resto (`*`, `~`, i tuoi hook accanto a questi) è provato con una sua
   controfigura, che esegue gli hook come la documentazione dice che lui li esegue.

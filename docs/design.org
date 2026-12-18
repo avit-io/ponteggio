@@ -41,7 +41,8 @@ Tre affermazioni:
 |--------------+-------------+---------------------------------------------------------------------------|
 | tessera      | =tile=      | un buffer che chiede un posto: dice le colonne che gli servono, e che cos'è |
 | che cos'è    | =what=      | una somma: un buffer qualunque, o un garzone                              |
-| garzone      | =garzone=   | un terminale dove lavora un agente: il suo comando e la sua cartella      |
+| garzone      | =garzone=   | un terminale dove lavora un agente: quale, e la sua cartella              |
+| agente       | =agent=     | il programma che scrive codice: il comando, come parte, come lo si legge  |
 | stato        | =state=     | di chi lavora in una tessera: fermo, lavora, aspetta te, se n'è andato    |
 | evento       | =event=     | ciò che un garzone racconta: un messaggio, un permesso chiesto, un turno finito |
 | pontata      | =pontata=   | ciò che un frame mostra del lavoro: le tessere in fila, e la riserva      |
@@ -65,7 +66,7 @@ Tre file in =lisp/=: =ponteggio=, la porta; =ponteggio-pontata=, sopra
 
 #+begin_example
 Size     = (colonne righe)                       ; celle: è un terminale
-What     = (buffer) | (garzone comando cartella) ; che cos'è
+What     = (buffer) | (garzone agente cartella)  ; che cos'è; agente: un nome
 State    = (idle) | (working) | (waiting strumento) | (gone)
 Tile     = (tile nome colonne What)              ; nome: del suo buffer; colonne: le minime
 Layout   = (leaf nome colonne righe) | (row figli) | (stack figli)
@@ -113,7 +114,7 @@ ha chiesto:
 | Che cos'è                      | Come si apre                    | Ha uno stato | Dal grado |
 |--------------------------------+---------------------------------+--------------+-----------|
 | =(buffer)=                     | è già lì: =ponteggio-add=       | no           |         1 |
-| =(garzone comando cartella)=   | =ponteggio-garzone-open=        | sì           |         2 |
+| =(garzone agente cartella)=    | =ponteggio-garzone-open=        | sì           |         2 |
 | =(sessione id)=                | (da fare)                       | sì           |         3 |
 | =(revisione cartella)=, =(file percorso)= | (da fare)            | no           |         4 |
 
@@ -203,8 +204,13 @@ ponteggio-event-codec      : Codec Event           ; il JSON di un hook ↔ l'ev
 ponteggio-garzone-step     : State × Event → State ; pura
 ponteggio-garzone-event    : token × JSON in base64 → effetto   ; l'unico ingresso dello stato
 
-ponteggio-garzone-settings : → String              ; il JSON per --settings: gli hook
-ponteggio-garzone-arguments : What → List String   ; il comando, e le impostazioni
+Agent = (agent comando lancio codec)
+        ; lancio : comando → (argomenti . ambiente) ; codec : Codec Event
+
+ponteggio-agent            : comando × lancio × codec → Agent
+ponteggio-agents           : nome → Agent          ; quelli che ci sono: claude, qwen
+ponteggio-garzone-settings : List nome → String    ; il JSON degli hook, per quegli eventi
+ponteggio-agent-claude-launch, -qwen-launch : i due lanci
 ponteggio-garzone-open     : nome × What → buffer  ; dove un agente parte
 ponteggio-garzone-again    : → effetto             ; lo stesso What, in un terminale nuovo
 ponteggio-garzone-term     : nome × argomenti → buffer   ; il terminale di Emacs
@@ -218,6 +224,18 @@ riga, la stessa per ogni evento: consegna l'evento a questo Emacs con
 =emacsclient=. Il JSON viaggia in base64, che in una stringa di Lisp non
 ha caratteri da proteggere, e il comando finisce sempre bene e non
 stampa niente: per Claude Code non decide nulla.
+
+Quale agente sia è un valore, e sono le sue maniglie: il comando, come
+lo si lancia perché racconti, e il codec che legge ciò che racconta. Gli
+eventi, lo stato e la tessera sono gli stessi per tutti; un altro
+agente è un'altra voce di =ponteggio-agents=. Ce ne sono due. Claude
+Code prende gli hook con =--settings=. [[https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/][Qwen Code]] ha gli stessi eventi con
+gli stessi campi, e non ha =--settings=: li legge dal file che
+=QWEN_CODE_SYSTEM_DEFAULTS_PATH= nomina, sotto ogni altra sua
+impostazione, e quel file è di Ponteggio, fra quelli di Emacs. Le
+maniglie vanno in un verso solo, dall'agente a Emacs: quelle di ritorno
+(rispondere a un permesso, mandare un messaggio) si disegnano col grado
+che le usa.
 
 Chi è il garzone lo dice un gettone, nel suo ambiente (=PONTEGGIO_TILE=)
 e sul buffer della sua tessera. Gli hook ereditano l'ambiente di
@@ -390,6 +408,10 @@ una promessa.
   ripete. Che gli
   hook di =--settings= si uniscano ai tuoi è ciò che la documentazione
   dice delle liste; conviene guardare =/hooks= la prima volta.
+- Con Qwen Code non è stato provato: il suo lancio segue la sua
+  documentazione, e la controfigura parla come Claude Code. Un garzone
+  di Qwen non legge i default di sistema che uno avesse in
+  =/etc/qwen-code=.
 - Un garzone rilanciato (=ponteggio-garzone-again=) è una sessione
   nuova: riprendere la conversazione è di Claude Code (=--continue=), e
   qui non si chiede.

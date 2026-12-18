@@ -26,8 +26,8 @@
 
 (ert-deftest ponteggio-tile-is-a-list-and-refuses-what-is-not-one ()
   (should (equal (ponteggio-tile "a" 80) '(tile "a" 80 (buffer))))
-  (should (equal (ponteggio-tile "a" 80 (ponteggio-what-garzone '("claude") "/work/api/"))
-                 '(tile "a" 80 (garzone ("claude") "/work/api/"))))
+  (should (equal (ponteggio-tile "a" 80 (ponteggio-what-garzone 'claude "/work/api/"))
+                 '(tile "a" 80 (garzone claude "/work/api/"))))
   (should-error (ponteggio-tile "a" 0) :type 'wrong-type-argument)
   (should-error (ponteggio-tile 'a 80) :type 'wrong-type-argument)
   (should-error (ponteggio-tile "a" 80 '(terminal)) :type 'wrong-type-argument))
@@ -506,9 +506,10 @@ plan's and not the one the buffers happen to have."
                    (working) (working) (idle) (gone)))))
 
 (ert-deftest ponteggio-settings-give-every-event-the-one-command ()
-  "The JSON for --settings, read again: a hook for each event, all the same."
-  (let ((hooks (alist-get 'hooks (json-parse-string (ponteggio-garzone-settings)
-                                                    :object-type 'alist :array-type 'list))))
+  "The JSON of the settings, read again: a hook for each event, all the same."
+  (let* ((events (seq-map #'car ponteggio-garzone-hooks))
+         (hooks (alist-get 'hooks (json-parse-string (ponteggio-garzone-settings events)
+                                                     :object-type 'alist :array-type 'list))))
     (should (equal (seq-map (lambda (entry) (symbol-name (car entry))) hooks)
                    (seq-map #'car ponteggio-garzone-hooks)))
     (should (seq-every-p (pcase-lambda (`(,_ . ,groups))
@@ -516,8 +517,34 @@ plan's and not the one the buffers happen to have."
                                                     (command . ,ponteggio-garzone-hook-command)
                                                     (timeout . 5)))))))
                          hooks))
-    (should (equal (ponteggio-garzone-arguments (ponteggio-what-garzone '("claude" "-n" "api") "/w/"))
-                   (list "claude" "-n" "api" "--settings" (ponteggio-garzone-settings))))))
+    ;; Claude Code is given them as an argument, and nothing in its environment.
+    (should (equal (ponteggio-agent-claude-launch '("claude" "-n" "api"))
+                   (list (list "claude" "-n" "api" "--settings"
+                               (ponteggio-garzone-settings events)))))
+    ;; Qwen Code in a file its environment names, and its arguments are its own.
+    (let ((user-emacs-directory (file-name-as-directory (make-temp-file "emacs" t))))
+      (unwind-protect
+          (pcase-let ((`(,arguments ,variable) (ponteggio-agent-qwen-launch '("qwen" "-m" "x"))))
+            (should (equal arguments '("qwen" "-m" "x")))
+            (should (equal (string-prefix-p "QWEN_CODE_SYSTEM_DEFAULTS_PATH=" variable) t))
+            (should (equal (with-temp-buffer
+                             (insert-file-contents (cadr (split-string variable "=")))
+                             (buffer-string))
+                           (ponteggio-garzone-settings (remove "Interrupt" events)))))
+        (delete-directory user-emacs-directory t)))))
+
+(ert-deftest ponteggio-agents-are-the-handles ()
+  "Every agent has a command, a way to be started and a codec; the default is one of them."
+  (should (equal (seq-map #'car ponteggio-agents) '(claude qwen)))
+  (should (equal (seq-every-p (pcase-lambda (`(,_ agent ,command ,launch ,codec))
+                                (and (seq-every-p #'stringp command) (functionp launch)
+                                     (eq codec ponteggio-event-codec)))
+                              ponteggio-agents)
+                 t))
+  (should (equal (car (ponteggio-garzone--agent (ponteggio-what-garzone ponteggio-garzone-agent "/w/")))
+                 'agent))
+  (should (equal (ponteggio-garzone--agent (ponteggio-what-garzone 'nobody "/w/")) nil))
+  (should (equal (ponteggio-garzone--agent (ponteggio-what-buffer)) nil)))
 
 (defun ponteggio-test--payload (event)
   "EVENT as a hook hands it over: its JSON, in base64."
@@ -527,6 +554,7 @@ plan's and not the one the buffers happen to have."
 (ert-deftest ponteggio-garzone-event-is-where-the-state-changes ()
   (with-temp-buffer
     (setq-local ponteggio-garzone-token "token-1")
+    (setq-local ponteggio-tile-what (ponteggio-what-garzone 'claude "/w/"))
     (let ((tell (lambda (token event)
                   (should (equal (ponteggio-garzone-event token (ponteggio-test--payload event))
                                  nil))
@@ -541,11 +569,13 @@ plan's and not the one the buffers happen to have."
       (should (equal (funcall tell "token-1" '(stop)) '(idle)))
       ;; What a buffer is and how it is doing are of the buffer, whatever its mode becomes.
       (setq-local ponteggio-tile-columns 80)
-      (setq-local ponteggio-tile-what (ponteggio-what-garzone '("claude") "/w/"))
       (text-mode)
       (should (equal (list ponteggio-tile-columns ponteggio-tile-what ponteggio-tile-state)
-                     '(80 (garzone ("claude") "/w/") (idle))))
-      (should (equal (funcall tell "token-1" '(prompt)) '(working))))))
+                     '(80 (garzone claude "/w/") (idle))))
+      (should (equal (funcall tell "token-1" '(prompt)) '(working)))
+      ;; A garzone of an agent that is not known: nobody reads what it hands.
+      (setq-local ponteggio-tile-what (ponteggio-what-garzone 'nobody "/w/"))
+      (should (equal (funcall tell "token-1" '(stop)) '(working))))))
 
 ;;;; The spia: the state in the line, and the next that waits
 
@@ -667,6 +697,7 @@ The answer is nil, without calling THUNK, if there is no emacsclient to reach it
    (lambda ()
      (with-temp-buffer
        (setq-local ponteggio-garzone-token "token-1")
+       (setq-local ponteggio-tile-what (ponteggio-what-garzone 'claude "/w/"))
        (let ((tell (lambda (environment json)
                      (let* ((process-environment environment)
                             (hook (make-process :name "hook" :connection-type 'pipe
@@ -697,10 +728,14 @@ Code does.  So the environment, the settings, the command and the way in are
 tried together."
   (skip-unless (and (ponteggio-test--frame) (file-executable-p (ponteggio-garzone--client))))
   (let* ((directory (file-name-as-directory (make-temp-file "work" t)))
-         (ponteggio-garzone-command
-          (list (expand-file-name invocation-name invocation-directory) "--batch" "-Q" "-l"
-                (expand-file-name "test/garzone/agent.el" ponteggio-test--root)))
-         (name (format "%s: %s" invocation-name (file-name-nondirectory (directory-file-name directory))))
+         (ponteggio-agents
+          (list (cons 'stand-in
+                      (ponteggio-agent
+                       (list (expand-file-name invocation-name invocation-directory) "--batch" "-Q" "-l"
+                             (expand-file-name "test/garzone/agent.el" ponteggio-test--root))
+                       #'ponteggio-agent-claude-launch ponteggio-event-codec))))
+         (ponteggio-garzone-agent 'stand-in)
+         (name (format "stand-in: %s" (file-name-nondirectory (directory-file-name directory))))
          (state (lambda () (buffer-local-value 'ponteggio-tile-state (get-buffer name))))
          (answer (lambda () (process-send-string (get-buffer-process name) "\n"))))
     (unwind-protect
@@ -714,7 +749,7 @@ tried together."
                ;; What is read of a tile just opened is what it was opened with.
                (should (equal (ponteggio-snapshot-tiles (ponteggio-pontata-read))
                               (list (ponteggio-tile name ponteggio-columns
-                                                    (ponteggio-what-garzone ponteggio-garzone-command
+                                                    (ponteggio-what-garzone ponteggio-garzone-agent
                                                                             directory)))))
                (should (equal (funcall state) '(idle)))
                ;; A message: it works, then it asks leave, and waits.
@@ -741,7 +776,7 @@ tried together."
                (with-current-buffer name (ponteggio-garzone-again))
                (should (equal (ponteggio-snapshot-tiles (ponteggio-pontata-read))
                               (list (ponteggio-tile name ponteggio-columns
-                                                    (ponteggio-what-garzone ponteggio-garzone-command
+                                                    (ponteggio-what-garzone ponteggio-garzone-agent
                                                                             directory)))))
                (should (equal (funcall state) '(idle)))
                (funcall answer)
@@ -760,7 +795,7 @@ tried together."
 
 (ert-deftest ponteggio-garzone-wants-emacs-to-be-a-server ()
   (let ((server-process nil))
-    (should-error (ponteggio-garzone-open "nobody" (ponteggio-what-garzone '("true") "/tmp/"))
+    (should-error (ponteggio-garzone-open "nobody" (ponteggio-what-garzone 'claude "/tmp/"))
                   :type 'user-error)))
 
 ;;;; The good parts
