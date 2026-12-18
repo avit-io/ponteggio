@@ -700,14 +700,21 @@ The answer is nil, without calling THUNK, if there is no emacsclient to reach it
        (setq-local ponteggio-garzone-token "token-1")
        (setq-local ponteggio-tile-what (ponteggio-what-garzone 'claude "/w/"))
        (let ((tell (lambda (environment json)
+                     ;; The event is in a file, not written to the hook: outside a tile the hook
+                     ;; ends without reading, and Emacs, writing to one that has ended, calls
+                     ;; it failed.
                      (let* ((process-environment environment)
-                            (hook (make-process :name "hook" :connection-type 'pipe
-                                                :command (list "sh" "-c" ponteggio-garzone-hook-command))))
-                       ;; Outside a tile the hook ends without reading: it may be gone already.
-                       (ignore-errors
-                         (process-send-string hook json)
-                         (process-send-eof hook))
+                            (event (make-temp-file "event"))
+                            (hook (progn
+                                    (write-region json nil event nil 'silent)
+                                    (make-process
+                                     :name "hook" :connection-type 'pipe
+                                     :command (list "sh" "-c"
+                                                    (format "{ %s ; } < %s"
+                                                            ponteggio-garzone-hook-command
+                                                            (shell-quote-argument event)))))))
                        (ponteggio-test--until (lambda () (not (process-live-p hook))))
+                       (delete-file event)
                        (process-exit-status hook)))))
          (should (equal (funcall tell (ponteggio-garzone--environment "token-1")
                                  "{\"hook_event_name\": \"PermissionRequest\", \"tool_name\": \"Bash\",
