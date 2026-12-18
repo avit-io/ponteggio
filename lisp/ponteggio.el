@@ -1,0 +1,22 @@
+;;; ponteggio.el --- A scaffold before the wall: tiles on a frame  -*- lexical-binding: t; -*-
+
+;; Version: 0.1.0
+;; Package-Requires: ((emacs "30.1") (sinopia "0.1.0"))
+;; Keywords: frames, convenience, tools
+;; URL: https://github.com/avit-io/ponteggio
+
+;;; Commentary:
+;; The door of the package: it requires the parts, so that (require 'ponteggio) is enough.
+;;
+;; - `ponteggio-pontata': tiles on a frame, read, arranged and applied
+;;
+;; The commands are `ponteggio-add', `ponteggio-remove', `ponteggio-show', `ponteggio-back' and
+;; `ponteggio-arrange'; `ponteggio-command-map' has them, to bind to a prefix, and
+;; `ponteggio-mode' shows the pontata in the mode line.
+
+;;; Code:
+
+(require 'ponteggio-pontata)
+
+(provide 'ponteggio)
+;;; ponteggio.el ends here

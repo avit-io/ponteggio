@@ -1,0 +1,318 @@
+#+title: Ponteggio: il disegno
+#+subtitle: Tessere su un frame di Emacs, e chi ci lavora
+
+* L'idea
+
+Il ponteggio sta davanti alla parete: regge chi lavora, più d'uno alla
+volta, e a lavoro finito si smonta. Qui la parete è un frame di Emacs, e
+chi lavora sono agenti che scrivono codice, ognuno nel suo buffer. Il
+problema non è farli lavorare: è vederli. Con tre o quattro agenti
+aperti conta sapere chi sta lavorando, chi ha finito, e soprattutto chi
+aspetta te.
+
+Lo spunto è [[https://www.masteringemacs.org/article/announcing-dreamcoder][DreamCoder]], di Mickey Petersen: riquadri che si dispongono
+da soli, quelli che non ci stanno messi da parte, e un colpo d'occhio su
+chi lavora e chi è fermo. Di lì si prende il modo di lavorare, non
+l'architettura: niente server e niente browser. Le finestre sono quelle
+di Emacs, il terminale basta, e ciò che è di Emacs resta programmabile
+da dentro.
+
+Tre affermazioni:
+
+1. *La disposizione è un valore.* Il frame si legge in un'istantanea, una
+   funzione pura dice quali tessere si vedono e quanto larghe, e una
+   sola funzione tocca le finestre. È la forma di =sinopia-edit=: leggi,
+   calcola, applica. Ciò che un riquadro «fa da solo» in DreamCoder qui
+   è una funzione con le sue leggi.
+2. *Lo stato lo tiene Emacs.* Fra un comando e il successivo Ponteggio
+   non ricorda niente. Quali buffer sono tessere è un segno sui buffer;
+   come stanno quelle che si vedono sono le finestre; l'ordine di quelle
+   da parte è l'ordine dei buffer. Così ciò che un comando dispone è ciò
+   che il successivo legge, e le finestre divise a mano si leggono come
+   le altre.
+3. *Ci si arriva per gradi.* Ciò che si avvolge, come fa il fico
+   strangolatore, è l'agente che oggi gira nel suo terminale. A ogni
+   grado c'è qualcosa che si usa, e il primo non sa nemmeno che cosa sia
+   un agente.
+
+* Il vocabolario
+
+| Parola    | Nel codice        | Che cos'è                                                              |
+|-----------+-------------------+------------------------------------------------------------------------|
+| tessera   | =tile=            | un buffer che chiede un posto, e dice quante colonne gli servono       |
+| pontata   | =pontata=         | ciò che un frame mostra del lavoro: le tessere in fila, e la riserva   |
+| riserva   | =reserve=         | le tessere che non ci stanno: vive, non mostrate, in ordine            |
+| disposizione | =layout=       | dove sta ogni tessera che si vede: l'albero di file e pile, con le misure |
+| istantanea | =snapshot=       | ciò che un comando può sapere del frame, come valore                   |
+| piano     | =plan=            | dall'istantanea alle tessere nel loro nuovo ordine                     |
+| garzone   | (dal grado 3)     | un agente al lavoro in un progetto: un processo e il suo stato         |
+| spia      | (dal grado 2)     | lo stato dei garzoni in una riga: chi lavora, chi aspetta              |
+
+La pontata è la fascia d'affresco dipinta da un piano del ponteggio,
+come la giornata è quella dipinta in un giorno.
+
+* I pezzi
+
+Due file in =lisp/=: =ponteggio=, la porta, e =ponteggio-pontata=, sopra
+=sinopia-law= e =sinopia-sum=. Solo funzioni.
+
+** =ponteggio-pontata=: leggi, disponi, applica
+
+#+begin_example
+Size     = (colonne righe)                       ; celle: è un terminale
+Tile     = (tile nome colonne)                   ; nome: del suo buffer; colonne: le minime
+Layout   = (leaf nome colonne righe) | (row figli) | (stack figli)
+Snapshot = size, layout, tiles, selected         ; valore, niente finestre dentro
+Plan     = Snapshot → (List Tile . nome)         ; l'ordine nuovo, e dove stare
+
+ponteggio-tile             : nome × colonne → Tile
+ponteggio-layout           : la scheda della somma (sinopia-defdata)
+ponteggio-layout-size      : Layout → Size
+ponteggio-layout-sound-p   : valore → Bool         ; la forma di window-tree, una sola scrittura
+ponteggio-layout-leaves    : Layout → List nome
+ponteggio-layout-denote    : Layout → List (nome sinistra alto destra basso)   ; il significato
+
+ponteggio-pontata-count    : colonne × List Tile → quante se ne vedono
+ponteggio-pontata-arrange  : Size × List Tile → (Layout . riserva)   ; pura
+
+ponteggio-pontata-read     : → Snapshot                              ; l'unico ingresso
+ponteggio-pontata-apply    : Layout × [nome] × [riserva] → effetto   ; l'unica uscita
+ponteggio-pontata-command  : Plan → effetto                          ; leggi, calcola, applica
+
+ponteggio-pontata-keep     : Plan                 ; com'è
+ponteggio-pontata-first    : nome → Plan          ; quella tessera in testa, e ci si sta
+ponteggio-pontata-last     : nome → Plan          ; quella tessera in coda
+ponteggio-pontata-line     : Snapshot → String    ; "[api | web] docs, tests"
+
+ponteggio-gen-size, -tiles : Gen
+ponteggio-gen-layout       : colonne × righe → Gen Layout
+#+end_example
+
+=Layout= è l'albero che Emacs ha già: =window-tree= dà foglie e
+combinazioni, affiancate o impilate. Alle foglie si aggiungono un nome e
+una misura, e leggere e applicare diventano una coppia entrata/uscita.
+Una disposizione /sana/ si scrive in un modo solo: una fila ha due figli
+o più e nessuno è una fila, e sono tutti alti uguali; una pila è il suo
+duale.
+
+*** Come dispone
+
+=ponteggio-pontata-arrange= prende le tessere nel loro ordine e ne mostra
+il prefisso più lungo che sta affiancato nel frame, ognuna con le sue
+colonne minime. Ciò che avanza si divide in parti uguali, le colonne
+dispari alle prime. Le altre sono la riserva. Una tessera sola ha il
+frame, anche se le serve di più.
+
+Chi sta in testa lo decide il piano, non =arrange=: una tessera nuova va
+in testa, e così una richiamata dalla riserva; l'ultima che non ci sta
+più va da parte. Come in dwm, la nuova va in testa.
+
+Ciò che DreamCoder documenta, e ciò che qui si è deciso:
+
+| Di DreamCoder si sa                                         | Qui                                                           |
+|-------------------------------------------------------------+---------------------------------------------------------------|
+| ogni riquadro ha una misura minima, una comoda, una massima | solo la minima, in colonne                                    |
+| un solver tiene i riquadri visibili circa uguali            | minima più una parte uguale di ciò che avanza: è una legge    |
+| ciò che non ci sta va in una barra, da cui si richiama      | la riserva; =ponteggio-show= richiama, con il completamento   |
+| chi esce per primo non è detto                              | l'ultima nell'ordine: è una legge                             |
+| un riquadro si sposta sui lati di un altro, se ci sta       | per ora solo in testa e in coda                               |
+| una minimappa per workspace: chi lavora, chi aspetta        | la riga di =ponteggio-mode=; gli stati dal grado 2            |
+
+*** Le leggi
+
+Di =arrange=, su misure e tessere generate:
+
+- l'ordine: le foglie e poi la riserva sono le tessere, nel loro ordine
+- riempie: con tessere, la disposizione è sana e della misura del frame;
+  senza, non c'è
+- a ciascuna il suo: tessere affiancate hanno ognuna le colonne che chiede
+- divide ciò che avanza: nessuna ne ha due colonne più di un'altra
+- nasconde solo ciò che non ci sta: la prima della riserva non starebbe
+  accanto a quelle mostrate
+- monotonia: un frame più largo non nasconde una tessera che uno più
+  stretto mostrava
+
+Delle disposizioni: le sei della scheda (dentro, β, η, fuori), che non si
+scrivono; e =denote= piastrella il frame: i posti delle foglie stanno
+dentro, non si sovrappongono, non lasciano celle.
+
+Dell'effetto, su un frame vero (quello del batch, a cui si dà una misura):
+
+- fedeltà: dopo =apply=, le finestre sono dove dice =denote=, e rilette
+  sono la disposizione. Per le disposizioni del generatore, anche
+  annidate: =arrange= ne fa solo file, =apply= le sa fare tutte
+- ciò che un comando dispone è ciò che si rilegge: dopo
+  =ponteggio-pontata-command= le tessere lette sono quelle del piano,
+  nel suo ordine, riserva compresa
+- tutto o niente: una disposizione che non è sana, non è della misura
+  del frame o nomina un buffer che non c'è non cambia niente; e se
+  qualcosa va storto a metà le finestre tornano com'erano
+
+*** Dove sta lo stato
+
+| Che cosa                         | Dove                                  | Chi lo scrive                         |
+|----------------------------------+---------------------------------------+---------------------------------------|
+| quali buffer sono tessere        | =ponteggio-tile-columns=, del buffer  | =ponteggio-add=, =ponteggio-remove=   |
+| come stanno quelle che si vedono | le finestre                           | =ponteggio-pontata-apply=             |
+| l'ordine della riserva           | l'ordine dei buffer del frame         | =ponteggio-pontata-apply=, con =bury-buffer= |
+
+=ponteggio-pontata-read= li legge tutti e tre, e solo lei. L'ordine dei
+buffer è per frame, e la barra delle tab lo salva per ogni tab.
+
+* Con Claude Code e l'abbonamento Max
+
+DreamCoder ha un ciclo suo, e per questo (lo nota un commento
+all'annuncio) non usa l'abbonamento a Claude Code. Ponteggio fa la
+scelta opposta: il ciclo resta quello di Claude Code. Ne segue quasi
+tutto.
+
+Ciò che dice la documentazione di Claude Code, oggi:
+
+- Il login con l'account claude.ai (Pro, Max) è pensato per l'uso
+  ordinario di Claude Code e delle altre applicazioni di Anthropic. Chi
+  costruisce prodotti deve usare una chiave API; a terzi non è permesso
+  offrire il login di Claude.ai, far passare richieste per le
+  credenziali di un abbonamento, o raccogliere e custodire quelle
+  credenziali. Non è impedito a una persona di entrare col proprio
+  abbonamento nel binario di Claude Code non modificato.
+  ([[https://code.claude.com/docs/en/legal-and-compliance][Legal and compliance]])
+- Fra più credenziali, =ANTHROPIC_API_KEY= nell'ambiente viene prima del
+  login dell'abbonamento. =/status= dice quale è in uso.
+  ([[https://code.claude.com/docs/en/authentication][Authentication]])
+- =claude -p= usa il login dell'abbonamento; con =--bare= no: lì serve
+  una chiave. E =--bare= è annunciato come futuro default di =-p=.
+  ([[https://code.claude.com/docs/en/headless][Run Claude Code programmatically]])
+- I limiti d'uso di un piano presuppongono un uso ordinario e
+  individuale.
+
+Che cosa ne segue per Ponteggio. Non è un parere legale: è come si è
+letto, e in caso di dubbio la pagina e Anthropic dicono l'ultima parola.
+
+1. *Ponteggio esegue =claude=, non lo sostituisce.* Il binario è quello
+   pubblicato, lanciato in un buffer; il login lo fa lui, col suo flusso.
+   Ponteggio non legge =~/.claude/.credentials.json=, non chiama l'API,
+   non passa token.
+2. *Il ciclo in casa non è per Max.* Un ciclo scritto qui dovrebbe
+   chiamare il modello da sé, e questo vuole una chiave API, fatturata a
+   parte. Con l'abbonamento i gradi si fermano al quarto: Ponteggio
+   resta il ponteggio attorno a Claude Code.
+3. *Attenzione alla chiave nell'ambiente.* Se l'Emacs da cui parte la
+   tessera ha =ANTHROPIC_API_KEY= (per un altro pacchetto), quella
+   sessione può andare sulla chiave e non sull'abbonamento.
+4. *Più garzoni, un solo piano.* Quattro sessioni in parallelo consumano
+   lo stesso limite quattro volte più in fretta. Il limite raggiunto è
+   uno stato da mostrare nella spia, non un errore.
+5. *Il grado 3 dipende da =claude -p= senza =--bare=.* È la parte più
+   esposta a cambiare. Per questo sta dopo, dietro una funzione sola, e
+   i gradi 1 e 2 non ne hanno bisogno: lì Claude Code è quello di ogni
+   giorno, in un terminale.
+
+** Oggi, col grado 1
+
+In un emulatore di terminale di Emacs (=eat=, =vterm=) si lancia
+=claude=, già entrato con l'abbonamento, e il buffer diventa una tessera
+con =M-x ponteggio-add=. Tre progetti, tre terminali, tre tessere: due
+si vedono, la terza è in riserva e =ponteggio-show= la richiama.
+
+** Il grado 2, in schizzo: la spia dagli hook
+
+Claude Code chiama comandi tuoi a certi eventi (gli [[https://code.claude.com/docs/en/hooks][hook]]), e gli passa un
+JSON sullo standard input. Gli hook ereditano l'ambiente di =claude=:
+basta lanciarlo con il nome della tessera in una variabile.
+
+| Evento              | Quando                                           | Stato     |
+|---------------------+--------------------------------------------------+-----------|
+| =UserPromptSubmit=  | hai mandato un messaggio                         | lavora    |
+| =PermissionRequest= | sta per chiederti un permesso                    | aspetta   |
+| =Notification=      | =permission_prompt=, =idle_prompt=: aspetta te   | aspetta   |
+| =Stop=              | ha finito di rispondere                          | ferma     |
+| =SessionEnd=        | la sessione è finita                             | (nessuno) |
+
+La notifica di un permesso arriva dopo qualche secondo d'attesa;
+=PermissionRequest= subito. Nessuno dei due qui decide niente: uscire
+con zero e senza output lascia il permesso al suo corso.
+
+Non c'è ancora nel repository. La forma sarebbe questa: uno script, e in
+=~/.claude/settings.json= lo stesso comando per ogni evento.
+
+#+begin_src sh
+#!/bin/sh
+# ponteggio-hook: l'evento di Claude Code, alla tessera che lo ha lanciato.
+[ -z "$PONTEGGIO_TILE" ] ||
+  emacsclient --eval "(ponteggio-spia-event \"$PONTEGGIO_TILE\" \"$(base64 | tr -d '\n')\")" > /dev/null
+#+end_src
+
+#+begin_src json
+{ "hooks": { "Stop": [ { "hooks": [ { "type": "command", "command": "ponteggio-hook" } ] } ] } }
+#+end_src
+
+Fuori da una tessera lo script non fa niente. Ciò che =emacsclient=
+risponde non va sullo standard output, dove Claude Code lo leggerebbe.
+Il JSON dell'evento viaggia in base64, che in una stringa di Lisp non ha
+caratteri da proteggere; il nome della tessera lo sceglie Ponteggio, e
+lo sceglie senza virgolette. Dall'altra parte un codec lo legge in un
+valore (una riga JSON è una stringa che ha perso l'uscita), e lo stato è
+una somma con un solo ingresso.
+
+** I gradi 3 e 4, in schizzo
+
+Una tessera-terminale diventa una sessione strutturata: =claude -p
+--output-format stream-json --input-format stream-json=, un evento per
+riga, e =--resume= per riprenderla. Gli eventi si piegano in uno stato
+(un fold), e il buffer si aggiorna con =sinopia-edit=. Le tessere
+vecchie e le nuove convivono: cambia solo ciò che una tessera mostra.
+
+I permessi sono il punto in cui serve =sinopia-effect=. Un hook
+=PermissionRequest= può rispondere =allow= o =deny=, e riceve lo
+strumento e i suoi argomenti: un comando di shell è un =run=, una
+lettura è un =ask=, una scrittura è un =write=. Ciò che cambia il mondo
+si riconosce dal costruttore, e aspetta il tuo sì nella tessera; ciò che
+legge passa. Un hook di tipo comando ha dieci minuti prima di scadere,
+se non gli si dice altro: è il tempo che hai per rispondere.
+
+* I gradi
+
+| Grado | Che cosa                                                        | L'idea                                             | Si usa per                              |
+|-------+-----------------------------------------------------------------+----------------------------------------------------+-----------------------------------------|
+|     1 | *la pontata*: tessere, disposizione, riserva                    | la disposizione è un valore                        | qualunque buffer, anche senza agenti    |
+|     2 | *la spia*: lo stato di ogni tessera, dagli hook                 | lo stato è una somma con un solo ingresso          | sapere chi ti aspetta; «la prossima»    |
+|     3 | *la sessione*: eventi invece di un terminale                    | una sessione è un fold di eventi                   | schede, ricerca, salti                  |
+|     4 | *i permessi*: le richieste come effetti; revisione su worktree  | ciò che cambia il mondo si riconosce dal costruttore | approvare dalla tessera                |
+|     5 | *il ciclo in casa*: gli strumenti come piani di Sinopia         | un eliminatore che non blocca                      | solo con chiave API, o modelli locali   |
+
+Il grado 1 è in questo repository. Gli altri sono il disegno, non una
+promessa.
+
+* Limiti
+
+- Una pontata sola per tutto Emacs: le tessere sono di chi le legge. Una
+  tessera non dice ancora di quale pontata è.
+- Una tessera chiede solo colonne, e =arrange= fa solo una fila. Le
+  disposizioni annidate si leggono e si applicano, ma nessuno le chiede.
+- Niente si ridispone da sé: né quando il frame cambia misura, né quando
+  una tessera muore. Emacs intanto ridimensiona le finestre come sa, e
+  =ponteggio-arrange= rimette in ordine quando glielo si chiede. È una
+  scelta: le finestre non saltano mentre scrivi.
+- Una tessera più stretta di quanto Emacs concede a una finestra
+  (=window-min-width=) non sta accanto a un'altra: =apply= fallisce, e
+  non cambia niente.
+- Le finestre laterali (=display-buffer-in-side-window=) e quelle
+  dedicate non sono considerate: =apply= parte da una finestra sola.
+- =ponteggio-back= mette in coda, non nasconde: se tutte le tessere ci
+  stanno, quella resta visibile, ultima.
+- Le leggi dell'effetto vogliono un frame che si possa dividere. Nel
+  batch c'è, e gli si dà una misura; dove non si può, quelle prove sono
+  saltate, non passate.
+- Le leggi sono test: valgono sul dominio dei generatori.
+
+* Dopo
+
+- Il =flake.lock= e la CI: =nix flake check= come in Sinopia.
+- Il grado 2: =ponteggio-spia=, e =ponteggio-next= («la prossima che mi
+  aspetta»).
+- Una pontata per tab.
+- Righe e pile in =arrange=, quando una tessera chiede anche righe.
+- Spostare una tessera accanto a un'altra, se ci sta: la legge c'è già,
+  è «a ciascuna il suo».
+- In Sinopia, quando servono: il codec JSON (è già nel suo «Dopo»), e un
+  eliminatore dei piani che non blocca, per il grado 5.
