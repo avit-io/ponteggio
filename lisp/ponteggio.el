@@ -10,9 +10,11 @@
 ;;
 ;; - `ponteggio-pontata': tiles on a frame, read, arranged and applied
 ;; - `ponteggio-garzone': who works in a tile, its events and its state
+;; - `ponteggio-sessione': an agent without its terminal, and what one reads of it
 ;;
 ;; The commands are `ponteggio-add', `ponteggio-remove', `ponteggio-show', `ponteggio-back' and
-;; `ponteggio-arrange' for the tiles, `ponteggio-garzone' to open one with an agent in it, and
+;; `ponteggio-arrange' for the tiles, `ponteggio-garzone' to open one with an agent in it,
+;; `ponteggio-sessione' for one with a session, and
 ;; `ponteggio-next' to go to the one that waits.  `ponteggio-command-map' has them, to bind to
 ;; a prefix, and `ponteggio-mode' shows the pontata in the mode line.
 
@@ -20,6 +22,7 @@
 
 (require 'ponteggio-pontata)
 (require 'ponteggio-garzone)
+(require 'ponteggio-sessione)
 
 (provide 'ponteggio)
 ;;; ponteggio.el ends here

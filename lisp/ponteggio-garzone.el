@@ -45,6 +45,10 @@
 (declare-function term-exec "term")
 (declare-function term-char-mode "term")
 (declare-function project-root "project")
+(declare-function ponteggio-sessione-run "ponteggio-sessione")
+(declare-function ponteggio-sessione-claude-start "ponteggio-sessione")
+(declare-function ponteggio-sessione-claude-read "ponteggio-sessione")
+(declare-function ponteggio-sessione-claude-write "ponteggio-sessione")
 
 (defcustom ponteggio-garzone-environment nil
   "What to change in the environment of the agent, a list of strings.
@@ -180,7 +184,7 @@ is nil: a hook has nothing to hear."
                           (buffer-list))))
     (pcase (pcase (and buffer (ponteggio-garzone--agent
                                    (buffer-local-value 'ponteggio-tile-what buffer)))
-             (`(agent ,_ ,_ ,codec) (ponteggio-garzone--read codec payload)))
+             (`(agent ,_ ,_ ,codec ,_) (ponteggio-garzone--read codec payload)))
       (`(ok ,event)
        (let* ((before (buffer-local-value 'ponteggio-tile-state buffer))
               (after (ponteggio-garzone-step (or before (ponteggio-state-idle)) event)))
@@ -220,14 +224,15 @@ It is the form Claude Code wants, and Qwen Code after it."
 
 ;;;; Agents
 
-(defun ponteggio-agent (command launch codec)
+(defun ponteggio-agent (command launch codec &optional session)
   "An agent: what Ponteggio needs to know of a program that writes code.
 COMMAND is the program and its arguments, a list of strings.  LAUNCH takes
 COMMAND and gives (ARGUMENTS . ENVIRONMENT): what to run, and what to add to
 the environment, so that the agent hands its events to
 `ponteggio-garzone-hook-command'.  CODEC reads what it hands into a
-`ponteggio-event'."
-  (list 'agent command launch codec))
+`ponteggio-event'.  Those are of the agent in its terminal.  SESSION is of the
+agent without it, as `ponteggio-sessione-claude' is, or nil if it has none."
+  (list 'agent command launch codec session))
 
 (defun ponteggio-agent-claude-launch (command)
   "How Claude Code is started so that it tells: the hooks, with --settings.
@@ -251,7 +256,11 @@ Emacs; nothing is written in the files of Qwen Code."
 
 (defcustom ponteggio-agents
   (list (cons 'claude (ponteggio-agent '("claude") #'ponteggio-agent-claude-launch
-                                       ponteggio-event-codec))
+                                       ponteggio-event-codec
+                                       ;; `ponteggio-sessione-claude', which is defined after this.
+                                       (list 'session #'ponteggio-sessione-claude-start
+                                             #'ponteggio-sessione-claude-read
+                                             #'ponteggio-sessione-claude-write)))
         (cons 'qwen (ponteggio-agent '("qwen") #'ponteggio-agent-qwen-launch
                                      ponteggio-event-codec)))
   "The agents a garzone can be: an alist from a name to a `ponteggio-agent'.
@@ -267,9 +276,10 @@ A name of `ponteggio-agents'."
   :group 'ponteggio)
 
 (defun ponteggio-garzone--agent (what)
-  "The agent of WHAT, a garzone, or nil if `ponteggio-agents' has none of its name."
+  "The agent of WHAT, or nil if `ponteggio-agents' has none of its name.
+WHAT is a garzone or a session; a buffer like any other has no agent."
   (pcase what
-    (`(garzone ,name ,_) (alist-get name ponteggio-agents))))
+    ((or `(garzone ,name ,_) `(sessione ,name ,_ ,_)) (alist-get name ponteggio-agents))))
 
 (defun ponteggio-garzone--client ()
   "The emacsclient of this Emacs: the one beside it, or the one that is found."
@@ -312,7 +322,7 @@ and the buffer has the token they say.  Emacs has to be a server."
   (unless server-process
     (user-error "Emacs is not a server, so the agent could not tell: M-x server-start"))
   (pcase-let* ((`(garzone ,agent ,directory) what)
-               (`(agent ,command ,launch ,_)
+               (`(agent ,command ,launch ,_ ,_)
                 (or (ponteggio-garzone--agent what)
                     (user-error "No agent named %s in `ponteggio-agents'" agent)))
                (`(,arguments . ,environment) (funcall launch command))
@@ -346,12 +356,15 @@ with a prefix argument it asks which agent too."
 
 ;;;###autoload
 (defun ponteggio-garzone-again ()
-  "Start again the garzone of the tile one is on, when its agent has ended.
-The same command in the same directory, in a new terminal that takes the name
-and the columns of the old one, and is put first.  It is a new session: what
-the agent remembers of the old one is its own affair."
+  "Start again the agent of the tile one is on, when it has ended.
+Of a garzone: the same agent in the same directory, in a new terminal that
+takes the name and the columns of the old one, and is put first.  It is a new
+session: what the agent remembers of the old one is its own affair.  Of a
+session: the agent takes it up again, in the buffer it was in."
   (interactive)
   (pcase ponteggio-tile-what
+    ((and `(sessione . ,_) (guard (not (get-buffer-process (current-buffer)))))
+     (ponteggio-sessione-run (current-buffer)))
     ((and `(garzone . ,_) what (guard (not (get-buffer-process (current-buffer)))))
      (let ((old (current-buffer))
            (name (buffer-name))
@@ -360,7 +373,7 @@ the agent remembers of the old one is its own affair."
          (kill-buffer old)
          (rename-buffer name)
          (ponteggio-add columns))))
-    (_ (user-error "No garzone to start again here: it is not one, or its agent still runs"))))
+    (_ (user-error "No agent to start again here: there is none, or it still runs"))))
 
 (keymap-set ponteggio-command-map "g" #'ponteggio-garzone)
 (keymap-set ponteggio-command-map "G" #'ponteggio-garzone-again)
