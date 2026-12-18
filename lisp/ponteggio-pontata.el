@@ -58,11 +58,13 @@
 
 ;; What a tile is.  A buffer is any buffer: Emacs knows what is in it, and Ponteggio does not
 ;; ask.  A garzone is a terminal where an agent works: AGENT is its name, a symbol,
-;; and DIRECTORY where it works.  It is what is needed to open it again.
-;; ponytail: a session, a review, a file when a degree asks for them.
+;; and FOLDER where it works.  A session is an agent without its terminal: ID is the session
+;; it is, as the agent knows it.  It is what is needed to open it again.
+;; ponytail: a review, a file when a degree asks for them.
 (sinopia-defdata ponteggio-what
   (buffer)
-  (garzone agent directory))
+  (garzone agent folder)
+  (sessione agent folder id))
 
 ;; The state of a tile where someone works.  Idle: it has finished, or has not begun.  Working:
 ;; leave it.  Waiting: it cannot go on without you; TOOL is the name of what it asks leave to

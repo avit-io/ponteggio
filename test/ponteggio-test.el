@@ -536,9 +536,10 @@ plan's and not the one the buffers happen to have."
 (ert-deftest ponteggio-agents-are-the-handles ()
   "Every agent has a command, a way to be started and a codec; the default is one of them."
   (should (equal (seq-map #'car ponteggio-agents) '(claude qwen)))
-  (should (equal (seq-every-p (pcase-lambda (`(,_ agent ,command ,launch ,codec))
+  (should (equal (seq-every-p (pcase-lambda (`(,_ agent ,command ,launch ,codec ,session))
                                 (and (seq-every-p #'stringp command) (functionp launch)
-                                     (eq codec ponteggio-event-codec)))
+                                     (eq codec ponteggio-event-codec)
+                                     (member session (list nil ponteggio-sessione-claude))))
                               ponteggio-agents)
                  t))
   (should (equal (car (ponteggio-garzone--agent (ponteggio-what-garzone ponteggio-garzone-agent "/w/")))
@@ -699,14 +700,21 @@ The answer is nil, without calling THUNK, if there is no emacsclient to reach it
        (setq-local ponteggio-garzone-token "token-1")
        (setq-local ponteggio-tile-what (ponteggio-what-garzone 'claude "/w/"))
        (let ((tell (lambda (environment json)
+                     ;; The event is in a file, not written to the hook: outside a tile the hook
+                     ;; ends without reading, and Emacs, writing to one that has ended, calls
+                     ;; it failed.
                      (let* ((process-environment environment)
-                            (hook (make-process :name "hook" :connection-type 'pipe
-                                                :command (list "sh" "-c" ponteggio-garzone-hook-command))))
-                       ;; Outside a tile the hook ends without reading: it may be gone already.
-                       (ignore-errors
-                         (process-send-string hook json)
-                         (process-send-eof hook))
+                            (event (make-temp-file "event"))
+                            (hook (progn
+                                    (write-region json nil event nil 'silent)
+                                    (make-process
+                                     :name "hook" :connection-type 'pipe
+                                     :command (list "sh" "-c"
+                                                    (format "{ %s ; } < %s"
+                                                            ponteggio-garzone-hook-command
+                                                            (shell-quote-argument event)))))))
                        (ponteggio-test--until (lambda () (not (process-live-p hook))))
+                       (delete-file event)
                        (process-exit-status hook)))))
          (should (equal (funcall tell (ponteggio-garzone--environment "token-1")
                                  "{\"hook_event_name\": \"PermissionRequest\", \"tool_name\": \"Bash\",
@@ -797,6 +805,194 @@ tried together."
   (let ((server-process nil))
     (should-error (ponteggio-garzone-open "nobody" (ponteggio-what-garzone 'claude "/tmp/"))
                   :type 'user-error)))
+
+;;;; The session: values
+
+(seq-do #'sinopia-law-ert (sinopia-card-laws ponteggio-told))
+
+(ert-deftest ponteggio-sessione-reads-what-claude-code-says ()
+  "Lines as Claude Code 2.1.346 writes them, without the fields a session does not read."
+  (let ((read #'ponteggio-sessione-claude-read))
+    (should (equal (funcall read "{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"s-1\",\"tools\":[\"Bash\"]}")
+                   '((ready "s-1"))))
+    ;; A message is as many events as it has parts, and what the agent thinks is none.
+    (should (equal (funcall read "{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[
+{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"x\"},{\"type\":\"text\",\"text\":\"I write it.\"},
+{\"type\":\"tool_use\",\"id\":\"t-1\",\"name\":\"Write\",\"input\":{\"file_path\":\"a.txt\"}}]},\"session_id\":\"s-1\"}")
+                   '((reply "I write it.") (use "Write" "{\"file_path\":\"a.txt\"}"))))
+    (should (equal (funcall read "{\"type\":\"system\",\"subtype\":\"permission_denied\",\"tool_name\":\"Write\",\"message\":\"not granted\"}")
+                   '((denied "Write" "not granted"))))
+    ;; What a tool gave is a string, or parts with text.
+    (should (equal (funcall read "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[
+{\"type\":\"tool_result\",\"content\":\"not granted\",\"is_error\":true,\"tool_use_id\":\"t-1\"}]}}")
+                   '((result nil "not granted"))))
+    (should (equal (funcall read "{\"type\":\"user\",\"message\":{\"content\":[{\"type\":\"tool_result\",
+\"content\":[{\"type\":\"text\",\"text\":\"one\"},{\"type\":\"text\",\"text\":\"two\"}]}]}}")
+                   '((result t "one\ntwo"))))
+    (should (equal (funcall read "{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"stop_reason\":\"end_turn\"}")
+                   '((done t))))
+    (should (equal (funcall read "{\"type\":\"result\",\"subtype\":\"error_during_execution\",\"is_error\":true}")
+                   '((done nil))))
+    ;; What is not an event is none, whatever it is; what is not JSON is a note.
+    (should (equal (seq-mapcat read '("{\"type\":\"rate_limit_event\",\"rate_limit_info\":{}}"
+                                      "{\"type\":\"system\",\"subtype\":\"hook_started\"}"
+                                      "{\"type\":\"assistant\",\"message\":{\"content\":\"text\"}}"
+                                      "{\"type\":\"assistant\"}" "{}" "42" "[1]" "\"init\"" "" "  "))
+                   nil))
+    (should (equal (funcall read "No conversation found with session ID: s-1\r")
+                   '((note "No conversation found with session ID: s-1"))))))
+
+(ert-deftest ponteggio-sessione-writes-what-one-says ()
+  (should (equal (json-parse-string (ponteggio-sessione-claude-write "say \"hi\"\nplease")
+                                    :object-type 'alist)
+                 '((type . "user") (message . ((role . "user") (content . "say \"hi\"\nplease"))))))
+  (should (equal (string-search "\n" (ponteggio-sessione-claude-write "one\ntwo")) nil))
+  (should (equal (ponteggio-sessione-claude-start '("claude" "--model" "x") "id-1" nil)
+                 '(("claude" "--model" "x" "-p" "--output-format" "stream-json" "--input-format"
+                    "stream-json" "--verbose" "--session-id" "id-1"))))
+  (should (equal (last (car (ponteggio-sessione-claude-start '("claude") "id-1" t)) 2)
+                 '("--resume" "id-1"))))
+
+(sinopia-law-ert
+ (sinopia-law 'ponteggio-sessione-lines-do-not-depend-on-the-pieces
+              "However the output is cut, the lines are the same, and nothing is lost."
+              (list (sinopia-gen-list (sinopia-gen-string "ab\n")))
+              (lambda (chunks)
+                (pcase-let* ((text (apply #'concat chunks))
+                             (`(,lines . ,pending) (ponteggio-sessione-lines "" text)))
+                  (and (equal (seq-reduce (pcase-lambda (`(,seen . ,left) chunk)
+                                            (pcase-let ((`(,more . ,rest)
+                                                         (ponteggio-sessione-lines left chunk)))
+                                              (cons (append seen more) rest)))
+                                          chunks '(nil . ""))
+                              (cons lines pending))
+                       (equal (concat (mapconcat (lambda (line) (concat line "\n")) lines "")
+                                      pending)
+                              text)
+                       (not (string-search "\n" pending)))))))
+
+(defconst ponteggio-test--turn
+  '((ready "s-1") (said "write a.txt\nplease") (reply "I write it.")
+    (use "Write" "{\"file_path\":\"a.txt\"}") (denied "Write" "not granted")
+    (result nil "not granted\nat all") (note "a warning") (result t "") (done t) (done nil) (end))
+  "A session, an event after the other.")
+
+(ert-deftest ponteggio-sessione-step-follows-a-turn ()
+  "The state after each event: it works from what one says to the end of the turn."
+  (should (equal (cdr (seq-reduce (pcase-lambda (`(,state . ,seen) event)
+                                    (let ((after (ponteggio-sessione-step state event)))
+                                      (cons after (append seen (list after)))))
+                                  ponteggio-test--turn
+                                  (list (ponteggio-state-idle))))
+                 '((idle) (working) (working) (working) (working) (working) (working) (working)
+                   (idle) (idle) (gone))))
+  ;; That it is ready and a note change nothing, whatever the state.
+  (should (equal (ponteggio-sessione-step '(gone) '(note "x")) '(gone)))
+  (should (equal (ponteggio-sessione-step '(working) '(ready "s")) '(working))))
+
+(ert-deftest ponteggio-sessione-shows-what-one-reads ()
+  (should (equal (mapconcat #'ponteggio-sessione-show ponteggio-test--turn "")
+                 (concat "\n> write a.txt\n> please\n"
+                         "\nI write it.\n"
+                         "\n[Write] {\"file_path\":\"a.txt\"}\n"
+                         "  ! Write was not given leave\n"
+                         "  ! not granted\n"
+                         "  # a warning\n"
+                         "\n! the turn failed\n"
+                         "\n~ the session has ended\n")))
+  ;; What a tool is given is one line, and no longer than one reads.
+  (should (equal (length (ponteggio-sessione-show `(use "Bash" ,(make-string 500 ?x))))
+                 (length (concat "\n[Bash] " (make-string 160 ?x) "\n")))))
+
+;;;; The session, from the agent to the buffer
+
+(ert-deftest ponteggio-sessione-tells-in-its-buffer ()
+  "A session is opened as a tile, and a stand-in for Claude Code tells a turn in it.
+The stand-in is test/sessione/agent.sh: it writes the lines Claude Code writes."
+  (skip-unless (ponteggio-test--frame))
+  (let* ((directory (file-name-as-directory (make-temp-file "work" t)))
+         (stand-in (lambda (&rest more)
+                     (list (cons 'stand-in
+                                 (ponteggio-agent
+                                  (append (list "sh" (expand-file-name "test/sessione/agent.sh"
+                                                                       ponteggio-test--root))
+                                          more)
+                                  #'ponteggio-agent-claude-launch ponteggio-event-codec
+                                  ponteggio-sessione-claude)))))
+         (ponteggio-agents (funcall stand-in))
+         (ponteggio-garzone-agent 'stand-in)
+         (name (format "stand-in: %s" (file-name-nondirectory (directory-file-name directory))))
+         (state (lambda () (buffer-local-value 'ponteggio-tile-state (get-buffer name))))
+         (text (lambda () (with-current-buffer name (buffer-string))))
+         (is (lambda (wanted) (ponteggio-test--until (lambda () (equal (funcall state) wanted)))))
+         (turn (concat "\n> write a.txt\n"
+                       "\nI write it.\n"
+                       "\n[Write] {\"file_path\":\"a.txt\",\"content\":\"hi\"}\n"
+                       "  ! Write was not given leave\n"
+                       "  ! not granted\n"
+                       "\nI could not.\n")))
+    (unwind-protect
+        (ponteggio-test--on-frame
+         nil
+         (lambda ()
+           (ponteggio-sessione directory)
+           ;; What is read of a tile just opened is what it was opened with, and its id is new.
+           (pcase-let ((`((tile ,tile ,_ (sessione ,agent ,folder ,id)))
+                        (ponteggio-snapshot-tiles (ponteggio-pontata-read))))
+             (should (equal (list tile agent folder) (list name 'stand-in directory)))
+             (should (equal (string-match-p "\\`[0-9a-f]\\{8\\}-[0-9a-f]\\{4\\}-4[0-9a-f]\\{3\\}-8[0-9a-f]\\{3\\}-[0-9a-f]\\{12\\}\\'" id)
+                            0))
+             (should (equal (last (process-command (get-buffer-process name)) 2)
+                            (list "--session-id" id)))
+             (should (equal (funcall state) '(idle)))
+             ;; One says something: it works, and when the turn ends it is idle.
+             (with-current-buffer name
+               (should-error (ponteggio-sessione-say "  ") :type 'user-error)
+               (ponteggio-sessione-say "write a.txt"))
+             (should (equal (funcall state) '(working)))
+             (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) (format "[%s*]" name)))
+             (should (equal (funcall is '(idle)) t))
+             (should (equal (funcall text) turn))
+             ;; The process ends: the session is gone, and nothing is said to nobody.
+             (delete-process (get-buffer-process name))
+             (should (equal (funcall is '(gone)) t))
+             (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) (format "[%s~]" name)))
+             (with-current-buffer name
+               (should-error (ponteggio-sessione-say "more") :type 'user-error))
+             ;; It is taken up again, in its buffer: what was read is there.
+             (with-current-buffer name (ponteggio-garzone-again))
+             (should (equal (last (process-command (get-buffer-process name)) 2)
+                            (list "--resume" id)))
+             (should (equal (funcall state) '(idle)))
+             (should (equal (funcall text) (concat turn "\n~ the session has ended\n")))
+             (with-current-buffer name
+               (should-error (ponteggio-garzone-again) :type 'user-error)
+               (ponteggio-sessione-say "write a.txt"))
+             (should (equal (funcall is '(idle)) t))
+             (should (equal (funcall text) (concat turn "\n~ the session has ended\n" turn)))
+             ;; An agent that says what is wrong and ends: one reads it.
+             (delete-process (get-buffer-process name))
+             (should (equal (funcall is '(gone)) t))
+             (let ((ponteggio-agents (funcall stand-in "fail")))
+               (with-current-buffer name (ponteggio-garzone-again))
+               (should (equal (ponteggio-test--until
+                               (lambda () (and (string-search "  # No conversation found\n"
+                                                              (funcall text))
+                                               (equal (funcall state) '(gone)))))
+                              t))))))
+      (when-let* ((buffer (get-buffer name)))
+        (when-let* ((process (get-buffer-process buffer)))
+          (set-process-query-on-exit-flag process nil))
+        (kill-buffer buffer))
+      (delete-directory directory t))))
+
+(ert-deftest ponteggio-sessione-wants-an-agent-that-has-sessions ()
+  (let ((ponteggio-agents (list (cons 'mute (ponteggio-agent '("true") #'list ponteggio-event-codec)))))
+    (should-error (ponteggio-sessione-open "nobody" (ponteggio-what-sessione 'mute "/tmp/" "id"))
+                  :type 'user-error)
+    (should-error (ponteggio-sessione-open "nobody" (ponteggio-what-sessione 'nobody "/tmp/" "id"))
+                  :type 'user-error)
+    (should (equal (get-buffer "nobody") nil))))
 
 ;;;; The good parts
 

@@ -42,6 +42,7 @@ Tre affermazioni:
 | tessera      | =tile=      | un buffer che chiede un posto: dice le colonne che gli servono, e che cos'è |
 | che cos'è    | =what=      | una somma: un buffer qualunque, o un garzone                              |
 | garzone      | =garzone=   | un terminale dove lavora un agente: quale, e la sua cartella              |
+| sessione     | =sessione=  | lo stesso agente senza terminale: racconta e ascolta una riga alla volta  |
 | agente       | =agent=     | il programma che scrive codice: il comando, come parte, come lo si legge  |
 | stato        | =state=     | di chi lavora in una tessera: fermo, lavora, aspetta te, se n'è andato    |
 | evento       | =event=     | ciò che un garzone racconta: un messaggio, un permesso chiesto, un turno finito |
@@ -58,15 +59,17 @@ bottega: lavora lui, e il gusto resta del maestro.
 
 * I pezzi
 
-Tre file in =lisp/=: =ponteggio=, la porta; =ponteggio-pontata=, sopra
+Quattro file in =lisp/=: =ponteggio=, la porta; =ponteggio-pontata=, sopra
 =sinopia-law= e =sinopia-sum=; =ponteggio-garzone=, sopra la pontata e
-=sinopia-codec=. Solo funzioni.
+=sinopia-codec=; =ponteggio-sessione=, sopra il garzone e =sinopia-edit=.
+Solo funzioni.
 
 ** =ponteggio-pontata=: leggi, disponi, applica
 
 #+begin_example
 Size     = (colonne righe)                       ; celle: è un terminale
-What     = (buffer) | (garzone agente cartella)  ; che cos'è; agente: un nome
+What     = (buffer) | (garzone agente cartella) | (sessione agente cartella id)
+                                                 ; che cos'è; agente: un nome
 State    = (idle) | (working) | (waiting strumento) | (gone)
 Tile     = (tile nome colonne What)              ; nome: del suo buffer; colonne: le minime
 Layout   = (leaf nome colonne righe) | (row figli) | (stack figli)
@@ -115,7 +118,7 @@ ha chiesto:
 |--------------------------------+---------------------------------+--------------+-----------|
 | =(buffer)=                     | è già lì: =ponteggio-add=       | no           |         1 |
 | =(garzone agente cartella)=    | =ponteggio-garzone-open=        | sì           |         2 |
-| =(sessione id)=                | (da fare)                       | sì           |         3 |
+| =(sessione agente cartella id)= | =ponteggio-sessione-open=      | sì           |         3 |
 | =(revisione cartella)=, =(file percorso)= | (da fare)            | no           |         4 |
 
 Il tipo non decide la disposizione: =arrange= guarda le colonne e
@@ -277,6 +280,74 @@ hook in =--settings=, e li esegue come li esegue lui. Emacs è un server
 vero e =emacsclient= quello vero. Si provano insieme l'ambiente, le
 impostazioni, il comando e l'ingresso.
 
+** =ponteggio-sessione=: l'agente senza il suo terminale
+
+#+begin_example
+Told    = (ready id) | (said testo) | (reply testo) | (use strumento input)
+        | (result bene testo) | (denied strumento messaggio) | (note testo)
+        | (done bene) | (end)
+Session = (session avvio leggi scrivi)       ; le maniglie, nell'agente
+        ; avvio  : comando × id × di-nuovo → (argomenti . ambiente)
+        ; leggi  : riga → List Told
+        ; scrivi : testo → riga
+
+ponteggio-sessione-show    : Told → String          ; ciò che si legge di un evento
+ponteggio-sessione-step    : State × Told → State   ; pura
+ponteggio-sessione-lines   : resto × pezzo → (righe . resto)   ; pura
+ponteggio-sessione-event   : buffer × Told → effetto  ; l'unico ingresso
+ponteggio-sessione-open    : nome × What → buffer
+ponteggio-sessione-run     : buffer → buffer        ; dove l'agente parte, e riparte
+ponteggio-sessione-say     : testo → effetto        ; la sola maniglia di ritorno
+#+end_example
+
+Un garzone è un terminale: ciò che ci si vede lo disegna l'agente, e
+Emacs non sa che cosa dica. Una sessione è lo stesso agente lanciato
+senza terminale (=claude -p=, con =stream-json= in entrata e in uscita):
+racconta una riga di JSON alla volta, e una riga alla volta ascolta. Il
+buffer è di Emacs, in sola lettura, e ciò che contiene è testo in cui si
+cerca e ci si muove. =RET= dice qualcosa all'agente.
+
+Le decisioni, una per problema.
+
+- *Due modi, non uno che sostituisce l'altro.* Il terminale resta: è
+  l'agente intero, permessi compresi. La sessione è ciò che Emacs sa
+  leggere. Sono due costruttori di =What=, e la pontata non li distingue.
+- *Le maniglie stanno nell'agente.* Come parte, come si legge una sua
+  riga, come gli si scrive un messaggio: il quinto campo di
+  =ponteggio-agent=, o niente se l'agente non ha sessioni. =scrivi= è la
+  prima maniglia che va da Emacs all'agente.
+- *Una riga, più eventi.* Un messaggio dell'agente ha più parti (testo,
+  uno strumento), e ognuna è un evento. Per questo =leggi= non è un
+  codec: non c'è una sola riga che dica una lista di eventi. Di ciò che
+  l'agente dice si legge solo ciò che è un evento; ciò che pensa e ciò
+  che spende no. Una riga che non è JSON è una nota: è così che l'agente
+  dice che qualcosa non va.
+- *Lo stato è lo stesso.* =ponteggio-sessione-step= dà un =State=, e così
+  la spia e =ponteggio-next= non sanno niente di sessioni. Una tessera ha
+  una fonte sola: gli hook per un garzone, le righe per una sessione.
+- *Il buffer è gli eventi, mostrati.* Non si tiene altro: né la lista
+  degli eventi né una struttura a parte. Ciò che si legge di una
+  sessione è la concatenazione di ciò che si legge di ogni evento, e
+  aggiungere in coda è tutto l'effetto (=sinopia-edit=). Le righe non
+  dipendono da come il processo taglia l'uscita: è una legge.
+- *L'id lo sceglie Ponteggio.* Una sessione nasce con un id suo
+  (=--session-id=), e così ciò che la tessera è dice già come
+  riprenderla (=--resume=). Riprendere è ripartire nello stesso buffer:
+  ciò che si è letto resta. Si riprende se lì si è detto qualcosa;
+  altrimenti la sessione non è mai esistita, ed è nuova.
+- *Nessuno risponde a una richiesta di permesso.* Senza terminale non
+  c'è chi dica sì: Claude Code si risponde no da solo, e lo racconta
+  (=denied=). Una sessione dunque non aspetta mai, e ciò che un agente
+  può farvi è ciò che le sue impostazioni e i suoi argomenti permettono;
+  un agente con =--permission-mode acceptEdits= è un'altra voce di
+  =ponteggio-agents=. È il problema che il grado 4 risolve, e fino ad
+  allora la sessione è per leggere, chiedere e ciò che è già permesso;
+  il garzone per il resto.
+
+Le leggi: quelle della scheda degli eventi; le righe; e da capo a fondo
+una controfigura (=test/sessione/agent.sh=) che scrive le righe che
+scrive Claude Code, con le parti che una sessione non legge.
+
 * Con Claude Code e l'abbonamento Max
 
 DreamCoder ha un ciclo suo, e per questo (lo nota un commento
@@ -347,13 +418,7 @@ documentazione dice che lì le liste si uniscono a quelle dei tuoi file,
 quindi gli hook che hai già dovrebbero restare: =/hooks=, dentro la
 sessione, li mostra tutti, e la prima volta conviene guardare.
 
-** I gradi 3 e 4, in schizzo
-
-Una tessera-terminale diventa una sessione strutturata: =claude -p
---output-format stream-json --input-format stream-json=, un evento per
-riga, e =--resume= per riprenderla. Gli eventi si piegano in uno stato
-(un fold), e il buffer si aggiorna con =sinopia-edit=. Le tessere
-vecchie e le nuove convivono: cambia solo ciò che una tessera mostra.
+** Il grado 4, in schizzo
 
 I permessi sono il punto in cui serve =sinopia-effect=. Un hook
 =PermissionRequest= può rispondere =allow= o =deny=, e riceve lo
@@ -373,7 +438,7 @@ se non gli si dice altro: è il tempo che hai per rispondere.
 |     4 | *i permessi*: le richieste come effetti; revisione su worktree  | ciò che cambia il mondo si riconosce dal costruttore | approvare dalla tessera                |
 |     5 | *il ciclo in casa*: gli strumenti come piani di Sinopia         | un eliminatore che non blocca                      | solo con chiave API, o modelli locali   |
 
-I gradi 1 e 2 sono in questo repository. Gli altri sono il disegno, non
+I gradi 1, 2 e 3 sono in questo repository. Gli altri sono il disegno, non
 una promessa.
 
 * Limiti
@@ -408,6 +473,13 @@ una promessa.
   ripete. Che gli
   hook di =--settings= si uniscano ai tuoi è ciò che la documentazione
   dice delle liste; conviene guardare =/hooks= la prima volta.
+- In una sessione un turno non si ferma, se non uccidendo il processo;
+  e ciò che si dice è una riga, letta nel minibuffer. Ciò che uno
+  strumento riceve e dà si legge in una riga sola.
+- Riprendere una sessione non ne rilegge la storia: nel buffer c'è ciò
+  che si è letto lì, e un buffer ucciso l'ha perso. L'agente la ricorda.
+- Di Qwen Code non c'è la sessione: dice di avere lo stesso
+  =stream-json=, e non è stato guardato.
 - Con Qwen Code non è stato provato: il suo lancio segue la sua
   documentazione, e la controfigura parla come Claude Code. Un garzone
   di Qwen non legge i default di sistema che uno avesse in

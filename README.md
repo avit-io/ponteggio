@@ -57,7 +57,8 @@ terminale, dove gli altri tasti vanno a chi ci lavora.
 | Tasto     | Comando             | Che cosa fa                                                           |
 |-----------|---------------------|-----------------------------------------------------------------------|
 | `C-c p g` | `ponteggio-garzone` | apre un terminale con l'agente in una cartella, come tessera, in testa; col prefisso chiede quale agente |
-| `C-c p G` | `ponteggio-garzone-again` | rilancia il garzone della tessera, quando l'agente è uscito     |
+| `C-c p S` | `ponteggio-sessione` | apre una sessione: l'agente senza terminale, in un buffer che si legge |
+| `C-c p G` | `ponteggio-garzone-again` | rilancia l'agente della tessera, quando è uscito; una sessione riprende |
 | `C-c p n` | `ponteggio-next`    | va alla prossima tessera che ti aspetta                               |
 | `C-c p a` | `ponteggio-add`     | il buffer diventa una tessera, in testa; col prefisso, le sue colonne |
 | `C-c p s` | `ponteggio-show`    | porta in testa una tessera: prima propone quelle in riserva           |
@@ -101,6 +102,29 @@ agente, o uno di questi con altri argomenti, è un'altra voce:
       ponteggio-agents)
 ```
 
+### Una sessione
+
+`C-c p S` apre lo stesso agente senza il suo terminale: Ponteggio lancia `claude -p` e ne legge gli
+eventi, una riga alla volta. Il buffer è di Emacs, in sola lettura: ci si cerca e ci si muove come
+in ogni altro. `RET` (o `s`) dice qualcosa all'agente.
+
+```
+> che cosa fa questo progetto?
+
+Dispone tessere su un frame di Emacs.
+
+[Read] {"file_path":"README.md"}
+  = # Ponteggio
+```
+
+Nessuno, in una sessione, risponde a una richiesta di permesso: Claude Code si dice no da solo, e
+lo si legge (`! Write was not given leave`). Una sessione serve dunque a leggere, a chiedere e a
+ciò che le impostazioni già permettono; per il resto c'è il garzone, o un agente con altri
+argomenti, per esempio `'("claude" "--permission-mode" "acceptEdits")`. Chiedere il permesso nella
+tessera è il grado 4.
+
+Una sessione ha un id suo, e `C-c p G` la riprende nello stesso buffer quando l'agente è uscito.
+
 Da sapere:
 
 - Se l'Emacs da cui parte ha `ANTHROPIC_API_KEY` nell'ambiente, la sessione può usare quella
@@ -111,7 +135,9 @@ Da sapere:
   `vterm`) si dà una funzione a `ponteggio-garzone-terminal`.
 - Dopo il tuo sì a un permesso la tessera resta `!` finché lo strumento non ha finito: Claude
   Code dice quando chiede, non quando riceve.
-- Con Qwen Code non è stato provato: il lancio segue la sua documentazione.
+- La sessione è provata con Claude Code 2.1.346 e l'abbonamento: un turno, l'uscita, la ripresa.
+  Dipende da `claude -p` con `stream-json`, la parte di Claude Code più esposta a cambiare.
+- Con Qwen Code non è stato provato: il lancio segue la sua documentazione, e non ha sessione.
 - Con `claude` vero (Claude Code 2.1.346) si è visto che parte nella tessera e che `!` arriva
   quando chiede. Il resto (`*`, `~`, i tuoi hook accanto a questi) è provato con una sua
   controfigura, che esegue gli hook come la documentazione dice che lui li esegue.
@@ -151,7 +177,7 @@ Senza Nix bastano le due `lisp/` nel `load-path`.
 |-------|--------------------------------------------------------|------------------|
 | 1     | la pontata: tessere, disposizione, riserva             | qui              |
 | 2     | il garzone e la spia: chi lavora e chi aspetta, dagli hook | qui          |
-| 3     | la sessione: eventi invece di un terminale             | disegnato        |
+| 3     | la sessione: eventi invece di un terminale             | qui              |
 | 4     | i permessi come effetti di Sinopia; la revisione       | disegnato        |
 | 5     | il ciclo in casa                                       | solo con chiave API |
 
