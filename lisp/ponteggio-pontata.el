@@ -6,7 +6,10 @@
 ;; A pontata is the band of a fresco painted from one level of the scaffold.  Here it is what a
 ;; frame shows of the work: tiles side by side, and behind them the ones that do not fit, the
 ;; reserve.  A tile is a buffer that asks for a place and says how many columns it needs at
-;; least.
+;; least.  It also says what it is, and that is a sum: a buffer like any other, or a garzone, a
+;; terminal where an agent works.  A tile where someone works has a state, and the state is a
+;; sum too: idle, working, waiting for you, gone.  Here the state is only read and shown; how
+;; it gets there is in `ponteggio-garzone'.
 ;;
 ;; A command reads, computes, and changes, and here the three are apart, as in `sinopia-edit'.
 ;; `ponteggio-pontata-read' reads the frame into a value.  A plan is a function from that
@@ -22,8 +25,9 @@
 ;; effect is tested once, for every command there will be.
 ;;
 ;; Nothing is kept here between one command and the next: Emacs keeps it.  Which buffers are
-;; tiles is a mark on the buffers, how the ones shown are is the windows, and the order of the
-;; ones in reserve is the order of the buffers, where `bury-buffer' puts one behind the others.
+;; tiles, what they are and in which state is on the buffers, how the ones shown are is the
+;; windows, and the order of the ones in reserve is the order of the buffers, where
+;; `bury-buffer' puts one behind the others.
 ;; So what a command arranges is what the next one reads, and windows split by hand are read
 ;; like the others.
 ;; ponytail: one pontata for the whole Emacs; one for each tab when a tile says whose it is.
@@ -52,12 +56,46 @@
 
 ;;;; Tiles
 
-(defun ponteggio-tile (name columns)
+;; What a tile is.  A buffer is any buffer: Emacs knows what is in it, and Ponteggio does not
+;; ask.  A garzone is a terminal where an agent works: COMMAND is the list of its arguments,
+;; and DIRECTORY where it works.  It is what is needed to open it again.
+;; ponytail: a session, a review, a file when a degree asks for them.
+(sinopia-defdata ponteggio-what
+  (buffer)
+  (garzone command directory))
+
+;; The state of a tile where someone works.  Idle: it has finished, or has not begun.  Working:
+;; leave it.  Waiting: it cannot go on without you; TOOL is the name of what it asks leave to
+;; use, or nil if it asks something else.  Gone: nobody is there any more.
+(sinopia-defdata ponteggio-state
+  (idle)
+  (working)
+  (waiting tool)
+  (gone))
+
+(defface ponteggio-waiting '((t :inherit warning))
+  "The face of the mark of a tile that waits for you."
+  :group 'ponteggio)
+
+(defun ponteggio-state-mark (state)
+  "The mark of STATE in a line: a character, or none.
+A star for one that works, an exclamation mark for one that waits, a tilde for
+one that is gone; nothing for one that is idle, or that has no state."
+  (pcase state
+    (`(working) "*")
+    (`(waiting ,_) (propertize "!" 'face 'ponteggio-waiting))
+    (`(gone) "~")
+    (_ "")))
+
+(defun ponteggio-tile (name columns &optional what)
   "The tile of the buffer named NAME, which needs COLUMNS columns at least.
-It is the list (tile NAME COLUMNS)."
-  (if (and (stringp name) (natnump columns) (> columns 0))
-      (list 'tile name columns)
-    (signal 'wrong-type-argument (list 'ponteggio-tile name columns))))
+WHAT says what the buffer is, a `ponteggio-what': a buffer like any other if
+not given.  It is the list (tile NAME COLUMNS WHAT)."
+  (let ((what (or what (ponteggio-what-buffer))))
+    (if (and (stringp name) (natnump columns) (> columns 0)
+             (funcall (sinopia-card-pred ponteggio-what) what))
+        (list 'tile name columns what)
+      (signal 'wrong-type-argument (list 'ponteggio-tile name columns what)))))
 
 (defun ponteggio-tile-named (name tiles)
   "Those of TILES that are named NAME: one, or none."
@@ -141,7 +179,7 @@ As many as fit, each with the columns it needs; and one at least, if there is
 one, for a tile alone has the frame whatever it needs."
   (named-let next ((rest tiles) (left columns) (count 0))
     (pcase rest
-      (`((tile ,_ ,needs) . ,others)
+      (`((tile ,_ ,needs . ,_) . ,others)
        (if (or (<= needs left) (zerop count))
            (next others (- left needs) (1+ count))
          count))
@@ -167,12 +205,12 @@ others, in their order.  Without tiles LAYOUT is nil."
   (pcase-let* ((`(,columns ,rows) size)
                (count (ponteggio-pontata-count columns tiles))
                (shown (seq-take tiles count))
-               (leaves (seq-mapn (pcase-lambda (`(tile ,name ,_) width)
+               (leaves (seq-mapn (pcase-lambda (`(tile ,name . ,_) width)
                                    (ponteggio-layout-leaf name width rows))
                                  shown
                                  (ponteggio-pontata--widths
                                   columns
-                                  (seq-map (pcase-lambda (`(tile ,_ ,needs)) needs) shown)))))
+                                  (seq-map (pcase-lambda (`(tile ,_ ,needs . ,_)) needs) shown)))))
     (cons (pcase leaves
             ('nil nil)
             (`(,only) only)
@@ -186,19 +224,34 @@ others, in their order.  Without tiles LAYOUT is nil."
 It is what makes a buffer a tile: `ponteggio-add' sets it, `ponteggio-remove'
 takes it away, and `ponteggio-pontata-read' reads it.")
 
+(defvar-local ponteggio-tile-what nil
+  "What the buffer is, a `ponteggio-what'; nil for a buffer like any other.
+Who opens the buffer sets it, as `ponteggio-garzone-open' does.")
+
+(defvar-local ponteggio-tile-state nil
+  "The state of who works in the buffer, a `ponteggio-state'; nil if nobody does.
+It changes in `ponteggio-garzone-event', and only there.")
+
+;; What a buffer is does not change with its mode.
+(put 'ponteggio-tile-columns 'permanent-local t)
+(put 'ponteggio-tile-what 'permanent-local t)
+(put 'ponteggio-tile-state 'permanent-local t)
+
 (cl-defstruct (ponteggio-snapshot
-               (:constructor ponteggio-snapshot (&key size layout tiles selected))
+               (:constructor ponteggio-snapshot (&key size layout tiles selected states))
                (:copier nil))
   "What a command may know of the frame, as a value.
 SIZE is (COLUMNS ROWS), what the windows have together.  LAYOUT is how they are.
 TILES are the tiles there are: first those shown, from the left and from the
 top, then the others, as `buffer-list' has them for the frame: the one seen
 last first, and last the ones that were put behind.  SELECTED is the name of
-the buffer one is on."
+the buffer one is on.  STATES has (NAME . STATE) for the tiles where someone
+works."
   (size nil :read-only t)
   (layout nil :read-only t)
   (tiles nil :read-only t)
-  (selected nil :read-only t))
+  (selected nil :read-only t)
+  (states nil :read-only t))
 
 (defun ponteggio-pontata--layout (tree)
   "The layout of TREE: a window, or a combination as `window-tree' gives it."
@@ -216,15 +269,23 @@ the buffer one is on."
 This is where the windows and the tiles are read, and only here."
   (let* ((root (frame-root-window))
          (layout (ponteggio-pontata--layout (car (window-tree))))
-         (tile (lambda (buffer)
-                 (let ((columns (buffer-local-value 'ponteggio-tile-columns buffer)))
-                   (and columns (ponteggio-tile (buffer-name buffer) columns))))))
+         (buffers (seq-filter (lambda (buffer) (buffer-local-value 'ponteggio-tile-columns buffer))
+                              (seq-uniq (append (seq-map #'get-buffer
+                                                         (ponteggio-layout-leaves layout))
+                                                (buffer-list (selected-frame)))))))
     (ponteggio-snapshot
      :size (list (window-total-width root) (window-total-height root))
      :layout layout
-     :tiles (seq-keep tile (seq-uniq (append (seq-map #'get-buffer (ponteggio-layout-leaves layout))
-                                             (buffer-list (selected-frame)))))
-     :selected (buffer-name (window-buffer (selected-window))))))
+     :tiles (seq-map (lambda (buffer)
+                       (ponteggio-tile (buffer-name buffer)
+                                       (buffer-local-value 'ponteggio-tile-columns buffer)
+                                       (buffer-local-value 'ponteggio-tile-what buffer)))
+                     buffers)
+     :selected (buffer-name (window-buffer (selected-window)))
+     :states (seq-keep (lambda (buffer)
+                         (let ((state (buffer-local-value 'ponteggio-tile-state buffer)))
+                           (and state (cons (buffer-name buffer) state))))
+                       buffers))))
 
 (defun ponteggio-snapshot-shown (snapshot)
   "The tiles of SNAPSHOT that a window shows, in their order."
@@ -238,10 +299,30 @@ This is where the windows and the tiles are read, and only here."
     (seq-remove (pcase-lambda (`(tile ,name . ,_)) (member name leaves))
                 (ponteggio-snapshot-tiles snapshot))))
 
+(defun ponteggio-snapshot-state (snapshot name)
+  "The state of the tile named NAME in SNAPSHOT, or nil if nobody works there."
+  (alist-get name (ponteggio-snapshot-states snapshot) nil nil #'equal))
+
+(defun ponteggio-snapshot-waiting (snapshot)
+  "The names of the tiles of SNAPSHOT that wait for you.
+In the order of the tiles, from the one after the selected and around: so that
+going to the first, again and again, goes to them all."
+  (let* ((names (seq-map #'cadr (ponteggio-snapshot-tiles snapshot)))
+         (at (seq-position names (ponteggio-snapshot-selected snapshot)))
+         (around (if at (append (seq-drop names (1+ at)) (seq-take names (1+ at))) names)))
+    (seq-filter (lambda (name) (eq (car (ponteggio-snapshot-state snapshot name)) 'waiting))
+                around)))
+
 (defun ponteggio-pontata-line (snapshot)
   "SNAPSHOT in a line: the tiles one sees in brackets, then the reserve.
-As in \"[api | web] docs, tests\".  Without tiles it is the empty string."
-  (let ((names (lambda (tiles separator) (string-join (seq-map #'cadr tiles) separator)))
+As in \"[api* | web] docs!, tests\": each name with the mark of its state, as
+`ponteggio-state-mark' gives it.  Without tiles it is the empty string."
+  (let ((names (lambda (tiles separator)
+                 (mapconcat (pcase-lambda (`(tile ,name . ,_))
+                              (concat name
+                                      (ponteggio-state-mark
+                                       (ponteggio-snapshot-state snapshot name))))
+                            tiles separator)))
         (reserve (ponteggio-snapshot-reserve snapshot)))
     (if (ponteggio-snapshot-tiles snapshot)
         (concat "[" (funcall names (ponteggio-snapshot-shown snapshot) " | ") "]"
@@ -274,6 +355,18 @@ Last is in the reserve, unless all the tiles fit."
                     (ponteggio-tile-named name tiles))
             (ponteggio-snapshot-selected snapshot)))))
 
+(defun ponteggio-pontata-next (snapshot)
+  "The plan that goes to the next tile that waits for you.
+The first of `ponteggio-snapshot-waiting'.  If a window shows it, the tiles stay
+in their order and one is on it; if it is in the reserve, it is put first.  If
+no tile waits, it is `ponteggio-pontata-keep'."
+  (pcase (ponteggio-snapshot-waiting snapshot)
+    (`(,name . ,_)
+     (if (ponteggio-tile-named name (ponteggio-snapshot-shown snapshot))
+         (cons (ponteggio-snapshot-tiles snapshot) name)
+       (funcall (ponteggio-pontata-first name) snapshot)))
+    (_ (ponteggio-pontata-keep snapshot))))
+
 ;;;; The effect
 
 (defun ponteggio-pontata--extent (layout side)
@@ -301,7 +394,8 @@ Last is in the reserve, unless all the tiles fit."
   "Make the windows of the frame be LAYOUT, and be on the leaf named SELECTED.
 The frame is the selected one.  This is where the windows change, and only
 here.  RESERVE are names of buffers: they go behind all the others, in their
-order, where `ponteggio-pontata-read' finds them again.
+order, where `ponteggio-pontata-read' finds them again.  Windows that already
+are LAYOUT are left as they are.
 
 LAYOUT is sound, of the size of the frame, and its leaves and RESERVE name
 buffers there are: otherwise nothing changes, and it is
@@ -321,8 +415,9 @@ leaf has that name, one is on the first leaf."
         (let ((window-combination-resize nil)
               (window-combination-limit nil)
               (first (frame-first-window)))
-          (delete-other-windows first)
-          (ponteggio-pontata--fill first layout)
+          (unless (equal layout (ponteggio-pontata--layout (car (window-tree))))
+            (delete-other-windows first)
+            (ponteggio-pontata--fill first layout))
           (select-window (or (and selected (get-buffer-window selected))
                              (frame-first-window))))
       (error
@@ -353,7 +448,7 @@ It needs COLUMNS columns at least: interactively the prefix argument, and
 without it `ponteggio-columns'.  The tiles that no longer fit go to the
 reserve, the last ones first."
   (interactive "P")
-  (pcase-let ((`(tile ,name ,needs)
+  (pcase-let ((`(tile ,name ,needs . ,_)
                (ponteggio-tile (buffer-name)
                                (if columns (prefix-numeric-value columns) ponteggio-columns))))
     (setq-local ponteggio-tile-columns needs)
@@ -406,8 +501,22 @@ For when the frame has changed size, or the windows were split by hand."
   (unless (ponteggio-pontata-command #'ponteggio-pontata-keep)
     (user-error "No tiles: `ponteggio-add' makes the current buffer one")))
 
+;;;###autoload
+(defun ponteggio-next ()
+  "Go to the next tile that waits for you, and say so if none does.
+A tile in the reserve is put first; one that a window shows stays where it is."
+  (interactive)
+  (let ((snapshot (ponteggio-pontata-read)))
+    (pcase (ponteggio-snapshot-waiting snapshot)
+      ('nil (message "No tile waits for you"))
+      ;; The only one that waits is the one one is on: nothing would move, so it is said.
+      ((and `(,name) (guard (equal name (ponteggio-snapshot-selected snapshot))))
+       (message "Only this tile waits for you"))
+      (_ (ponteggio-pontata-command #'ponteggio-pontata-next)))))
+
 (defvar-keymap ponteggio-command-map
   :doc "The commands of Ponteggio, to bind to a prefix."
+  "n" #'ponteggio-next
   "a" #'ponteggio-add
   "r" #'ponteggio-remove
   "s" #'ponteggio-show
@@ -417,11 +526,20 @@ For when the frame has changed size, or the windows were split by hand."
 (defconst ponteggio--line '(:eval (ponteggio-pontata-line (ponteggio-pontata-read)))
   "What `ponteggio-mode' adds to the mode line.")
 
+(defvar-keymap ponteggio-mode-map
+  :doc "The keys of `ponteggio-mode': none, until one binds a prefix to the commands.
+As in (keymap-set ponteggio-mode-map \"C-c p\" ponteggio-command-map).  The
+keys of a mode come before the ones of a buffer, so they are heard also in a
+terminal, where the other keys go to who works there.")
+
 ;;;###autoload
 (define-minor-mode ponteggio-mode
-  "Show the pontata in the mode line: the tiles one sees, then the reserve."
+  "Show the pontata in the mode line: the tiles one sees, then the reserve.
+Each name has the mark of its state, if someone works there.  The keys are
+those of `ponteggio-mode-map'."
   :global t
   :group 'ponteggio
+  :keymap ponteggio-mode-map
   (setq global-mode-string
         (append (remove ponteggio--line (or global-mode-string (list "")))
                 (and ponteggio-mode (list ponteggio--line)))))

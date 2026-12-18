@@ -1,8 +1,7 @@
 # Ponteggio
 
-Tessere su un frame di Emacs, e chi ci lavora: più agenti alla volta, ognuno nel suo buffer, e
-tu che vedi chi lavora e chi ti aspetta. Dentro Emacs, anche da terminale; niente server e niente
-browser.
+Tessere su un frame di Emacs, e chi ci lavora: più agenti alla volta, ognuno nel suo terminale, e
+tu che vedi chi lavora e chi ti aspetta. Dentro Emacs, anche da terminale; niente browser.
 
 Il ponteggio sta davanti alla parete: regge chi lavora, e a lavoro finito si smonta. Una
 *pontata* è la fascia d'affresco dipinta da un suo piano.
@@ -22,6 +21,9 @@ Il ponteggio sta davanti alla parete: regge chi lavora, e a lavoro finito si smo
 
 ;; Un comando è un piano, puro, e un solo punto dove le finestre cambiano.
 (ponteggio-pontata-command (ponteggio-pontata-first "docs"))
+
+;; Chi lavora in una tessera ha uno stato, e lo stato dopo un evento è una funzione.
+(ponteggio-garzone-step '(working) '(permission "Bash"))   ; ⇒ (waiting "Bash")
 ```
 
 ## L'idea
@@ -37,7 +39,7 @@ Qui le finestre sono quelle di Emacs, e ciò che là fa un solver qui è una fun
    le finestre, l'ordine della riserva è l'ordine dei buffer. Le finestre divise a mano si leggono
    come le altre.
 3. **Ci si arriva per gradi.** Ciò che si avvolge è l'agente che oggi gira nel suo terminale. Il
-   primo grado, che è questo, non sa che cosa sia un agente.
+   primo grado non sa che cosa sia un agente; il secondo lo fa partire e lo ascolta.
 
 Il disegno, con le firme, le leggi, i gradi e i limiti, è in [docs/design.org](docs/design.org).
 
@@ -45,37 +47,63 @@ Il disegno, con le firme, le leggi, i gradi e i limiti, è in [docs/design.org](
 
 ```elisp
 (require 'ponteggio)
-(keymap-global-set "C-c p" ponteggio-command-map)
-(ponteggio-mode 1)        ; la pontata nella mode line: [api | web] docs
+(keymap-set ponteggio-mode-map "C-c p" ponteggio-command-map)
+(ponteggio-mode 1)        ; la pontata nella mode line: [api* | web] docs!
 ```
 
-| Tasto     | Comando             | Che cosa fa                                                         |
-|-----------|---------------------|---------------------------------------------------------------------|
+I tasti stanno nella mappa del modo, non in quella globale: così si sentono anche dentro un
+terminale, dove gli altri tasti vanno a chi ci lavora.
+
+| Tasto     | Comando             | Che cosa fa                                                           |
+|-----------|---------------------|-----------------------------------------------------------------------|
+| `C-c p g` | `ponteggio-garzone` | apre un terminale con l'agente in una cartella, come tessera, in testa |
+| `C-c p G` | `ponteggio-garzone-again` | rilancia il garzone della tessera, quando l'agente è uscito     |
+| `C-c p n` | `ponteggio-next`    | va alla prossima tessera che ti aspetta                               |
 | `C-c p a` | `ponteggio-add`     | il buffer diventa una tessera, in testa; col prefisso, le sue colonne |
-| `C-c p s` | `ponteggio-show`    | porta in testa una tessera: prima propone quelle in riserva          |
+| `C-c p s` | `ponteggio-show`    | porta in testa una tessera: prima propone quelle in riserva           |
 | `C-c p b` | `ponteggio-back`    | la tessera su cui stai va in coda: in riserva, se non ci stanno tutte |
-| `C-c p r` | `ponteggio-remove`  | il buffer non è più una tessera                                      |
-| `C-c p =` | `ponteggio-arrange` | ridispone: dopo aver cambiato misura al frame, o diviso a mano       |
+| `C-c p r` | `ponteggio-remove`  | il buffer non è più una tessera                                       |
+| `C-c p =` | `ponteggio-arrange` | ridispone: dopo aver cambiato misura al frame, o diviso a mano        |
 
 Una tessera chiede `ponteggio-columns` colonne, 80 se non le dici altro. Le tessere si vedono
 affiancate finché ci stanno, e ciò che avanza si divide fra loro; le altre aspettano in riserva,
 vive. In 200 colonne due tessere da 80 ne hanno 100 l'una, e la terza aspetta.
+
+Nella riga ogni nome ha il segno del suo stato: `*` lavora, `!` aspetta te, `~` se n'è andato,
+niente se è fermo o se è un buffer qualunque. Fra parentesi quadre le tessere che vedi, poi la
+riserva.
 
 ## Con Claude Code
 
 Ponteggio esegue `claude`, non lo sostituisce: il ciclo resta quello di Claude Code, e così
 l'abbonamento (Pro, Max) funziona come in un terminale qualunque, perché è un terminale qualunque.
 
-1. In un emulatore di terminale di Emacs (`eat`, `vterm`) lancia `claude` nel progetto.
-2. `C-c p a`: quel buffer è una tessera.
-3. Un altro progetto, un altro terminale, un'altra tessera. Quelle che non ci stanno vanno in
-   riserva, e `C-c p s` le richiama.
+1. Emacs dev'essere un server: `emacs --daemon`, o `M-x server-start`.
+2. `C-c p g`, e una cartella: lì parte `claude`, in una tessera. Un altro progetto, un altro
+   garzone.
+3. Quando uno chiede un permesso, Emacs lo dice e nella riga compare `!`. `C-c p n` ti ci porta,
+   anche se era in riserva. Se la sola che aspetta è quella su cui stai, lo dice e non muove niente.
+4. Quando `claude` esce la tessera resta, con `~`. `C-c p G` lo rilancia lì: stesso comando,
+   stessa cartella, una sessione nuova.
 
-Due cose da sapere, entrambe dalla documentazione di Claude Code: se l'Emacs da cui parte ha
-`ANTHROPIC_API_KEY` nell'ambiente, la sessione può usare quella chiave e non l'abbonamento
-(`/status` lo dice); e più sessioni in parallelo consumano lo stesso limite del piano. Che cosa
-l'abbonamento permette e che cosa no, e che cosa ne segue per i gradi successivi (la spia dagli
-hook, le sessioni strutturate, i permessi), è in
+Lo stato arriva dagli hook di Claude Code. Glieli dà Ponteggio al lancio, con `--settings`: nei
+file di Claude Code non scrive niente, e raccontano solo gli agenti partiti da qui.
+
+Da sapere:
+
+- Se l'Emacs da cui parte ha `ANTHROPIC_API_KEY` nell'ambiente, la sessione può usare quella
+  chiave e non l'abbonamento (`/status` lo dice). Con
+  `(setopt ponteggio-garzone-environment '("ANTHROPIC_API_KEY"))` un garzone non la trova.
+- Più sessioni in parallelo consumano lo stesso limite del piano.
+- Il terminale di default è `term`, quello che Emacs ha. Per uno che disegna meglio (`eat`,
+  `vterm`) si dà una funzione a `ponteggio-garzone-terminal`.
+- Dopo il tuo sì a un permesso la tessera resta `!` finché lo strumento non ha finito: Claude
+  Code dice quando chiede, non quando riceve.
+- Con `claude` vero (Claude Code 2.1.346) si è visto che parte nella tessera e che `!` arriva
+  quando chiede. Il resto (`*`, `~`, i tuoi hook accanto a questi) è provato con una sua
+  controfigura, che esegue gli hook come la documentazione dice che lui li esegue.
+
+Che cosa l'abbonamento permette e che cosa no, e che cosa ne segue per i gradi successivi, è in
 [docs/design.org](docs/design.org#con-claude-code-e-labbonamento-max).
 
 ## Provarlo
@@ -83,12 +111,13 @@ hook, le sessioni strutturate, i permessi), è in
 Serve Emacs 30.1 o più recente, e Sinopia: un clone accanto a questo, o `SINOPIA=…` la sua radice.
 
 ```
-make test       # le leggi, come test di ERT: anche quelle dell'effetto, sul frame del batch
+make test       # le leggi, come test di ERT: anche quelle dell'effetto, sul frame del batch,
+                # e il garzone da capo a fondo, con un server e una controfigura di Claude Code
 make compile    # nessun avviso passa
 nix flake check # tutto, da zero
 ```
 
-Il `flake.lock` non c'è ancora: il primo `nix flake check` lo scrive, ed è da tenere.
+La CI è `nix flake check`, alle revisioni del `flake.lock`.
 
 ## Averlo in Emacs
 
@@ -108,7 +137,7 @@ Senza Nix bastano le due `lisp/` nel `load-path`.
 | Grado | Che cosa                                               | Stato            |
 |-------|--------------------------------------------------------|------------------|
 | 1     | la pontata: tessere, disposizione, riserva             | qui              |
-| 2     | la spia: chi lavora e chi aspetta, dagli hook          | disegnato        |
+| 2     | il garzone e la spia: chi lavora e chi aspetta, dagli hook | qui          |
 | 3     | la sessione: eventi invece di un terminale             | disegnato        |
 | 4     | i permessi come effetti di Sinopia; la revisione       | disegnato        |
 | 5     | il ciclo in casa                                       | solo con chiave API |
