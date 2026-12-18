@@ -506,9 +506,13 @@ For when the frame has changed size, or the windows were split by hand."
   "Go to the next tile that waits for you, and say so if none does.
 A tile in the reserve is put first; one that a window shows stays where it is."
   (interactive)
-  (if (ponteggio-snapshot-waiting (ponteggio-pontata-read))
-      (ponteggio-pontata-command #'ponteggio-pontata-next)
-    (message "No tile waits for you")))
+  (let ((snapshot (ponteggio-pontata-read)))
+    (pcase (ponteggio-snapshot-waiting snapshot)
+      ('nil (message "No tile waits for you"))
+      ;; The only one that waits is the one one is on: nothing would move, so it is said.
+      ((and `(,name) (guard (equal name (ponteggio-snapshot-selected snapshot))))
+       (message "Only this tile waits for you"))
+      (_ (ponteggio-pontata-command #'ponteggio-pontata-next)))))
 
 (defvar-keymap ponteggio-command-map
   :doc "The commands of Ponteggio, to bind to a prefix."

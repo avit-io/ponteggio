@@ -206,6 +206,7 @@ ponteggio-garzone-event    : token × JSON in base64 → effetto   ; l'unico ing
 ponteggio-garzone-settings : → String              ; il JSON per --settings: gli hook
 ponteggio-garzone-arguments : What → List String   ; il comando, e le impostazioni
 ponteggio-garzone-open     : nome × What → buffer  ; dove un agente parte
+ponteggio-garzone-again    : → effetto             ; lo stesso What, in un terminale nuovo
 ponteggio-garzone-term     : nome × argomenti → buffer   ; il terminale di Emacs
 #+end_example
 
@@ -383,12 +384,15 @@ una promessa.
   =ponteggio-garzone-terminal= è una funzione, e un terminale migliore
   (=eat=, =vterm=) è una funzione come =ponteggio-garzone-term=. Qui non
   sono stati provati.
-- Con =claude= vero non è stato provato: gli eventi e i loro campi sono
-  quelli della sua documentazione, la controfigura li ripete. Che gli
+- Con =claude= vero (Claude Code 2.1.346) si è visto che parte nella
+  tessera e che il segno di chi aspetta arriva. Degli altri eventi i
+  campi sono quelli della sua documentazione, e la controfigura li
+  ripete. Che gli
   hook di =--settings= si uniscano ai tuoi è ciò che la documentazione
   dice delle liste; conviene guardare =/hooks= la prima volta.
-- Un garzone che se n'è andato non si rilancia ancora: la tessera sa
-  come (il comando, la cartella), e nessun comando lo fa.
+- Un garzone rilanciato (=ponteggio-garzone-again=) è una sessione
+  nuova: riprendere la conversazione è di Claude Code (=--continue=), e
+  qui non si chiede.
 - In un terminale i tasti vanno a chi ci lavora. Quelli di
   =ponteggio-mode-map= no: i tasti di un modo vengono prima.
 - Le leggi dell'effetto vogliono un frame che si possa dividere. Nel
@@ -398,9 +402,7 @@ una promessa.
 
 * Dopo
 
-- Il =flake.lock= e la CI: =nix flake check= come in Sinopia.
-- Rilanciare un garzone, e salvare e riaprire una pontata: i valori ci
-  sono già.
+- Salvare e riaprire una pontata: i valori ci sono già.
 - Chi cede il posto per primo: un buffer prima di un garzone che aspetta.
 - Una pontata per tab.
 - Righe e pile in =arrange=, quando una tessera chiede anche righe.

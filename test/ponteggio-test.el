@@ -629,6 +629,9 @@ plan's and not the one the buffers happen to have."
          (ponteggio-next)
          (should (equal (funcall shown) '("p-a" "p-c")))
          (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-c"))
+         (should (equal (window-list nil 'no-minibuffer (frame-first-window)) windows))
+         ;; One is on the only one that waits: it is said, and nothing moves.
+         (should (equal (ponteggio-next) "Only this tile waits for you"))
          (should (equal (window-list nil 'no-minibuffer (frame-first-window)) windows)))))))
 
 ;;;; The garzone, from the hook to the line: with a server, and emacsclient
@@ -729,7 +732,23 @@ tried together."
                (should (equal (ponteggio-test--until (lambda () (and (equal (funcall state) '(gone)) t)))
                               t))
                (should (equal (ponteggio-pontata-line (ponteggio-pontata-read))
-                              (format "[%s~]" name))))))))
+                              (format "[%s~]" name)))
+               ;; It is started again: the same tile, a new terminal, and it tells again.
+               (should (equal (ponteggio-test--until (lambda () (not (get-buffer-process name))))
+                              t))
+               (with-current-buffer name (ponteggio-garzone-again))
+               (should (equal (ponteggio-snapshot-tiles (ponteggio-pontata-read))
+                              (list (ponteggio-tile name ponteggio-columns
+                                                    (ponteggio-what-garzone ponteggio-garzone-command
+                                                                            directory)))))
+               (should (equal (funcall state) '(idle)))
+               (funcall answer)
+               (should (equal (ponteggio-test--until
+                               (lambda () (and (equal (funcall state) '(waiting "Bash")) t)))
+                              t))
+               ;; One whose agent still runs is not started again.
+               (should-error (with-current-buffer name (ponteggio-garzone-again))
+                             :type 'user-error))))))
       ;; The terminal is the garzone's: it goes with its buffer, without asking.
       (when-let* ((buffer (get-buffer name)))
         (when-let* ((process (get-buffer-process buffer)))

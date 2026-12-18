@@ -288,7 +288,26 @@ project one is in is proposed."
         (ponteggio-garzone-open name (ponteggio-what-garzone ponteggio-garzone-command directory))
       (ponteggio-add))))
 
+;;;###autoload
+(defun ponteggio-garzone-again ()
+  "Start again the garzone of the tile one is on, when its agent has ended.
+The same command in the same directory, in a new terminal that takes the name
+and the columns of the old one, and is put first.  It is a new session: what
+the agent remembers of the old one is its own affair."
+  (interactive)
+  (pcase ponteggio-tile-what
+    ((and `(garzone . ,_) what (guard (not (get-buffer-process (current-buffer)))))
+     (let ((old (current-buffer))
+           (name (buffer-name))
+           (columns ponteggio-tile-columns))
+       (with-current-buffer (ponteggio-garzone-open name what)
+         (kill-buffer old)
+         (rename-buffer name)
+         (ponteggio-add columns))))
+    (_ (user-error "No garzone to start again here: it is not one, or its agent still runs"))))
+
 (keymap-set ponteggio-command-map "g" #'ponteggio-garzone)
+(keymap-set ponteggio-command-map "G" #'ponteggio-garzone-again)
 
 (provide 'ponteggio-garzone)
 ;;; ponteggio-garzone.el ends here

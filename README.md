@@ -57,6 +57,7 @@ terminale, dove gli altri tasti vanno a chi ci lavora.
 | Tasto     | Comando             | Che cosa fa                                                           |
 |-----------|---------------------|-----------------------------------------------------------------------|
 | `C-c p g` | `ponteggio-garzone` | apre un terminale con l'agente in una cartella, come tessera, in testa |
+| `C-c p G` | `ponteggio-garzone-again` | rilancia il garzone della tessera, quando l'agente è uscito     |
 | `C-c p n` | `ponteggio-next`    | va alla prossima tessera che ti aspetta                               |
 | `C-c p a` | `ponteggio-add`     | il buffer diventa una tessera, in testa; col prefisso, le sue colonne |
 | `C-c p s` | `ponteggio-show`    | porta in testa una tessera: prima propone quelle in riserva           |
@@ -81,7 +82,9 @@ l'abbonamento (Pro, Max) funziona come in un terminale qualunque, perché è un 
 2. `C-c p g`, e una cartella: lì parte `claude`, in una tessera. Un altro progetto, un altro
    garzone.
 3. Quando uno chiede un permesso, Emacs lo dice e nella riga compare `!`. `C-c p n` ti ci porta,
-   anche se era in riserva.
+   anche se era in riserva. Se la sola che aspetta è quella su cui stai, lo dice e non muove niente.
+4. Quando `claude` esce la tessera resta, con `~`. `C-c p G` lo rilancia lì: stesso comando,
+   stessa cartella, una sessione nuova.
 
 Lo stato arriva dagli hook di Claude Code. Glieli dà Ponteggio al lancio, con `--settings`: nei
 file di Claude Code non scrive niente, e raccontano solo gli agenti partiti da qui.
@@ -96,8 +99,9 @@ Da sapere:
   `vterm`) si dà una funzione a `ponteggio-garzone-terminal`.
 - Dopo il tuo sì a un permesso la tessera resta `!` finché lo strumento non ha finito: Claude
   Code dice quando chiede, non quando riceve.
-- Con `claude` vero non è ancora stato provato: nelle prove c'è una sua controfigura, che esegue
-  gli hook come la documentazione dice che lui li esegue.
+- Con `claude` vero (Claude Code 2.1.346) si è visto che parte nella tessera e che `!` arriva
+  quando chiede. Il resto (`*`, `~`, i tuoi hook accanto a questi) è provato con una sua
+  controfigura, che esegue gli hook come la documentazione dice che lui li esegue.
 
 Che cosa l'abbonamento permette e che cosa no, e che cosa ne segue per i gradi successivi, è in
 [docs/design.org](docs/design.org#con-claude-code-e-labbonamento-max).
@@ -113,7 +117,7 @@ make compile    # nessun avviso passa
 nix flake check # tutto, da zero
 ```
 
-Il `flake.lock` non c'è ancora: il primo `nix flake check` lo scrive, ed è da tenere.
+La CI è `nix flake check`, alle revisioni del `flake.lock`.
 
 ## Averlo in Emacs
 
