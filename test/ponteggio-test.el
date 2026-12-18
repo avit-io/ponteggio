@@ -833,6 +833,13 @@ tried together."
                    '((done t))))
     (should (equal (funcall read "{\"type\":\"result\",\"subtype\":\"error_during_execution\",\"is_error\":true}")
                    '((done nil))))
+    ;; It asks leave of its host; of what else it asks its host nothing is read.
+    (should (equal (funcall read "{\"type\":\"control_request\",\"request_id\":\"r-1\",\"request\":{
+\"subtype\":\"can_use_tool\",\"tool_name\":\"Write\",\"display_name\":\"Write\",
+\"input\":{\"file_path\":\"a.txt\",\"content\":\"hi\"},\"description\":\"a.txt\",\"tool_use_id\":\"t-1\"}}")
+                   '((ask "r-1" "Write" "{\"file_path\":\"a.txt\",\"content\":\"hi\"}"))))
+    (should (equal (funcall read "{\"type\":\"control_request\",\"request_id\":\"r-2\",\"request\":{\"subtype\":\"elicitation\"}}")
+                   nil))
     ;; What is not an event is none, whatever it is; what is not JSON is a note.
     (should (equal (seq-mapcat read '("{\"type\":\"rate_limit_event\",\"rate_limit_info\":{}}"
                                       "{\"type\":\"system\",\"subtype\":\"hook_started\"}"
@@ -849,9 +856,60 @@ tried together."
   (should (equal (string-search "\n" (ponteggio-sessione-claude-write "one\ntwo")) nil))
   (should (equal (ponteggio-sessione-claude-start '("claude" "--model" "x") "id-1" nil)
                  '(("claude" "--model" "x" "-p" "--output-format" "stream-json" "--input-format"
-                    "stream-json" "--verbose" "--session-id" "id-1"))))
+                    "stream-json" "--verbose" "--permission-prompt-tool" "stdio"
+                    "--session-id" "id-1"))))
   (should (equal (last (car (ponteggio-sessione-claude-start '("claude") "id-1" t)) 2)
                  '("--resume" "id-1"))))
+
+(ert-deftest ponteggio-sessione-answers-as-claude-code-reads ()
+  "The lines Claude Code 2.1.346 took as a yes and as a no."
+  (let ((answer (lambda (yes)
+                  (json-parse-string
+                   (ponteggio-sessione-claude-answer "r-1" "{\"file_path\":\"a.txt\"}" yes)
+                   :object-type 'alist))))
+    (should (equal (funcall answer t)
+                   '((type . "control_response")
+                     (response . ((subtype . "success") (request_id . "r-1")
+                                  (response . ((behavior . "allow")
+                                               (updatedInput . ((file_path . "a.txt"))))))))))
+    (should (equal (funcall answer nil)
+                   '((type . "control_response")
+                     (response . ((subtype . "success") (request_id . "r-1")
+                                  (response . ((behavior . "deny")
+                                               (message . "The user said no."))))))))
+    (should (equal (string-search "\n" (ponteggio-sessione-claude-answer "r" "{\"a\":\"b\\nc\"}" t))
+                   nil))))
+
+(ert-deftest ponteggio-sessione-after-knows-what-is-asked ()
+  "Two requests, answered the second first: it waits until both are."
+  (let ((after (lambda (events)
+                 (seq-reduce #'ponteggio-sessione-after events (list (ponteggio-state-idle))))))
+    (should (equal (funcall after '((said "x") (ask "1" "Write" "{}") (ask "2" "Bash" "{}")))
+                   '((waiting "Write") (ask "1" "Write" "{}") (ask "2" "Bash" "{}"))))
+    (should (equal (funcall after '((ask "1" "Write" "{}") (ask "2" "Bash" "{}") (reply "so")
+                                    (answered "2" t)))
+                   '((waiting "Write") (ask "1" "Write" "{}"))))
+    (should (equal (funcall after '((ask "1" "Write" "{}") (ask "2" "Bash" "{}")
+                                    (answered "2" t) (answered "1" nil)))
+                   '((working))))
+    ;; The end of the turn, and of the process, take what was asked with them.
+    (should (equal (funcall after '((ask "1" "Write" "{}") (done t))) '((idle))))
+    (should (equal (funcall after '((ask "1" "Write" "{}") (end))) '((gone))))))
+
+(sinopia-law-ert
+ (sinopia-law 'ponteggio-sessione-waits-when-something-is-asked
+              "A session waits when something is asked and not answered, and only then."
+              (list (sinopia-gen-list
+                     (sinopia-gen-element
+                      '((said "x") (reply "y") (use "Write" "{}") (result t "z")
+                        (denied "Write" "m") (note "n") (ready "s") (done t) (end)
+                        (ask "1" "Write" "{}") (ask "2" "Bash" "{}")
+                        (answered "1" t) (answered "2" nil)))))
+              (lambda (events)
+                (pcase-let ((`(,state . ,asks)
+                             (seq-reduce #'ponteggio-sessione-after events
+                                         (list (ponteggio-state-idle)))))
+                  (equal (eq (car state) 'waiting) (and asks t))))))
 
 (sinopia-law-ert
  (sinopia-law 'ponteggio-sessione-lines-do-not-depend-on-the-pieces
@@ -874,7 +932,9 @@ tried together."
 (defconst ponteggio-test--turn
   '((ready "s-1") (said "write a.txt\nplease") (reply "I write it.")
     (use "Write" "{\"file_path\":\"a.txt\"}") (denied "Write" "not granted")
-    (result nil "not granted\nat all") (note "a warning") (result t "") (done t) (done nil) (end))
+    (result nil "not granted\nat all") (note "a warning") (result t "")
+    (ask "r-1" "Bash" "{}") (answered "r-1" t) (ask "r-2" "Bash" "{}") (answered "r-2" nil)
+    (done t) (done nil) (end))
   "A session, an event after the other.")
 
 (ert-deftest ponteggio-sessione-step-follows-a-turn ()
@@ -885,6 +945,7 @@ tried together."
                                   ponteggio-test--turn
                                   (list (ponteggio-state-idle))))
                  '((idle) (working) (working) (working) (working) (working) (working) (working)
+                   (waiting "Bash") (working) (waiting "Bash") (working)
                    (idle) (idle) (gone))))
   ;; That it is ready and a note change nothing, whatever the state.
   (should (equal (ponteggio-sessione-step '(gone) '(note "x")) '(gone)))
@@ -898,6 +959,8 @@ tried together."
                          "  ! Write was not given leave\n"
                          "  ! not granted\n"
                          "  # a warning\n"
+                         "  ? Bash asks leave: y, or n\n" "  = yes\n"
+                         "  ? Bash asks leave: y, or n\n" "  ! no\n"
                          "\n! the turn failed\n"
                          "\n~ the session has ended\n")))
   ;; What a tool is given is one line, and no longer than one reads.
@@ -908,7 +971,8 @@ tried together."
 
 (ert-deftest ponteggio-sessione-tells-in-its-buffer ()
   "A session is opened as a tile, and a stand-in for Claude Code tells a turn in it.
-The stand-in is test/sessione/agent.sh: it writes the lines Claude Code writes."
+The stand-in is test/sessione/agent.sh: it writes the lines Claude Code writes,
+and asks leave as Claude Code asks it."
   (skip-unless (ponteggio-test--frame))
   (let* ((directory (file-name-as-directory (make-temp-file "work" t)))
          (stand-in (lambda (&rest more)
@@ -925,12 +989,13 @@ The stand-in is test/sessione/agent.sh: it writes the lines Claude Code writes."
          (state (lambda () (buffer-local-value 'ponteggio-tile-state (get-buffer name))))
          (text (lambda () (with-current-buffer name (buffer-string))))
          (is (lambda (wanted) (ponteggio-test--until (lambda () (equal (funcall state) wanted)))))
-         (turn (concat "\n> write a.txt\n"
-                       "\nI write it.\n"
-                       "\n[Write] {\"file_path\":\"a.txt\",\"content\":\"hi\"}\n"
-                       "  ! Write was not given leave\n"
-                       "  ! not granted\n"
-                       "\nI could not.\n")))
+         (asked (concat "\n> write a.txt\n"
+                        "\nI write it.\n"
+                        "\n[Write] {\"file_path\":\"a.txt\",\"content\":\"hi\"}\n"
+                        "  ? Write asks leave: y, or n\n"))
+         (given (concat asked "  = yes\n" "  = written\n" "\nI wrote it.\n"))
+         (denied (concat asked "  ! no\n" "  ! Write was not given leave\n" "  ! not granted\n"
+                         "\nI could not.\n")))
     (unwind-protect
         (ponteggio-test--on-frame
          nil
@@ -945,14 +1010,24 @@ The stand-in is test/sessione/agent.sh: it writes the lines Claude Code writes."
              (should (equal (last (process-command (get-buffer-process name)) 2)
                             (list "--session-id" id)))
              (should (equal (funcall state) '(idle)))
-             ;; One says something: it works, and when the turn ends it is idle.
+             ;; One says something: it works, and then it asks leave, and waits.
              (with-current-buffer name
                (should-error (ponteggio-sessione-say "  ") :type 'user-error)
+               (should-error (ponteggio-sessione-yes) :type 'user-error)
                (ponteggio-sessione-say "write a.txt"))
              (should (equal (funcall state) '(working)))
              (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) (format "[%s*]" name)))
+             (should (equal (funcall is '(waiting "Write")) t))
+             (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) (format "[%s!]" name)))
+             (should (equal (ponteggio-snapshot-waiting (ponteggio-pontata-read)) (list name)))
+             (should (equal (funcall text) asked))
+             ;; Leave is given: it works, it uses the tool, and the turn ends.
+             (with-current-buffer name (ponteggio-sessione-yes))
+             (should (equal (funcall state) '(working)))
              (should (equal (funcall is '(idle)) t))
-             (should (equal (funcall text) turn))
+             (should (equal (funcall text) given))
+             (with-current-buffer name
+               (should-error (ponteggio-sessione-no) :type 'user-error))
              ;; The process ends: the session is gone, and nothing is said to nobody.
              (delete-process (get-buffer-process name))
              (should (equal (funcall is '(gone)) t))
@@ -964,15 +1039,23 @@ The stand-in is test/sessione/agent.sh: it writes the lines Claude Code writes."
              (should (equal (last (process-command (get-buffer-process name)) 2)
                             (list "--resume" id)))
              (should (equal (funcall state) '(idle)))
-             (should (equal (funcall text) (concat turn "\n~ the session has ended\n")))
+             (should (equal (funcall text) (concat given "\n~ the session has ended\n")))
+             ;; Leave is denied: the agent says so, and the turn ends.
              (with-current-buffer name
                (should-error (ponteggio-garzone-again) :type 'user-error)
                (ponteggio-sessione-say "write a.txt"))
+             (should (equal (funcall is '(waiting "Write")) t))
+             (with-current-buffer name (ponteggio-sessione-no))
              (should (equal (funcall is '(idle)) t))
-             (should (equal (funcall text) (concat turn "\n~ the session has ended\n" turn)))
-             ;; An agent that says what is wrong and ends: one reads it.
+             (should (equal (funcall text) (concat given "\n~ the session has ended\n" denied)))
+             ;; The process ends while it asks: nothing is asked any more.
+             (with-current-buffer name (ponteggio-sessione-say "write a.txt"))
+             (should (equal (funcall is '(waiting "Write")) t))
              (delete-process (get-buffer-process name))
              (should (equal (funcall is '(gone)) t))
+             (with-current-buffer name
+               (should-error (ponteggio-sessione-yes) :type 'user-error))
+             ;; An agent that says what is wrong and ends: one reads it.
              (let ((ponteggio-agents (funcall stand-in "fail")))
                (with-current-buffer name (ponteggio-garzone-again))
                (should (equal (ponteggio-test--until

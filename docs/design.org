@@ -285,19 +285,23 @@ impostazioni, il comando e l'ingresso.
 #+begin_example
 Told    = (ready id) | (said testo) | (reply testo) | (use strumento input)
         | (result bene testo) | (denied strumento messaggio) | (note testo)
+        | (ask id strumento input) | (answered id sì)
         | (done bene) | (end)
-Session = (session avvio leggi scrivi)       ; le maniglie, nell'agente
-        ; avvio  : comando × id × di-nuovo → (argomenti . ambiente)
-        ; leggi  : riga → List Told
-        ; scrivi : testo → riga
+Session = (session avvio leggi scrivi rispondi)   ; le maniglie, nell'agente
+        ; avvio    : comando × id × di-nuovo → (argomenti . ambiente)
+        ; leggi    : riga → List Told
+        ; scrivi   : testo → riga
+        ; rispondi : id × input × sì → riga
 
 ponteggio-sessione-show    : Told → String          ; ciò che si legge di un evento
 ponteggio-sessione-step    : State × Told → State   ; pura
+ponteggio-sessione-after   : (State . chiesto) × Told → (State . chiesto)   ; pura
 ponteggio-sessione-lines   : resto × pezzo → (righe . resto)   ; pura
 ponteggio-sessione-event   : buffer × Told → effetto  ; l'unico ingresso
 ponteggio-sessione-open    : nome × What → buffer
 ponteggio-sessione-run     : buffer → buffer        ; dove l'agente parte, e riparte
-ponteggio-sessione-say     : testo → effetto        ; la sola maniglia di ritorno
+ponteggio-sessione-say     : testo → effetto        ; una maniglia di ritorno
+ponteggio-sessione-yes, -no : → effetto             ; l'altra: la risposta a un permesso
 #+end_example
 
 Un garzone è un terminale: ciò che ci si vede lo disegna l'agente, e
@@ -305,7 +309,8 @@ Emacs non sa che cosa dica. Una sessione è lo stesso agente lanciato
 senza terminale (=claude -p=, con =stream-json= in entrata e in uscita):
 racconta una riga di JSON alla volta, e una riga alla volta ascolta. Il
 buffer è di Emacs, in sola lettura, e ciò che contiene è testo in cui si
-cerca e ci si muove. =RET= dice qualcosa all'agente.
+cerca e ci si muove. =RET= dice qualcosa all'agente; =y= e =n= gli
+rispondono quando chiede un permesso.
 
 Le decisioni, una per problema.
 
@@ -335,14 +340,27 @@ Le decisioni, una per problema.
   riprenderla (=--resume=). Riprendere è ripartire nello stesso buffer:
   ciò che si è letto resta. Si riprende se lì si è detto qualcosa;
   altrimenti la sessione non è mai esistita, ed è nuova.
-- *Nessuno risponde a una richiesta di permesso.* Senza terminale non
-  c'è chi dica sì: Claude Code si risponde no da solo, e lo racconta
-  (=denied=). Una sessione dunque non aspetta mai, e ciò che un agente
-  può farvi è ciò che le sue impostazioni e i suoi argomenti permettono;
-  un agente con =--permission-mode acceptEdits= è un'altra voce di
-  =ponteggio-agents=. È il problema che il grado 4 risolve, e fino ad
-  allora la sessione è per leggere, chiedere e ciò che è già permesso;
-  il garzone per il resto.
+- *Il permesso si chiede nella tessera.* Senza terminale Claude Code
+  chiede a chi l'ha lanciato (=--permission-prompt-tool stdio=): la
+  richiesta è una riga come le altre, e dunque un evento, =ask=. La
+  sessione aspetta, la spia lo dice, =ponteggio-next= ci porta, e la
+  risposta è una riga scritta indietro: la seconda maniglia di ritorno.
+  Se nessuno la chiedesse, Claude Code si direbbe no da solo, e lo
+  racconterebbe (=denied=).
+- *Che cosa ha bisogno di un permesso lo decide l'agente.* Con le sue
+  regole e le tue impostazioni: ciò che legge di solito passa, ciò che
+  scrive o esegue chiede. Ponteggio ti chiede ciò che gli viene chiesto,
+  e non decide niente. Una politica sua (riconoscere dal costruttore ciò
+  che cambia il mondo, con =sinopia-effect=) sarebbe una seconda
+  politica sopra la prima: si scrive quando rispondere a mano stanca,
+  non prima.
+- *Ciò che è chiesto è stato, ed è una lista.* Un agente può chiedere
+  più cose insieme, e si risponde alla prima. La sessione aspetta
+  finché qualcosa è chiesto e non risposto, e solo allora: è una legge,
+  di =ponteggio-sessione-after=. La fine del turno o del processo porta
+  via ciò che era chiesto. È il solo stato che una sessione tiene oltre
+  al testo e allo =State=: l'id e l'input di una richiesta servono per
+  rispondere, e nel testo non ci sono.
 
 Le leggi: quelle della scheda degli eventi; le righe; e da capo a fondo
 una controfigura (=test/sessione/agent.sh=) che scrive le righe che
@@ -418,15 +436,17 @@ documentazione dice che lì le liste si uniscono a quelle dei tuoi file,
 quindi gli hook che hai già dovrebbero restare: =/hooks=, dentro la
 sessione, li mostra tutti, e la prima volta conviene guardare.
 
-** Il grado 4, in schizzo
+** Il grado 4: che cosa c'è, e che cosa no
 
-I permessi sono il punto in cui serve =sinopia-effect=. Un hook
-=PermissionRequest= può rispondere =allow= o =deny=, e riceve lo
-strumento e i suoi argomenti: un comando di shell è un =run=, una
-lettura è un =ask=, una scrittura è un =write=. Ciò che cambia il mondo
-si riconosce dal costruttore, e aspetta il tuo sì nella tessera; ciò che
-legge passa. Un hook di tipo comando ha dieci minuti prima di scadere,
-se non gli si dice altro: è il tempo che hai per rispondere.
+Rispondere a un permesso dalla tessera c'è, per le sessioni: è nella
+sezione della sessione. Per un garzone no, e non serve: nel suo
+terminale Claude Code chiede da sé.
+
+Non ci sono, del grado 4 com'era disegnato: i permessi come effetti di
+Sinopia (un comando di shell è un =run=, una lettura un =ask=, una
+scrittura un =write=, e ciò che cambia il mondo si riconosce dal
+costruttore), cioè regole di Ponteggio su che cosa passa senza chiedere;
+«sempre», per uno strumento; e la revisione su un worktree.
 
 * I gradi
 
@@ -438,7 +458,7 @@ se non gli si dice altro: è il tempo che hai per rispondere.
 |     4 | *i permessi*: le richieste come effetti; revisione su worktree  | ciò che cambia il mondo si riconosce dal costruttore | approvare dalla tessera                |
 |     5 | *il ciclo in casa*: gli strumenti come piani di Sinopia         | un eliminatore che non blocca                      | solo con chiave API, o modelli locali   |
 
-I gradi 1, 2 e 3 sono in questo repository. Gli altri sono il disegno, non
+I gradi 1, 2 e 3 sono in questo repository, e del 4 la risposta ai permessi. Gli altri sono il disegno, non
 una promessa.
 
 * Limiti
@@ -473,6 +493,11 @@ una promessa.
   ripete. Che gli
   hook di =--settings= si uniscano ai tuoi è ciò che la documentazione
   dice delle liste; conviene guardare =/hooks= la prima volta.
+- Una risposta a un permesso è sì o no, per quella volta. Di ciò che
+  l'agente chiede a chi l'ha lanciato si legge solo il permesso per uno
+  strumento: a un'altra richiesta nessuno risponde, e l'agente può
+  restare ad aspettarla. Quanto aspetti una risposta non è stato
+  guardato.
 - In una sessione un turno non si ferma, se non uccidendo il processo;
   e ciò che si dice è una riga, letta nel minibuffer. Ciò che uno
   strumento riceve e dà si legge in una riga sola.
