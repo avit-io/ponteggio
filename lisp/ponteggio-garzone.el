@@ -52,10 +52,6 @@
 (defvar vterm-kill-buffer-on-exit)
 (declare-function project-root "project")
 (declare-function ponteggio-sessione-run "ponteggio-sessione")
-(declare-function ponteggio-sessione-claude-start "ponteggio-sessione")
-(declare-function ponteggio-sessione-claude-read "ponteggio-sessione")
-(declare-function ponteggio-sessione-claude-write "ponteggio-sessione")
-(declare-function ponteggio-sessione-claude-answer "ponteggio-sessione")
 
 (defcustom ponteggio-garzone-environment nil
   "What to change in the environment of the agent, a list of strings.
@@ -241,8 +237,15 @@ the environment, so that the agent hands its events to
 `ponteggio-garzone-hook-command'.  CODEC reads what it hands into a
 `ponteggio-event', or is nil if it hands nothing.  Those are of the agent in
 its terminal.  SESSION is of the
-agent without it, as `ponteggio-sessione-claude' is, or nil if it has none."
+agent without it, a `ponteggio-session', or nil if it has none."
   (list 'agent command launch codec session))
+
+(defun ponteggio-session (command tells)
+  "How an agent is without its terminal: COMMAND, which speaks ACP.
+COMMAND is the program and its arguments, a list of strings.  TELLS is what it
+can tell, the tags of `ponteggio-told' it gives: what a view of the session can
+count on."
+  (list 'session command tells))
 
 (defun ponteggio-agent-claude-launch (command)
   "How Claude Code is started so that it tells: the hooks, with --settings.
@@ -271,13 +274,19 @@ Emacs; nothing is written in the files of Qwen Code."
 (defcustom ponteggio-agents
   (list (cons 'claude (ponteggio-agent '("claude") #'ponteggio-agent-claude-launch
                                        ponteggio-event-codec
-                                       ;; `ponteggio-sessione-claude', which is defined after this.
-                                       (list 'session #'ponteggio-sessione-claude-start
-                                             #'ponteggio-sessione-claude-read
-                                             #'ponteggio-sessione-claude-write
-                                             #'ponteggio-sessione-claude-answer)))
+                                       ;; Claude Code speaks ACP through its adapter; it has no
+                                       ;; plan to tell, and it tells its helpers.
+                                       (ponteggio-session
+                                        '("claude-agent-acp")
+                                        '(ready said reply use result note ask answered done end
+                                                change helper aside helped))))
         (cons 'qwen (ponteggio-agent '("qwen") #'ponteggio-agent-qwen-launch
-                                     ponteggio-event-codec))
+                                     ponteggio-event-codec
+                                     ;; Its helpers it does not say whose they are.
+                                     (ponteggio-session
+                                      '("qwen" "--acp")
+                                      '(ready said reply use result note ask answered done end
+                                              change plan))))
         ;; The agent that is not there: a shell, which tells nothing and is given nothing.
         (cons 'shell (ponteggio-agent (list shell-file-name) #'ponteggio-agent-plain-launch
                                       nil)))

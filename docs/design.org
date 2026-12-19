@@ -304,87 +304,111 @@ impostazioni, il comando e l'ingresso.
 
 #+begin_example
 Told    = (ready id) | (said testo) | (reply testo) | (use strumento input)
-        | (result bene testo) | (denied strumento messaggio) | (note testo)
-        | (ask id strumento input) | (answered id sì)
+        | (result bene testo) | (note testo)
+        | (ask id strumento richiesta) | (answered id sì)
         | (done bene) | (end)
-Session = (session avvio leggi scrivi rispondi)   ; le maniglie, nell'agente
-        ; avvio    : comando × id × di-nuovo → (argomenti . ambiente)
-        ; leggi    : riga → List Told
-        ; scrivi   : testo → riga
-        ; rispondi : id × input × sì → riga
+        | (change file patch)            ; un file cambiato: un diff unificato
+        | (plan voci)                    ; che cosa l'agente intende fare: (stato . cosa)
+        | (helper id cosa)               ; l'agente manda un aiutante
+        | (aside id Told)                ; ciò che succede all'aiutante id
+        | (helped id bene testo)         ; l'aiutante è tornato, e che cosa dice
+Session = (session comando dice)         ; nell'agente: chi parla ACP, e quali Told sa dare
 
-ponteggio-sessione-show    : Told → String          ; ciò che si legge di un evento
+ponteggio-sessione-read    : messaggio ACP → List Told   ; pura: l'adattatore
+ponteggio-sessione-option  : richiesta × sì → id dell'opzione   ; pura
+ponteggio-sessione-show    : Told × Told prima → String   ; ciò che si legge di un evento
 ponteggio-sessione-step    : State × Told → State   ; pura
-ponteggio-sessione-after   : (State . chiesto) × Told → (State . chiesto)   ; pura
-ponteggio-sessione-lines   : resto × pezzo → (righe . resto)   ; pura
+ponteggio-sessione-after   : (State . aperto) × Told → (State . aperto)   ; pura
+ponteggio-sessione-tells   : What → List tag    ; che cosa sa dire l'agente di una sessione
 ponteggio-sessione-event   : buffer × Told → effetto  ; l'unico ingresso
 ponteggio-sessione-open    : nome × What → buffer
 ponteggio-sessione-run     : buffer → buffer        ; dove l'agente parte, e riparte
-ponteggio-sessione-say     : testo → effetto        ; una maniglia di ritorno
-ponteggio-sessione-yes, -no : → effetto             ; l'altra: la risposta a un permesso
+ponteggio-sessione-say     : testo → effetto        ; ciò che va all'agente
+ponteggio-sessione-yes, -no : → effetto             ; la risposta a un permesso
 #+end_example
 
 Un garzone è un terminale: ciò che ci si vede lo disegna l'agente, e
 Emacs non sa che cosa dica. Una sessione è lo stesso agente lanciato
-senza terminale (=claude -p=, con =stream-json= in entrata e in uscita):
-racconta una riga di JSON alla volta, e una riga alla volta ascolta. Il
-buffer è di Emacs, in sola lettura, e ciò che contiene è testo in cui si
-cerca e ci si muove. =RET= dice qualcosa all'agente; =y= e =n= gli
-rispondono quando chiede un permesso.
+senza terminale. Gli si parla in ACP, l'Agent Client Protocol: JSON-RPC
+su stdin e stdout, con cui gli agenti parlano agli editor che li
+ospitano. Il buffer è di Emacs, in sola lettura, e ciò che contiene è
+testo in cui si cerca e ci si muove. =RET= dice qualcosa all'agente; =y=
+e =n= gli rispondono quando chiede un permesso.
 
 Le decisioni, una per problema.
 
 - *Due modi, non uno che sostituisce l'altro.* Il terminale resta: è
   l'agente intero, permessi compresi. La sessione è ciò che Emacs sa
   leggere. Sono due costruttori di =What=, e la pontata non li distingue.
-- *Le maniglie stanno nell'agente.* Come parte, come si legge una sua
-  riga, come gli si scrive un messaggio: il quinto campo di
-  =ponteggio-agent=, o niente se l'agente non ha sessioni. =scrivi= è la
-  prima maniglia che va da Emacs all'agente.
-- *Una riga, più eventi.* Un messaggio dell'agente ha più parti (testo,
-  uno strumento), e ognuna è un evento. Per questo =leggi= non è un
-  codec: non c'è una sola riga che dica una lista di eventi. Di ciò che
-  l'agente dice si legge solo ciò che è un evento; ciò che pensa e ciò
-  che spende no. Una riga che non è JSON è una nota: è così che l'agente
-  dice che qualcosa non va.
+- *Un protocollo, non un adattatore per agente.* Prima c'era un lettore
+  del =stream-json= di Claude Code, e ogni altro agente ne avrebbe
+  voluto uno suo. ACP è lo standard che c'è: Qwen Code lo parla
+  (=--acp=), Claude Code con il suo adattatore (=claude-agent-acp=), e
+  altri ancora. Il protocollo (richieste, risposte, notifiche, il
+  processo) è della libreria =acp= di Emacs; qui si legge soltanto ciò
+  che l'agente racconta, in =ponteggio-told=. La sessione di un agente
+  si riduce al comando che parla ACP.
+- *Un messaggio, più eventi.* Una modifica finita è un cambiamento e un
+  esito. Di ciò che l'agente dice si legge solo ciò che è un evento; ciò
+  che pensa, ciò che spende, i suoi comandi no. Ciò che non è ben fatto
+  non è niente: la lettura non si rompe.
 - *Lo stato è lo stesso.* =ponteggio-sessione-step= dà un =State=, e così
   la spia e =ponteggio-next= non sanno niente di sessioni. Una tessera ha
-  una fonte sola: gli hook per un garzone, le righe per una sessione.
+  una fonte sola: gli hook per un garzone, i messaggi per una sessione.
 - *Il buffer è gli eventi, mostrati.* Non si tiene altro: né la lista
   degli eventi né una struttura a parte. Ciò che si legge di una
   sessione è la concatenazione di ciò che si legge di ogni evento, e
-  aggiungere in coda è tutto l'effetto (=sinopia-edit=). Le righe non
-  dipendono da come il processo taglia l'uscita: è una legge.
-- *L'id lo sceglie Ponteggio.* Una sessione nasce con un id suo
-  (=--session-id=), e così ciò che la tessera è dice già come
-  riprenderla (=--resume=). Riprendere è ripartire nello stesso buffer:
-  ciò che si è letto resta. Si riprende se lì si è detto qualcosa;
-  altrimenti la sessione non è mai esistita, ed è nuova.
-- *Il permesso si chiede nella tessera.* Senza terminale Claude Code
-  chiede a chi l'ha lanciato (=--permission-prompt-tool stdio=): la
-  richiesta è una riga come le altre, e dunque un evento, =ask=. La
-  sessione aspetta, la spia lo dice, =ponteggio-next= ci porta, e la
-  risposta è una riga scritta indietro: la seconda maniglia di ritorno.
-  Se nessuno la chiedesse, Claude Code si direbbe no da solo, e lo
-  racconterebbe (=denied=).
+  aggiungere in coda è tutto l'effetto (=sinopia-edit=). La risposta
+  arriva a pezzi: un pezzo dopo un pezzo continua la riga, e ciò che
+  segue l'ultimo comincia una riga sua. Per questo si mostra un evento
+  dopo l'evento di prima, l'unica cosa che la sessione ricorda di ciò
+  che ha mostrato; come la risposta sia tagliata non cambia ciò che si
+  legge, ed è una legge.
+- *L'id lo dà l'agente.* In ACP la sessione nasce con =session/new=, che
+  ne dà l'id; la tessera lo tiene, e così ciò che la tessera è dice come
+  riprenderla (=session/load=). Riprendere è ripartire nello stesso
+  buffer: ciò che si è letto resta, e ciò che l'agente racconta di nuovo
+  dei turni passati non si legge due volte.
+- *Il permesso si chiede nella tessera.* L'agente lo chiede all'editor
+  (=session/request_permission=), con delle opzioni: la richiesta è un
+  evento, =ask=. La sessione aspetta, la spia lo dice, =ponteggio-next=
+  ci porta, e la risposta sceglie un'opzione. La si riconosce dal tipo
+  (=allow_once=, =reject_once=), non dall'id: gli id sono di ogni
+  agente. Un'altra richiesta che l'agente fa all'editor riceve la
+  risposta che non è conosciuta, e l'agente va avanti.
 - *Che cosa ha bisogno di un permesso lo decide l'agente.* Con le sue
-  regole e le tue impostazioni: ciò che legge di solito passa, ciò che
-  scrive o esegue chiede. Ponteggio ti chiede ciò che gli viene chiesto,
-  e non decide niente. Una politica sua (riconoscere dal costruttore ciò
-  che cambia il mondo, con =sinopia-effect=) sarebbe una seconda
-  politica sopra la prima: si scrive quando rispondere a mano stanca,
-  non prima.
-- *Ciò che è chiesto è stato, ed è una lista.* Un agente può chiedere
+  regole, le tue impostazioni e la sua modalità: nella modalità «auto»,
+  con cui Claude Code e Qwen Code partono se le impostazioni non dicono
+  altro, non chiedono niente. Ponteggio ti chiede ciò che gli viene
+  chiesto, e non decide niente. Una politica sua (riconoscere dal
+  costruttore ciò che cambia il mondo, con =sinopia-effect=) sarebbe una
+  seconda politica sopra la prima: si scrive quando rispondere a mano
+  stanca, non prima.
+- *Ciò che è aperto è stato, ed è una lista.* Un agente può chiedere
   più cose insieme, e si risponde alla prima. La sessione aspetta
   finché qualcosa è chiesto e non risposto, e solo allora: è una legge,
-  di =ponteggio-sessione-after=. La fine del turno o del processo porta
-  via ciò che era chiesto. È il solo stato che una sessione tiene oltre
-  al testo e allo =State=: l'id e l'input di una richiesta servono per
-  rispondere, e nel testo non ci sono.
+  di =ponteggio-sessione-after=. La fine del turno porta via ciò che era
+  chiesto, quella del processo tutto. Anche un aiutante al lavoro è
+  aperto: finché non torna la sessione lavora, anche se il turno è
+  finito. Anche questa è una legge. È il solo stato che una sessione
+  tiene oltre al testo, all'evento di prima e allo =State=: l'id e le
+  opzioni di una richiesta servono per rispondere, e nel testo non ci
+  sono.
+- *Una lingua sola, e chi la parla.* =ponteggio-told= è la lingua di
+  ogni sessione, e il resto di Ponteggio non ne conosce altre. Non ogni
+  agente dice tutto: la sua sessione dice quali eventi sa dare
+  (=ponteggio-sessione-tells=), e una vista che ne vuole uno che
+  l'agente non dice non c'è per quell'agente. Il piano è di ACP, e lo dà
+  Qwen Code (le sue todo); Claude Code no. Gli aiutanti non sono di ACP:
+  Claude Code dice quali chiamate sono aiutanti, e di chi è una
+  chiamata, in ciò che aggiunge al protocollo (=_meta=), e si legge da
+  lì. Le modifiche sono di ACP, come testo vecchio e testo nuovo; il
+  diff qui è un blocco solo, dalla prima riga.
 
-Le leggi: quelle della scheda degli eventi; le righe; e da capo a fondo
-una controfigura (=test/sessione/agent.sh=) che scrive le righe che
-scrive Claude Code, con le parti che una sessione non legge.
+Le leggi: quelle della scheda degli eventi; la risposta a pezzi; e da
+capo a fondo una controfigura (=test/sessione/agent.sh=) che parla ACP:
+comincia e riprende una sessione, racconta, chiede un permesso, fa una
+richiesta che l'editor non conosce.
 
 ** Gli spazi: una pontata per tab
 
@@ -460,10 +484,10 @@ letto, e in caso di dubbio la pagina e Anthropic dicono l'ultima parola.
 4. *Più garzoni, un solo piano.* Quattro sessioni in parallelo consumano
    lo stesso limite quattro volte più in fretta. Il limite raggiunto è
    uno stato da mostrare nella spia, non un errore.
-5. *Il grado 3 dipende da =claude -p= senza =--bare=.* È la parte più
-   esposta a cambiare. Per questo sta dopo, dietro una funzione sola, e
-   i gradi 1 e 2 non ne hanno bisogno: lì Claude Code è quello di ogni
-   giorno, in un terminale.
+5. *Il grado 3 dipende da =claude-agent-acp=.* L'adattatore lancia
+   Claude Code stesso, con il suo login: è stato visto entrare come
+   l'abbonamento, senza chiavi nell'ambiente. I gradi 1 e 2 non ne hanno
+   bisogno: lì Claude Code è quello di ogni giorno, in un terminale.
 
 ** Oggi, coi gradi 1 e 2
 
@@ -561,12 +585,10 @@ una promessa.
   strumento riceve e dà si legge in una riga sola.
 - Riprendere una sessione non ne rilegge la storia: nel buffer c'è ciò
   che si è letto lì, e un buffer ucciso l'ha perso. L'agente la ricorda.
-- Di Qwen Code non c'è la sessione: dice di avere lo stesso
-  =stream-json=, e non è stato guardato.
-- Con Qwen Code non è stato provato: il suo lancio segue la sua
-  documentazione, e la controfigura parla come Claude Code. Un garzone
-  di Qwen non legge i default di sistema che uno avesse in
-  =/etc/qwen-code=.
+- La sessione di Qwen Code è provata su un modello locale piccolo, un
+  turno; gli aiutanti di Qwen non si sono visti. Il garzone di Qwen non
+  è stato provato: il suo lancio segue la sua documentazione, e non
+  legge i default di sistema che uno avesse in =/etc/qwen-code=.
 - Un garzone rilanciato (=ponteggio-garzone-again=) è una sessione
   nuova: riprendere la conversazione è di Claude Code (=--continue=), e
   qui non si chiede.

@@ -139,9 +139,12 @@ agente, o uno di questi con altri argomenti, è un'altra voce:
 
 ### Una sessione
 
-`C-c p S` apre lo stesso agente senza il suo terminale: Ponteggio lancia `claude -p` e ne legge gli
-eventi, una riga alla volta. Il buffer è di Emacs, in sola lettura: ci si cerca e ci si muove come
-in ogni altro. `RET` (o `s`) dice qualcosa all'agente; `y` e `n` gli rispondono quando chiede un
+`C-c p S` apre lo stesso agente senza il suo terminale. Ponteggio gli parla in
+[ACP](https://agentclientprotocol.com), il protocollo con cui gli agenti parlano agli editor che
+li ospitano, con la libreria [`acp`](https://github.com/xenodium/acp.el); ciò che l'agente racconta
+lo legge in una lingua sola, la stessa per ogni agente. Claude Code parla ACP con il suo adattatore,
+`claude-agent-acp`, che va installato; Qwen Code con `qwen --acp`. Il buffer è di Emacs, in sola
+lettura: ci si cerca e ci si muove come in ogni altro. `RET` (o `s`) dice qualcosa all'agente; `y` e `n` gli rispondono quando chiede un
 permesso.
 
 ```
@@ -157,21 +160,23 @@ Dispone tessere su un frame di Emacs.
 [Edit] {"file_path":"README.md","old_string":"…"}
   ? Edit asks leave: y, or n
   = yes
-  = The file README.md has been updated.
+  + README.md
 ```
 
 Quando l'agente ha bisogno di un permesso lo chiede lì: la tessera passa a `!`, Emacs lo dice,
 `C-c p n` ti ci porta, e `y` o `n` rispondono, per quella volta. Che cosa ha bisogno di un
-permesso lo decide Claude Code, con le sue regole e le tue impostazioni: Ponteggio chiede a te ciò
-che gli viene chiesto. Per non sentirselo chiedere c'è un agente con altri argomenti, per esempio
-`'("claude" "--permission-mode" "acceptEdits")`.
+permesso lo decide l'agente, con le sue regole, le tue impostazioni e la sua modalità: Ponteggio
+chiede a te ciò che gli viene chiesto. Nella modalità «auto», con cui Claude Code e Qwen Code
+partono se le tue impostazioni non dicono altro, non chiedono niente.
 
-Una sessione ha un id suo, e `C-c p G` la riprende nello stesso buffer quando l'agente è uscito.
+Una sessione ha l'id che le dà l'agente, e `C-c p G` la riprende nello stesso buffer quando
+l'agente è uscito.
 
 Da sapere:
 
-- Se l'Emacs da cui parte ha `ANTHROPIC_API_KEY` nell'ambiente, la sessione può usare quella
-  chiave e non l'abbonamento (`/status` lo dice). Con
+- `claude-agent-acp` usa il login di Claude Code: l'abbonamento, se è quello. Se l'Emacs da cui
+  parte ha `ANTHROPIC_API_KEY` nell'ambiente, la sessione può usare quella chiave e non
+  l'abbonamento. Con
   `(setopt ponteggio-garzone-environment '("ANTHROPIC_API_KEY"))` un garzone non la trova.
 - Più sessioni in parallelo consumano lo stesso limite del piano.
 - Il terminale di default è `term`, quello che Emacs ha, e disegna piano. Con il pacchetto
@@ -179,10 +184,12 @@ Da sapere:
   dà una funzione come quella.
 - Dopo il tuo sì a un permesso la tessera resta `!` finché lo strumento non ha finito: Claude
   Code dice quando chiede, non quando riceve.
-- La sessione è provata con Claude Code 2.1.346 e l'abbonamento: un turno, l'uscita, la ripresa,
-  un permesso dato e uno negato.
-  Dipende da `claude -p` con `stream-json`, la parte di Claude Code più esposta a cambiare.
-- Con Qwen Code non è stato provato: il lancio segue la sua documentazione, e non ha sessione.
+- La sessione è provata con `claude-agent-acp` 0.107.0 e l'abbonamento (un turno con un aiutante
+  e una modifica) e con Qwen Code 0.27.4 su un modello locale piccolo (un turno). Il resto
+  (permesso dato e negato, uscita, ripresa) con una controfigura che parla ACP. La ripresa (`session/load`) è
+  provata con i due agenti veri fuori da Ponteggio, con la stessa libreria.
+- Gli aiutanti non sono di ACP: di chi è una chiamata lo dice Claude Code, in ciò che aggiunge al
+  protocollo. Di Qwen Code non si vedono; il piano lo dà Qwen Code e non Claude Code.
 - Con `claude` vero (Claude Code 2.1.346) si è visto che parte nella tessera e che `!` arriva
   quando chiede. Il resto (`*`, `~`, i tuoi hook accanto a questi) è provato con una sua
   controfigura, che esegue gli hook come la documentazione dice che lui li esegue.

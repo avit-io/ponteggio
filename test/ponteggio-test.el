@@ -523,7 +523,14 @@ plan's and not the one the buffers happen to have."
   (should (equal (seq-every-p (pcase-lambda (`(,_ agent ,command ,launch ,codec ,session))
                                 (and (seq-every-p #'stringp command) (functionp launch)
                                      (member codec (list nil ponteggio-event-codec))
-                                     (member session (list nil ponteggio-sessione-claude))))
+                                     (pcase session
+                                       ('nil t)
+                                       (`(session ,command ,tells)
+                                        (and command (seq-every-p #'stringp command)
+                                             (seq-every-p
+                                              (lambda (tag)
+                                                (fboundp (intern (format "ponteggio-told-%s" tag))))
+                                              tells))))))
                               ponteggio-agents)
                  t))
   (should (equal (car (ponteggio-garzone--agent (ponteggio-what-garzone ponteggio-garzone-agent "/w/")))
@@ -1007,91 +1014,146 @@ tried together."
 
 (seq-do #'sinopia-law-ert (sinopia-card-laws ponteggio-told))
 
-(ert-deftest ponteggio-sessione-reads-what-claude-code-says ()
-  "Lines as Claude Code 2.1.346 writes them, without the fields a session does not read."
-  (let ((read #'ponteggio-sessione-claude-read))
-    (should (equal (funcall read "{\"type\":\"system\",\"subtype\":\"init\",\"session_id\":\"s-1\",\"tools\":[\"Bash\"]}")
-                   '((ready "s-1"))))
-    ;; A message is as many events as it has parts, and what the agent thinks is none.
-    (should (equal (funcall read "{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[
-{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"x\"},{\"type\":\"text\",\"text\":\"I write it.\"},
-{\"type\":\"tool_use\",\"id\":\"t-1\",\"name\":\"Write\",\"input\":{\"file_path\":\"a.txt\"}}]},\"session_id\":\"s-1\"}")
-                   '((reply "I write it.") (use "Write" "{\"file_path\":\"a.txt\"}"))))
-    (should (equal (funcall read "{\"type\":\"system\",\"subtype\":\"permission_denied\",\"tool_name\":\"Write\",\"message\":\"not granted\"}")
-                   '((denied "Write" "not granted"))))
-    ;; What a tool gave is a string, or parts with text.
-    (should (equal (funcall read "{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":[
-{\"type\":\"tool_result\",\"content\":\"not granted\",\"is_error\":true,\"tool_use_id\":\"t-1\"}]}}")
-                   '((result nil "not granted"))))
-    (should (equal (funcall read "{\"type\":\"user\",\"message\":{\"content\":[{\"type\":\"tool_result\",
-\"content\":[{\"type\":\"text\",\"text\":\"one\"},{\"type\":\"text\",\"text\":\"two\"}]}]}}")
-                   '((result t "one\ntwo"))))
-    (should (equal (funcall read "{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"stop_reason\":\"end_turn\"}")
-                   '((done t))))
-    (should (equal (funcall read "{\"type\":\"result\",\"subtype\":\"error_during_execution\",\"is_error\":true}")
-                   '((done nil))))
-    ;; It asks leave of its host; of what else it asks its host nothing is read.
-    (should (equal (funcall read "{\"type\":\"control_request\",\"request_id\":\"r-1\",\"request\":{
-\"subtype\":\"can_use_tool\",\"tool_name\":\"Write\",\"display_name\":\"Write\",
-\"input\":{\"file_path\":\"a.txt\",\"content\":\"hi\"},\"description\":\"a.txt\",\"tool_use_id\":\"t-1\"}}")
-                   '((ask "r-1" "Write" "{\"file_path\":\"a.txt\",\"content\":\"hi\"}"))))
-    (should (equal (funcall read "{\"type\":\"control_request\",\"request_id\":\"r-2\",\"request\":{\"subtype\":\"elicitation\"}}")
-                   nil))
-    ;; What is not an event is none, whatever it is; what is not JSON is a note.
-    (should (equal (seq-mapcat read '("{\"type\":\"rate_limit_event\",\"rate_limit_info\":{}}"
-                                      "{\"type\":\"system\",\"subtype\":\"hook_started\"}"
-                                      "{\"type\":\"assistant\",\"message\":{\"content\":\"text\"}}"
-                                      "{\"type\":\"assistant\"}" "{}" "42" "[1]" "\"init\"" "" "  "))
-                   nil))
-    (should (equal (funcall read "No conversation found with session ID: s-1\r")
-                   '((note "No conversation found with session ID: s-1"))))))
+(defun ponteggio-test--acp (json)
+  "JSON, a message of ACP, as the `acp' library reads it."
+  (json-parse-string json :object-type 'alist :null-object nil :false-object nil))
 
-(ert-deftest ponteggio-sessione-writes-what-one-says ()
-  (should (equal (json-parse-string (ponteggio-sessione-claude-write "say \"hi\"\nplease")
-                                    :object-type 'alist)
-                 '((type . "user") (message . ((role . "user") (content . "say \"hi\"\nplease"))))))
-  (should (equal (string-search "\n" (ponteggio-sessione-claude-write "one\ntwo")) nil))
-  (should (equal (ponteggio-sessione-claude-start '("claude" "--model" "x") "id-1" nil)
-                 '(("claude" "--model" "x" "-p" "--output-format" "stream-json" "--input-format"
-                    "stream-json" "--verbose" "--permission-prompt-tool" "stdio"
-                    "--session-id" "id-1"))))
-  (should (equal (last (car (ponteggio-sessione-claude-start '("claude") "id-1" t)) 2)
-                 '("--resume" "id-1"))))
+(defun ponteggio-test--update (json)
+  "The events of a session/update whose update is JSON."
+  (ponteggio-sessione-read
+   (ponteggio-test--acp
+    (concat "{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionId\":\"s-1\","
+            "\"update\":" json "}}"))))
 
-(ert-deftest ponteggio-sessione-answers-as-claude-code-reads ()
-  "The lines Claude Code 2.1.346 took as a yes and as a no."
-  (let ((answer (lambda (yes)
-                  (json-parse-string
-                   (ponteggio-sessione-claude-answer "r-1" "{\"file_path\":\"a.txt\"}" yes)
-                   :object-type 'alist))))
-    (should (equal (funcall answer t)
-                   '((type . "control_response")
-                     (response . ((subtype . "success") (request_id . "r-1")
-                                  (response . ((behavior . "allow")
-                                               (updatedInput . ((file_path . "a.txt"))))))))))
-    (should (equal (funcall answer nil)
-                   '((type . "control_response")
-                     (response . ((subtype . "success") (request_id . "r-1")
-                                  (response . ((behavior . "deny")
-                                               (message . "The user said no."))))))))
-    (should (equal (string-search "\n" (ponteggio-sessione-claude-answer "r" "{\"a\":\"b\\nc\"}" t))
+(ert-deftest ponteggio-sessione-reads-what-an-agent-says ()
+  "Messages as Qwen Code 0.27.4 and claude-agent-acp 0.107.0 sent them, cut short."
+  (let ((update #'ponteggio-test--update))
+    ;; Text comes in pieces, and each is a reply; what the agent thinks is none.
+    (should (equal (funcall update "{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"type\":\"text\",\"text\":\"Ho \"}}")
+                   '((reply "Ho "))))
+    (should (equal (funcall update "{\"sessionUpdate\":\"agent_message_chunk\",\"content\":{\"type\":\"text\",\"text\":\"\"}}")
+                   nil))
+    (should (equal (funcall update "{\"sessionUpdate\":\"agent_thought_chunk\",\"content\":{\"type\":\"text\",\"text\":\"hm\"}}")
+                   nil))
+    ;; A tool is called, and given its input; a call that is still pending says nothing more.
+    (should (equal (funcall update "{\"sessionUpdate\":\"tool_call\",\"toolCallId\":\"call_1\",\"status\":\"pending\",
+\"title\":\"WriteFile\",\"content\":[],\"locations\":[],\"kind\":\"edit\",\"rawInput\":{\"file_path\":\"b.txt\"},
+\"_meta\":{\"toolName\":\"write_file\"}}")
+                   '((use "WriteFile" "{\"file_path\":\"b.txt\"}"))))
+    (should (equal (funcall update "{\"sessionUpdate\":\"tool_call\",\"toolCallId\":\"t\",\"title\":\"Read File\",\"rawInput\":{}}")
+                   '((use "Read File" ""))))
+    (should (equal (funcall update "{\"sessionUpdate\":\"tool_call_update\",\"toolCallId\":\"call_1\",\"status\":\"in_progress\"}")
+                   nil))
+    ;; It has completed: what it gave, and the change it made, as a unified diff.
+    (should (equal (funcall update "{\"sessionUpdate\":\"tool_call_update\",\"toolCallId\":\"call_2\",\"status\":\"completed\",
+\"content\":[{\"type\":\"diff\",\"path\":\"/p/calc.py\",\"oldText\":\"def add(a, b):\\n    return a - b\\n\",
+\"newText\":\"def add(a, b):\\n    return a + b\\n\"}]}")
+                   '((change "/p/calc.py" "--- /p/calc.py\n+++ /p/calc.py\n@@ -1,2 +1,2 @@\n-def add(a, b):\n-    return a - b\n+def add(a, b):\n+    return a + b\n")
+                     (result t ""))))
+    ;; A file that was not there.
+    (should (equal (funcall update "{\"sessionUpdate\":\"tool_call_update\",\"toolCallId\":\"t\",\"status\":\"completed\",
+\"content\":[{\"type\":\"content\",\"content\":{\"type\":\"text\",\"text\":\"written\"}},
+{\"type\":\"diff\",\"path\":\"/p/b.txt\",\"oldText\":null,\"newText\":\"hi\"}]}")
+                   '((change "/p/b.txt" "--- /p/b.txt\n+++ /p/b.txt\n@@ -0,0 +1,1 @@\n+hi\n")
+                     (result t "written"))))
+    (should (equal (funcall update "{\"sessionUpdate\":\"tool_call_update\",\"toolCallId\":\"t\",\"status\":\"failed\",
+\"content\":[{\"type\":\"content\",\"content\":{\"type\":\"text\",\"text\":\"one\"}},
+{\"type\":\"content\",\"content\":{\"type\":\"text\",\"text\":\"two\"}}]}")
+                   '((result nil "one\ntwo"))))
+    ;; Claude Code tells the diff of what it is to do, and then, with the answer of the tool,
+    ;; of what it did: only that is a change.
+    (should (equal (funcall update "{\"_meta\":{\"claudeCode\":{\"toolName\":\"Edit\"}},\"toolCallId\":\"t\",
+\"sessionUpdate\":\"tool_call_update\",\"content\":[{\"type\":\"diff\",\"path\":\"/p/a\",\"oldText\":\"x\",\"newText\":\"y\"}]}")
+                   nil))
+    (should (equal (funcall update "{\"_meta\":{\"claudeCode\":{\"toolName\":\"Edit\",\"toolResponse\":{\"filePath\":\"/p/a\"}}},
+\"toolCallId\":\"t\",\"sessionUpdate\":\"tool_call_update\",
+\"content\":[{\"type\":\"diff\",\"path\":\"/p/a\",\"oldText\":\"x\",\"newText\":\"y\"}]}")
+                   '((change "/p/a" "--- /p/a\n+++ /p/a\n@@ -1,1 +1,1 @@\n-x\n+y\n"))))
+    ;; A plan, as Qwen Code tells its todos.
+    (should (equal (funcall update "{\"sessionUpdate\":\"plan\",\"entries\":[
+{\"content\":\"read calc.py\",\"priority\":\"medium\",\"status\":\"completed\",\"_meta\":{\"qwenTodo\":{\"id\":\"1\"}}},
+{\"content\":\"fix calc.py\",\"priority\":\"medium\",\"status\":\"in_progress\"}]}")
+                   '((plan (("completed" . "read calc.py") ("in_progress" . "fix calc.py"))))))
+    ;; A helper of Claude Code: its call, what it does on the way, and its call completed.
+    (should (equal (funcall update "{\"_meta\":{\"claudeCode\":{\"toolName\":\"Agent\"}},\"toolCallId\":\"toolu_h\",
+\"sessionUpdate\":\"tool_call\",\"rawInput\":{\"description\":\"Read calc.py\"},\"status\":\"pending\",\"title\":\"Task\",\"kind\":\"think\"}")
+                   '((helper "toolu_h" "Read calc.py"))))
+    (should (equal (funcall update "{\"_meta\":{\"claudeCode\":{\"toolName\":\"Read\",\"parentToolUseId\":\"toolu_h\"}},
+\"toolCallId\":\"toolu_r\",\"sessionUpdate\":\"tool_call\",\"rawInput\":{\"file_path\":\"calc.py\"},\"title\":\"Read calc.py\"}")
+                   '((aside "toolu_h" (use "Read calc.py" "{\"file_path\":\"calc.py\"}")))))
+    (should (equal (funcall update "{\"_meta\":{\"claudeCode\":{\"toolName\":\"Agent\"}},\"toolCallId\":\"toolu_h\",
+\"sessionUpdate\":\"tool_call_update\",\"status\":\"completed\",
+\"content\":[{\"type\":\"content\",\"content\":{\"type\":\"text\",\"text\":\"Line 2 subtracts.\"}}]}")
+                   '((helped "toolu_h" t "Line 2 subtracts."))))
+    ;; What is not an event is none, whatever it is.
+    (should (equal (seq-mapcat update '("{\"sessionUpdate\":\"usage_update\",\"used\":1,\"size\":2}"
+                                        "{\"sessionUpdate\":\"available_commands_update\",\"availableCommands\":[]}"
+                                        "{\"sessionUpdate\":\"user_message_chunk\",\"content\":{\"type\":\"text\",\"text\":\"x\"}}"
+                                        "{\"sessionUpdate\":\"plan\",\"entries\":\"no\"}"
+                                        "{}" "42" "[1]"))
+                   nil))
+    (should (equal (ponteggio-sessione-read (ponteggio-test--acp "{\"jsonrpc\":\"2.0\",\"method\":\"_auth/status_update\",\"params\":{}}"))
                    nil))))
+
+(ert-deftest ponteggio-sessione-reads-what-is-asked ()
+  "Leave asked as Qwen Code asked it, and the answer chosen by its kind."
+  (let* ((message (ponteggio-test--acp "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"session/request_permission\",
+\"params\":{\"sessionId\":\"s\",\"options\":[{\"optionId\":\"proceed_always\",\"name\":\"Allow All Edits\",\"kind\":\"allow_always\"},
+{\"optionId\":\"proceed_once\",\"name\":\"Allow\",\"kind\":\"allow_once\"},
+{\"optionId\":\"cancel\",\"name\":\"Reject\",\"kind\":\"reject_once\"}],
+\"toolCall\":{\"toolCallId\":\"call_p\",\"status\":\"pending\",\"title\":\"Writing to b.txt\",\"kind\":\"edit\"}}}"))
+         (events (ponteggio-sessione-read message)))
+    (pcase-let ((`((ask ,id ,tool ,request)) events))
+      (should (equal (list id tool) '(0 "Writing to b.txt")))
+      (should (equal (ponteggio-sessione-option request t) "proceed_once"))
+      (should (equal (ponteggio-sessione-option request nil) "cancel"))
+      (should (equal (ponteggio-sessione-option '((options . [])) t) nil)))
+    ;; Another request is no event: it is answered that it is not known.
+    (should (equal (ponteggio-sessione-read (ponteggio-test--acp "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"craft/drainMidTurnQueue\",\"params\":{}}"))
+                   nil))))
+
+(ert-deftest ponteggio-sessione-tells-what-its-agent-can ()
+  "What the agent of a session can tell: Claude Code no plan, Qwen Code no helpers."
+  (let ((tells (lambda (agent) (ponteggio-sessione-tells (ponteggio-what-sessione agent "/p/" nil)))))
+    (should (equal (list (and (memq 'change (funcall tells 'claude)) t)
+                         (memq 'plan (funcall tells 'claude))
+                         (and (memq 'plan (funcall tells 'qwen)) t)
+                         (memq 'helper (funcall tells 'qwen)))
+                   '(t nil t nil)))
+    (should (equal (ponteggio-sessione-tells (ponteggio-what-garzone 'claude "/p/")) nil))
+    (should (equal (funcall tells 'shell) nil))))
+
+(ert-deftest ponteggio-sessione-works-while-a-helper-does ()
+  "The turn ends with a helper still at work: the session works until it is back."
+  (let ((after (lambda (events)
+                 (seq-reduce #'ponteggio-sessione-after events (list (ponteggio-state-idle))))))
+    (should (equal (funcall after '((said "x") (helper "t-2" "read") (done t)))
+                   '((working) (helper "t-2" "read"))))
+    (should (equal (funcall after '((said "x") (helper "t-2" "read") (done t)
+                                    (helped "t-2" t "ok") (reply "so") (done t)))
+                   '((idle))))
+    ;; A request while a helper works: it waits, and the answer leaves the helper.
+    (should (equal (funcall after '((helper "t-2" "read") (ask 1 "Bash" nil)))
+                   '((waiting "Bash") (helper "t-2" "read") (ask 1 "Bash" nil))))
+    (should (equal (funcall after '((helper "t-2" "read") (ask 1 "Bash" nil) (answered 1 t)))
+                   '((working) (helper "t-2" "read"))))
+    (should (equal (funcall after '((helper "t-2" "read") (end))) '((gone))))))
 
 (ert-deftest ponteggio-sessione-after-knows-what-is-asked ()
   "Two requests, answered the second first: it waits until both are."
   (let ((after (lambda (events)
                  (seq-reduce #'ponteggio-sessione-after events (list (ponteggio-state-idle))))))
-    (should (equal (funcall after '((said "x") (ask "1" "Write" "{}") (ask "2" "Bash" "{}")))
-                   '((waiting "Write") (ask "1" "Write" "{}") (ask "2" "Bash" "{}"))))
-    (should (equal (funcall after '((ask "1" "Write" "{}") (ask "2" "Bash" "{}") (reply "so")
-                                    (answered "2" t)))
-                   '((waiting "Write") (ask "1" "Write" "{}"))))
-    (should (equal (funcall after '((ask "1" "Write" "{}") (ask "2" "Bash" "{}")
-                                    (answered "2" t) (answered "1" nil)))
+    (should (equal (funcall after '((said "x") (ask 1 "Write" nil) (ask 2 "Bash" nil)))
+                   '((waiting "Write") (ask 1 "Write" nil) (ask 2 "Bash" nil))))
+    (should (equal (funcall after '((ask 1 "Write" nil) (ask 2 "Bash" nil) (reply "so")
+                                    (answered 2 t)))
+                   '((waiting "Write") (ask 1 "Write" nil))))
+    (should (equal (funcall after '((ask 1 "Write" nil) (ask 2 "Bash" nil)
+                                    (answered 2 t) (answered 1 nil)))
                    '((working))))
     ;; The end of the turn, and of the process, take what was asked with them.
-    (should (equal (funcall after '((ask "1" "Write" "{}") (done t))) '((idle))))
-    (should (equal (funcall after '((ask "1" "Write" "{}") (end))) '((gone))))))
+    (should (equal (funcall after '((ask 1 "Write" nil) (done t))) '((idle))))
+    (should (equal (funcall after '((ask 1 "Write" nil) (end))) '((gone))))))
 
 (sinopia-law-ert
  (sinopia-law 'ponteggio-sessione-waits-when-something-is-asked
@@ -1099,40 +1161,44 @@ tried together."
               (list (sinopia-gen-list
                      (sinopia-gen-element
                       '((said "x") (reply "y") (use "Write" "{}") (result t "z")
-                        (denied "Write" "m") (note "n") (ready "s") (done t) (end)
-                        (ask "1" "Write" "{}") (ask "2" "Bash" "{}")
-                        (answered "1" t) (answered "2" nil)))))
+                        (note "n") (ready "s") (done t) (end) (plan (("pending" . "a")))
+                        (ask 1 "Write" nil) (ask 2 "Bash" nil)
+                        (answered 1 t) (answered 2 nil)
+                        (helper "h" "a") (helped "h" t "ok")))))
               (lambda (events)
                 (pcase-let ((`(,state . ,asks)
                              (seq-reduce #'ponteggio-sessione-after events
                                          (list (ponteggio-state-idle)))))
-                  (equal (eq (car state) 'waiting) (and asks t))))))
+                  (equal (eq (car state) 'waiting) (and (assq 'ask asks) t))))))
 
 (sinopia-law-ert
- (sinopia-law 'ponteggio-sessione-lines-do-not-depend-on-the-pieces
-              "However the output is cut, the lines are the same, and nothing is lost."
-              (list (sinopia-gen-list (sinopia-gen-string "ab\n")))
-              (lambda (chunks)
-                (pcase-let* ((text (apply #'concat chunks))
-                             (`(,lines . ,pending) (ponteggio-sessione-lines "" text)))
-                  (and (equal (seq-reduce (pcase-lambda (`(,seen . ,left) chunk)
-                                            (pcase-let ((`(,more . ,rest)
-                                                         (ponteggio-sessione-lines left chunk)))
-                                              (cons (append seen more) rest)))
-                                          chunks '(nil . ""))
-                              (cons lines pending))
-                       (equal (concat (mapconcat (lambda (line) (concat line "\n")) lines "")
-                                      pending)
-                              text)
-                       (not (string-search "\n" pending)))))))
+ (sinopia-law 'ponteggio-sessione-is-not-idle-while-a-helper-works
+              "While a helper sent is not back, the session is not idle."
+              (list (sinopia-gen-list
+                     (sinopia-gen-element
+                      '((said "x") (reply "y") (done t) (done nil) (note "n")
+                        (helper "1" "a") (helper "2" "b") (helped "1" t "ok")
+                        (helped "2" nil "no") (aside "1" (reply "z"))
+                        (ask 0 "Bash" nil) (answered 0 t)))))
+              (lambda (events)
+                (pcase-let ((`(,state . ,pending)
+                             (seq-reduce #'ponteggio-sessione-after events
+                                         (list (ponteggio-state-idle)))))
+                  (or (not (assq 'helper pending)) (not (eq (car state) 'idle)))))))
 
 (defconst ponteggio-test--turn
-  '((ready "s-1") (said "write a.txt\nplease") (reply "I write it.")
-    (use "Write" "{\"file_path\":\"a.txt\"}") (denied "Write" "not granted")
-    (result nil "not granted\nat all") (note "a warning") (result t "")
-    (ask "r-1" "Bash" "{}") (answered "r-1" t) (ask "r-2" "Bash" "{}") (answered "r-2" nil)
-    (done t) (done nil) (end))
+  '((ready "s-1") (said "write a.txt\nplease") (reply "I write") (reply " it.")
+    (use "Write" "{\"file_path\":\"a.txt\"}") (result nil "not granted\nat all") (note "a warning")
+    (result t "") (ask 1 "Bash" nil) (answered 1 t) (ask 2 "Bash" nil) (answered 2 nil)
+    (change "a.txt" "diff") (plan (("completed" . "read") ("in_progress" . "fix") ("pending" . "test")))
+    (reply "Done.") (done t) (done nil) (end))
   "A session, an event after the other.")
+
+(defun ponteggio-test--shown (events)
+  "What one reads of EVENTS, one after the other, as the buffer of a session has it."
+  (car (seq-reduce (pcase-lambda (`(,text . ,before) event)
+                     (cons (concat text (ponteggio-sessione-show event before)) event))
+                   events '("" . nil))))
 
 (ert-deftest ponteggio-sessione-step-follows-a-turn ()
   "The state after each event: it works from what one says to the end of the turn."
@@ -1141,72 +1207,102 @@ tried together."
                                       (cons after (append seen (list after)))))
                                   ponteggio-test--turn
                                   (list (ponteggio-state-idle))))
-                 '((idle) (working) (working) (working) (working) (working) (working) (working)
-                   (waiting "Bash") (working) (waiting "Bash") (working)
-                   (idle) (idle) (gone))))
+                 '((idle) (working) (working) (working) (working) (working) (working)
+                   (working) (waiting "Bash") (working) (waiting "Bash") (working)
+                   (working) (working) (working) (idle) (idle) (gone))))
   ;; That it is ready and a note change nothing, whatever the state.
   (should (equal (ponteggio-sessione-step '(gone) '(note "x")) '(gone)))
   (should (equal (ponteggio-sessione-step '(working) '(ready "s")) '(working))))
 
 (ert-deftest ponteggio-sessione-shows-what-one-reads ()
-  (should (equal (mapconcat #'ponteggio-sessione-show ponteggio-test--turn "")
+  (should (equal (ponteggio-test--shown ponteggio-test--turn)
                  (concat "\n> write a.txt\n> please\n"
                          "\nI write it.\n"
                          "\n[Write] {\"file_path\":\"a.txt\"}\n"
-                         "  ! Write was not given leave\n"
                          "  ! not granted\n"
                          "  # a warning\n"
                          "  ? Bash asks leave: y, or n\n" "  = yes\n"
                          "  ? Bash asks leave: y, or n\n" "  ! no\n"
+                         "  + a.txt\n"
+                         "\n[plan]\n  [x] read\n  [>] fix\n  [ ] test\n"
+                         "\nDone.\n"
                          "\n! the turn failed\n"
                          "\n~ the session has ended\n")))
+  ;; What a helper does is set aside, and what it replies comes back with it.
+  (should (equal (ponteggio-test--shown '((helper "t-2" "Read calc.py")
+                                          (aside "t-2" (use "Read" "")) (aside "t-2" (reply "so"))
+                                          (aside "t-2" (ready "s")) (helped "t-2" t "Line 2.")))
+                 "\n[helper] Read calc.py\n  | [Read]\n  = helper: Line 2.\n"))
+  ;; Of what a tool gave, the first line that says something.
+  (should (equal (ponteggio-sessione-show '(result t "```console\n\n1\tdef add(a, b):\n```"))
+                 "  = 1\tdef add(a, b):\n"))
   ;; What a tool is given is one line, and no longer than one reads.
   (should (equal (length (ponteggio-sessione-show `(use "Bash" ,(make-string 500 ?x))))
                  (length (concat "\n[Bash] " (make-string 160 ?x) "\n")))))
 
+(sinopia-law-ert
+ (sinopia-law 'ponteggio-sessione-a-reply-is-its-pieces
+              "However a reply is cut in pieces, one reads the same."
+              (list (sinopia-gen-list (sinopia-gen-string "ab\n")))
+              (lambda (pieces)
+                (let ((whole (apply #'concat pieces)))
+                  (or (string-empty-p whole)
+                      (equal (ponteggio-test--shown
+                              (append (seq-map #'ponteggio-told-reply
+                                               (seq-remove #'string-empty-p pieces))
+                                      (list (ponteggio-told-done t))))
+                             (ponteggio-test--shown (list (ponteggio-told-reply whole)
+                                                          (ponteggio-told-done t)))))))))
+
 ;;;; The session, from the agent to the buffer
 
 (ert-deftest ponteggio-sessione-tells-in-its-buffer ()
-  "A session is opened as a tile, and a stand-in for Claude Code tells a turn in it.
-The stand-in is test/sessione/agent.sh: it writes the lines Claude Code writes,
-and asks leave as Claude Code asks it."
+  "A session is opened as a tile, and a stand-in agent tells a turn in it.
+The stand-in is test/sessione/agent.sh: it speaks ACP, and asks leave as an
+agent asks it."
   (skip-unless (ponteggio-test--frame))
   (let* ((directory (file-name-as-directory (make-temp-file "work" t)))
          (stand-in (lambda (&rest more)
                      (list (cons 'stand-in
                                  (ponteggio-agent
-                                  (append (list "sh" (expand-file-name "test/sessione/agent.sh"
-                                                                       ponteggio-test--root))
-                                          more)
-                                  #'ponteggio-agent-claude-launch ponteggio-event-codec
-                                  ponteggio-sessione-claude)))))
+                                  '("true") #'ponteggio-agent-plain-launch nil
+                                  (ponteggio-session
+                                   (append (list "sh" (expand-file-name "test/sessione/agent.sh"
+                                                                        ponteggio-test--root))
+                                           more)
+                                   '(ready said reply use result note ask answered done end
+                                           change)))))))
          (ponteggio-agents (funcall stand-in))
          (ponteggio-garzone-agent 'stand-in)
          (name (format "stand-in: %s" (file-name-nondirectory (directory-file-name directory))))
          (state (lambda () (buffer-local-value 'ponteggio-tile-state (get-buffer name))))
+         (id (lambda () (nth 3 (buffer-local-value 'ponteggio-tile-what (get-buffer name)))))
          (text (lambda () (with-current-buffer name (buffer-string))))
          (is (lambda (wanted) (ponteggio-test--until (lambda () (equal (funcall state) wanted)))))
+         (ready (lambda () (ponteggio-test--until
+                            (lambda () (with-current-buffer name (ponteggio-sessione--client))))))
          (asked (concat "\n> write a.txt\n"
                         "\nI write it.\n"
                         "\n[Write] {\"file_path\":\"a.txt\",\"content\":\"hi\"}\n"
                         "  ? Write asks leave: y, or n\n"))
-         (given (concat asked "  = yes\n" "  = written\n" "\nI wrote it.\n"))
-         (denied (concat asked "  ! no\n" "  ! Write was not given leave\n" "  ! not granted\n"
-                         "\nI could not.\n")))
+         (given (concat asked "  = yes\n" "  + a.txt\n" "  = written\n" "\nI wrote it.\n"))
+         (denied (concat asked "  ! no\n" "  ! not granted\n" "\nI could not.\n")))
     (unwind-protect
         (ponteggio-test--on-frame
          nil
          (lambda ()
            (ponteggio-sessione directory)
-           ;; What is read of a tile just opened is what it was opened with, and its id is new.
-           (pcase-let ((`((tile ,tile ,_ (sessione ,agent ,folder ,id)))
+           ;; What is read of a tile just opened is what it was opened with, and it has no id:
+           ;; the agent gives it one when the session begins.
+           (pcase-let ((`((tile ,tile ,_ (sessione ,agent ,folder ,nothing)))
                         (ponteggio-snapshot-tiles (ponteggio-pontata-read))))
-             (should (equal (list tile agent folder) (list name 'stand-in directory)))
-             (should (equal (string-match-p "\\`[0-9a-f]\\{8\\}-[0-9a-f]\\{4\\}-4[0-9a-f]\\{3\\}-8[0-9a-f]\\{3\\}-[0-9a-f]\\{12\\}\\'" id)
-                            0))
-             (should (equal (last (process-command (get-buffer-process name)) 2)
-                            (list "--session-id" id)))
+             (should (equal (list tile agent folder nothing) (list name 'stand-in directory nil)))
              (should (equal (funcall state) '(idle)))
+             (should (equal (and (funcall ready) t) t))
+             (should (equal (funcall id) "s-1"))
+             (should (equal (process-command (get-buffer-process name))
+                            (list "sh" (expand-file-name "test/sessione/agent.sh"
+                                                         ponteggio-test--root))))
              ;; One says something: it works, and then it asks leave, and waits.
              (with-current-buffer name
                (should-error (ponteggio-sessione-say "  ") :type 'user-error)
@@ -1218,7 +1314,7 @@ and asks leave as Claude Code asks it."
              (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) (format "[%s!]" name)))
              (should (equal (ponteggio-snapshot-waiting (ponteggio-pontata-read)) (list name)))
              (should (equal (funcall text) asked))
-             ;; Leave is given: it works, it uses the tool, and the turn ends.
+             ;; Leave is given: it works, the tool changes the file, and the turn ends.
              (with-current-buffer name (ponteggio-sessione-yes))
              (should (equal (funcall state) '(working)))
              (should (equal (funcall is '(idle)) t))
@@ -1231,13 +1327,13 @@ and asks leave as Claude Code asks it."
              (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) (format "[%s~]" name)))
              (with-current-buffer name
                (should-error (ponteggio-sessione-say "more") :type 'user-error))
-             ;; It is taken up again, in its buffer: what was read is there.
+             ;; It is taken up again, in its buffer: what was read is there, and what the agent
+             ;; tells again of the old turns is not read twice.
              (with-current-buffer name (ponteggio-garzone-again))
-             (should (equal (last (process-command (get-buffer-process name)) 2)
-                            (list "--resume" id)))
+             (should (equal (and (funcall ready) t) t))
              (should (equal (funcall state) '(idle)))
              (should (equal (funcall text) (concat given "\n~ the session has ended\n")))
-             ;; Leave is denied: the agent says so, and the turn ends.
+             ;; Leave is denied: the tool fails, the agent says so, and the turn ends.
              (with-current-buffer name
                (should-error (ponteggio-garzone-again) :type 'user-error)
                (ponteggio-sessione-say "write a.txt"))
@@ -1252,11 +1348,11 @@ and asks leave as Claude Code asks it."
              (should (equal (funcall is '(gone)) t))
              (with-current-buffer name
                (should-error (ponteggio-sessione-yes) :type 'user-error))
-             ;; An agent that says what is wrong and ends: one reads it.
+             ;; An agent that cannot start: one reads that it ended.
              (let ((ponteggio-agents (funcall stand-in "fail")))
                (with-current-buffer name (ponteggio-garzone-again))
                (should (equal (ponteggio-test--until
-                               (lambda () (and (string-search "  # No conversation found\n"
+                               (lambda () (and (string-search "  # Agent process ended"
                                                               (funcall text))
                                                (equal (funcall state) '(gone)))))
                               t))))))
@@ -1268,9 +1364,9 @@ and asks leave as Claude Code asks it."
 
 (ert-deftest ponteggio-sessione-wants-an-agent-that-has-sessions ()
   (let ((ponteggio-agents (list (cons 'mute (ponteggio-agent '("true") #'list ponteggio-event-codec)))))
-    (should-error (ponteggio-sessione-open "nobody" (ponteggio-what-sessione 'mute "/tmp/" "id"))
+    (should-error (ponteggio-sessione-open "nobody" (ponteggio-what-sessione 'mute "/tmp/" nil))
                   :type 'user-error)
-    (should-error (ponteggio-sessione-open "nobody" (ponteggio-what-sessione 'nobody "/tmp/" "id"))
+    (should-error (ponteggio-sessione-open "nobody" (ponteggio-what-sessione 'nobody "/tmp/" nil))
                   :type 'user-error)
     (should (equal (get-buffer "nobody") nil))))
 
