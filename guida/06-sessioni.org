@@ -5,13 +5,16 @@
 
 In un garzone ciò che vedi lo disegna l'agente, ed Emacs non sa che
 cosa dica. Una /sessione/ è lo stesso agente lanciato senza terminale:
-racconta una riga alla volta, e il buffer è di Emacs. Ci cerchi (=C-s=),
+gli si parla in [[https://agentclientprotocol.com][ACP]], il protocollo con
+cui gli agenti parlano agli editor, e il buffer è di Emacs. Ci cerchi (=C-s=),
 ti muovi, copi, come in ogni altro buffer.
 
 | =C-c p S=     | apre una sessione in una cartella, come tessera, e ci va |
 | =C-u C-c p S= | chiede anche quale agente                                  |
 
-Oggi la sessione c'è per Claude Code.
+La sessione c'è per Claude Code, con il suo adattatore
+=claude-agent-acp= (va installato: usa il login di Claude Code, quindi
+l'abbonamento), e per Qwen Code, con =qwen --acp=.
 
 * Parlarci
 
@@ -29,16 +32,18 @@ Ciò che si legge è fatto così:
 [Edit] {"file_path":"README.md","old_string":"…"}
   ? Edit asks leave: y, or n
   = yes
-  = The file README.md has been updated.
+  + README.md
 
 Fatto.
 #+end_example
 
 =>= è ciò che hai detto tu; =[...]= uno strumento e ciò che gli dà;
 =?= una richiesta di permesso; === ciò che è andato bene, =!= ciò che no;
-=#= una riga dell'agente che non è un evento, come un errore; =+= un
-file cambiato; =[helper]= un aiutante che l'agente manda a lavorare da
-solo, =|= ciò che fa, e =helper:= ciò che riporta quando torna. Finché
+=#= qualcosa che non è andato fra Ponteggio e l'agente; =+= un file
+cambiato; =[plan]= che cosa l'agente intende fare, con =[x]= fatto,
+=[>]= in corso e =[ ]= da fare (lo dà Qwen Code); =[helper]= un aiutante che l'agente manda a lavorare da
+solo, =|= ciò che fa, e =helper:= ciò che riporta quando torna (lo
+dà Claude Code). Finché
 un aiutante non è tornato la sessione lavora, anche a turno finito.
 
 * I permessi
@@ -46,23 +51,27 @@ un aiutante non è tornato la sessione lavora, anche a turno finito.
 Quando l'agente ha bisogno di un permesso lo chiede nella tessera: la
 riga mostra =!=, Emacs lo dice, =C-c p n= ti ci porta, e =y= o =n=
 rispondono. Che cosa ha bisogno di un permesso lo decide l'agente, con
-le sue regole e le tue impostazioni: Ponteggio ti chiede ciò che gli
-viene chiesto, e non decide niente.
+le sue regole, le tue impostazioni e la sua modalità: Ponteggio ti
+chiede ciò che gli viene chiesto, e non decide niente. Nella modalità
+«auto», con cui Claude Code e Qwen Code partono se le tue impostazioni
+non dicono altro, non chiedono niente.
 
-Per non sentirselo chiedere per ogni modifica, un agente con altri
-argomenti:
+Un altro agente che parla ACP è un'altra voce, con il suo comando:
 
 #+begin_src emacs-lisp
-(push (cons 'claude-edits
-            (ponteggio-agent '("claude" "--permission-mode" "acceptEdits")
-                             #'ponteggio-agent-claude-launch ponteggio-event-codec
-                             ponteggio-sessione-claude))
+(push (cons 'qwen-locale
+            (ponteggio-agent '("qwen") #'ponteggio-agent-qwen-launch
+                             ponteggio-event-codec
+                             (ponteggio-session
+                              '("qwen" "--acp" "-m" "qwen3.5:9b")
+                              '(ready said reply use result note ask
+                                answered done end change plan))))
       ponteggio-agents)
 #+end_src
 
 * Riprenderla
 
-Una sessione ha un suo id. Se l'agente esce, =C-c p G= la riprende nello
+Una sessione ha l'id che le dà l'agente. Se l'agente esce, =C-c p G= la riprende nello
 stesso buffer: ciò che avevi letto resta, e l'agente ricorda la
 conversazione. Se uccidi il buffer il testo è perso; l'agente la
 ricorda ancora.

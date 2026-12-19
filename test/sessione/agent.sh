@@ -1,29 +1,47 @@
 #!/bin/sh
-# A stand-in for Claude Code, as far as a session goes.  It is started as Claude Code is, and
-# tells as Claude Code does: a line of JSON at a time, with the parts a session reads and some
-# it does not.  For every line it is given it tells one turn: it says what it will do, uses a
-# tool, asks leave of its host and waits for the answer, a line; with leave it uses the tool,
-# without it it says so; and it ends the turn.  With "fail" among its arguments it prints what
-# is wrong and ends, as Claude Code does with a session it does not find.
+# A stand-in for an agent that speaks ACP, as far as a session goes: a message of JSON-RPC a
+# line.  It begins a session, s-1, or takes it up again; another it does not know.  For every
+# prompt it tells one turn: it says what it will do, calls a tool, asks leave of its host and
+# waits for the answer; with leave the tool changes a.txt, without it it fails; and the turn
+# ends.  With "fail" among its arguments it ends at once, as an agent that cannot start.
 #   sh test/sessione/agent.sh ...
 case " $* " in
-  *" fail "*) echo "No conversation found"; exit 1 ;;
+  *" fail "*) echo "cannot start" >&2; exit 1 ;;
 esac
-echo '{"type":"system","subtype":"init","session_id":"stand-in","tools":["Write"]}'
+say () { printf '%s\n' "$1"; }
+update () {
+  say '{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"s-1","update":'"$1"'}}'
+}
 while read -r line; do
-  echo '{"type":"assistant","message":{"content":[{"type":"thinking","thinking":""}]}}'
-  echo '{"type":"assistant","message":{"content":[{"type":"text","text":"I write it."},{"type":"tool_use","name":"Write","input":{"file_path":"a.txt","content":"hi"}}]}}'
-  echo '{"type":"rate_limit_event","rate_limit_info":{"status":"allowed"}}'
-  echo '{"type":"control_request","request_id":"r-1","request":{"subtype":"can_use_tool","tool_name":"Write","input":{"file_path":"a.txt","content":"hi"},"tool_use_id":"t-1"}}'
-  read -r answer
-  case "$answer" in
-    *'"request_id":"r-1"'*'"behavior":"allow"'*)
-      echo '{"type":"user","message":{"content":[{"type":"tool_result","content":"written"}]}}'
-      echo '{"type":"assistant","message":{"content":[{"type":"text","text":"I wrote it."}]}}' ;;
-    *)
-      echo '{"type":"system","subtype":"permission_denied","tool_name":"Write","message":"not granted"}'
-      echo '{"type":"user","message":{"content":[{"type":"tool_result","is_error":true,"content":"not granted"}]}}'
-      echo '{"type":"assistant","message":{"content":[{"type":"text","text":"I could not."}]}}' ;;
+  id=$(printf '%s' "$line" | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
+  case "$line" in
+    *'"method":"initialize"'*)
+      say '{"jsonrpc":"2.0","id":'"$id"',"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true}}}' ;;
+    *'"method":"session/new"'*)
+      say '{"jsonrpc":"2.0","id":'"$id"',"result":{"sessionId":"s-1"}}' ;;
+    *'"method":"session/load"'*'"sessionId":"s-1"'*)
+      # What was said before is told again: the host has already read it.
+      update '{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":"before"}}'
+      say '{"jsonrpc":"2.0","id":'"$id"',"result":{}}' ;;
+    *'"method":"session/load"'*)
+      say '{"jsonrpc":"2.0","id":'"$id"',"error":{"code":-32002,"message":"No such session"}}' ;;
+    *'"method":"session/prompt"'*)
+      update '{"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"hm"}}'
+      update '{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"I write"}}'
+      update '{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":" it."}}'
+      update '{"sessionUpdate":"tool_call","toolCallId":"t-1","title":"Write","kind":"edit","status":"pending","rawInput":{"file_path":"a.txt","content":"hi"}}'
+      say '{"jsonrpc":"2.0","method":"craft/whatever","id":99,"params":{}}'
+      read -r answer
+      say '{"jsonrpc":"2.0","id":100,"method":"session/request_permission","params":{"sessionId":"s-1","toolCall":{"toolCallId":"t-1","title":"Write"},"options":[{"optionId":"yes-1","name":"Yes","kind":"allow_once"},{"optionId":"all","name":"Always","kind":"allow_always"},{"optionId":"no-1","name":"No","kind":"reject_once"}]}}'
+      read -r answer
+      case "$answer" in
+        *'"id":100'*'"optionId":"yes-1"'*)
+          update '{"sessionUpdate":"tool_call_update","toolCallId":"t-1","status":"completed","content":[{"type":"content","content":{"type":"text","text":"written"}},{"type":"diff","path":"a.txt","oldText":null,"newText":"hi\n"}]}'
+          update '{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"I wrote it."}}' ;;
+        *)
+          update '{"sessionUpdate":"tool_call_update","toolCallId":"t-1","status":"failed","content":[{"type":"content","content":{"type":"text","text":"not granted"}}]}'
+          update '{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"I could not."}}' ;;
+      esac
+      say '{"jsonrpc":"2.0","id":'"$id"',"result":{"stopReason":"end_turn"}}' ;;
   esac
-  echo '{"type":"result","subtype":"success","is_error":false}'
 done

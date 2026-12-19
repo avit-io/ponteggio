@@ -1,41 +1,43 @@
 ;;; ponteggio-sessione.el --- A session in a tile: events instead of a terminal  -*- lexical-binding: t; -*-
 
-;; Package-Requires: ((emacs "30.1") (sinopia "0.1.0"))
+;; Package-Requires: ((emacs "30.1") (sinopia "0.1.0") (acp "0.18"))
 
 ;;; Commentary:
 ;; A garzone is a terminal: what one sees there is drawn by the agent, and Emacs does not know
-;; what it says.  A session is the same agent without its terminal.  It tells what happens a
-;; line at a time, and takes what one says a line at a time; the buffer is Emacs's, and what is
-;; in it is text one can search and move in.
+;; what it says.  A session is the same agent without its terminal.  It tells what happens, and
+;; takes what one says; the buffer is Emacs's, and what is in it is text one can search and move
+;; in.
 ;;
-;; The agent is still run, not replaced: the turn, the tools and the model are its own.  How it
-;; is started, how a line of its is read and how a message is written for it are handles of
-;; the agent, the SESSION of `ponteggio-agent'.  From there it is values.  A line is read into
-;; events, a sum, `ponteggio-told'.  What one reads of an event is a string,
+;; The agent is still run, not replaced: the turn, the tools and the model are its own.  It is
+;; spoken to in ACP, the Agent Client Protocol, which agents speak to the editors that host
+;; them: Qwen Code with --acp, Claude Code through claude-agent-acp, and others.  The protocol
+;; is the `acp' library's; what an agent tells in it is read here into events, a sum,
+;; `ponteggio-told', and from there it is values.  What one reads of an event is a string,
 ;; `ponteggio-sessione-show', and the buffer is the events shown one after the other: nothing
 ;; else is kept.  The state after an event is `ponteggio-sessione-step', and it is the state of
 ;; any tile, so the line and `ponteggio-next' know nothing of sessions.
 ;; `ponteggio-sessione-event' is the only place where the tile of a session changes.
 ;;
-;; A session says which one it is: its id is chosen here, when it is opened, so that what the
-;; tile is says how to take it up again.
+;; A session says which one it is: the agent gives its id when the session begins, and the
+;; tile keeps it, so that what the tile is says how to take it up again.
 ;;
 ;; Leave is asked in the tile.  What the agent may not do by its own rules it asks, and the
 ;; request is an event like the others: the session waits for you, the line says so, and y or
-;; n is the answer, a line written back.  What needs leave is the agent's to say, by its rules
-;; and its settings: Ponteggio asks you what it is asked, and decides nothing.
+;; n is the answer.  What needs leave is the agent's to say, by its rules, its settings and its
+;; mode: Ponteggio asks you what it is asked, and decides nothing.
 ;; shortcut: an answer is yes or no, for that one use; "always", and rules of Ponteggio's own
 ;; (what only reads passes, what changes the world waits), when one is tired of answering.
-;; shortcut: of what the agent asks its host only leave to use a tool is read; another
-;; request is not answered, and the agent may wait for it.
+;; shortcut: of what the agent asks its host only leave is read; another request is answered
+;; that it is not known here, and the agent goes on without it.
 ;; shortcut: a turn cannot be stopped but by killing the process, and one says a line read in
-;; the minibuffer; an interrupt and a place to write in the buffer when they are missed.
+;; the minibuffer; session/cancel and a place to write in the buffer when they are missed.
 
 ;;; Code:
 
 (require 'cl-lib)
 (require 'seq)
 (require 'subr-x)
+(require 'acp)
 (require 'sinopia-law)
 (require 'sinopia-sum)
 (require 'sinopia-edit)
@@ -46,63 +48,78 @@
 
 ;;;; Events
 
-;; What happens in a session.  Ready: the agent has started, and ID is the session it says.
-;; Said: a message of yours.  Reply: text of the agent.  Use: it uses TOOL, and INPUT is what
-;; it gives it, as JSON.  Result: what a tool gave, TEXT, and whether it went well.  Denied: it
-;; was not given leave to use TOOL.  Note: a line of the agent that is not an event, such as an
-;; error it prints.  Ask: it asks leave to use TOOL with INPUT, and ID is what the answer says.
-;; Answered: your answer to the request ID, yes or no.  Done: the turn has ended, well or not.
-;; End: the process is no more.  Change: FILE was changed, and PATCH says how, a unified diff.
-;; Helper: the agent sent a helper, ID, to do WHAT, and it works on its own.  Aside: EVENT
-;; happened to the helper ID, not to the agent.  Helped: the helper ID is back, well or not,
-;; and TEXT is what it says.
+;; What happens in a session.  Ready: the session has begun, and ID is the one the agent gives
+;; it.  Said: a message of yours.  Reply: text of the agent, as it comes, a piece at a time.
+;; Use: it uses TOOL, and INPUT is what it gives it, as JSON.  Result: what a tool gave, TEXT,
+;; and whether it went well.  Note: what went wrong between Ponteggio and the agent.  Ask: it
+;; asks leave to use TOOL, and REQUEST is what it asks, the options among them; ID is what the
+;; answer says.  Answered: your answer to the request ID, yes or no.  Done: the turn has ended,
+;; well or not.  End: the process is no more.  Change: FILE was changed, and PATCH says how, a
+;; unified diff.  Plan: what the agent means to do, ENTRIES, each (STATUS . WHAT).  Helper: the
+;; agent sent a helper, ID, to do WHAT, and it works on its own.  Aside: EVENT happened to the
+;; helper ID, not to the agent.  Helped: the helper ID is back, well or not, and TEXT is what it
+;; says.
 ;;
 ;; This is the one language of a session: whichever agent it is, what it says is read into
 ;; these, and the rest of Ponteggio knows no other.  Not every agent says all of them: what
-;; one can say is among its handles, and `ponteggio-sessione-tells' gives it.
+;; one can say is in its session, and `ponteggio-sessione-tells' gives it.
 (sinopia-defdata ponteggio-told
   (ready id)
   (said text)
   (reply text)
   (use tool input)
   (result ok text)
-  (denied tool message)
   (note text)
-  (ask id tool input)
+  (ask id tool request)
   (answered id yes)
   (done ok)
   (end)
   (change file patch)
+  (plan entries)
   (helper id what)
   (aside id event)
   (helped id ok text))
 
 (defun ponteggio-sessione--brief (text)
-  "The first line of TEXT, and of that what fits in a line one reads."
-  (truncate-string-to-width (car (split-string text "\n")) 160 nil nil "…"))
+  "The first line of TEXT that says something, and of that what fits in a line.
+A fence of Markdown, which agents put around what a tool gave, says nothing."
+  (truncate-string-to-width
+   (or (seq-find (lambda (line) (not (or (string-blank-p line) (string-prefix-p "```" line))))
+                 (split-string text "\n"))
+       "")
+   160 nil nil "…"))
 
-(defun ponteggio-sessione-show (event)
-  "What one reads of EVENT, a `ponteggio-told': a string.
-The buffer of a session is its events, shown one after the other."
+(defun ponteggio-sessione--shown (event)
+  "What one reads of EVENT, a `ponteggio-told', whatever came before it."
   (pcase-exhaustive event
     (`(ready ,_) "")
     (`(said ,text) (format "\n> %s\n" (string-replace "\n" "\n> " text)))
-    (`(reply ,text) (format "\n%s\n" text))
-    (`(use ,tool ,input) (format "\n[%s] %s\n" tool (ponteggio-sessione--brief input)))
+    (`(reply ,text) (concat "\n" text))
+    (`(use ,tool ,input)
+     (if (string-empty-p input)
+         (format "\n[%s]\n" tool)
+       (format "\n[%s] %s\n" tool (ponteggio-sessione--brief input))))
     (`(result ,ok ,text)
-     (if (string-empty-p text)
-         ""
-       (format "  %s %s\n" (if ok "=" "!") (ponteggio-sessione--brief text))))
-    (`(denied ,tool ,_) (format "  ! %s was not given leave\n" tool))
+     (let ((brief (ponteggio-sessione--brief text)))
+       (if (string-empty-p brief) "" (format "  %s %s\n" (if ok "=" "!") brief))))
     (`(note ,text) (format "  # %s\n" text))
     (`(ask ,_ ,tool ,_) (format "  ? %s asks leave: y, or n\n" tool))
     (`(answered ,_ ,yes) (if yes "  = yes\n" "  ! no\n"))
     (`(done ,ok) (if ok "" "\n! the turn failed\n"))
     (`(end) "\n~ the session has ended\n")
     (`(change ,file ,_) (format "  + %s\n" file))
+    (`(plan ,entries)
+     (concat "\n[plan]\n"
+             (mapconcat (pcase-lambda (`(,status . ,what))
+                          (format "  %s %s\n"
+                                  (pcase status ("completed" "[x]") ("in_progress" "[>]") (_ "[ ]"))
+                                  what))
+                        entries "")))
     (`(helper ,_ ,what) (format "\n[helper] %s\n" what))
+    ;; What a helper replies comes back with it, in helped: of the pieces nothing is shown.
+    (`(aside ,_ (reply ,_)) "")
     (`(aside ,_ ,inner)
-     (let ((text (string-trim (ponteggio-sessione-show inner))))
+     (let ((text (string-trim (ponteggio-sessione--shown inner))))
        (if (string-empty-p text)
            ""
          (concat (mapconcat (lambda (line) (concat "  | " line)) (split-string text "\n") "\n")
@@ -110,17 +127,27 @@ The buffer of a session is its events, shown one after the other."
     (`(helped ,_ ,ok ,text)
      (format "  %s helper: %s\n" (if ok "=" "!") (ponteggio-sessione--brief text)))))
 
+(defun ponteggio-sessione-show (event &optional before)
+  "What one reads of EVENT, a `ponteggio-told', after BEFORE: a string.
+The buffer of a session is its events, shown one after the other.  A reply
+comes in pieces: a piece after a piece goes on the same line, and what follows
+the last piece begins a line of its own."
+  (pcase (list (car-safe before) event)
+    (`(reply (reply ,text)) text)
+    (`(reply ,_) (concat "\n" (ponteggio-sessione--shown event)))
+    (_ (ponteggio-sessione--shown event))))
+
 (defun ponteggio-sessione-step (state event)
   "The state of a session that was in STATE, after EVENT.
 A message of yours, and whatever the agent does: it works.  It asks leave: it
 waits, for that tool.  A turn that ends: it is idle.  The process that ends: it
-is gone.  That it is ready, and a line that is not an event, change nothing.
+is gone.  That it is ready, and a note, change nothing.
 This is the state when nothing else is asked: `ponteggio-sessione-after' knows
 what is."
   (pcase-exhaustive event
     ((or `(ready ,_) `(note ,_)) state)
-    ((or `(said ,_) `(reply ,_) `(use ,_ ,_) `(result ,_ ,_) `(denied ,_ ,_) `(answered ,_ ,_)
-         `(change ,_ ,_) `(helper ,_ ,_) `(aside ,_ ,_) `(helped ,_ ,_ ,_))
+    ((or `(said ,_) `(reply ,_) `(use ,_ ,_) `(result ,_ ,_) `(answered ,_ ,_)
+         `(change ,_ ,_) `(plan ,_) `(helper ,_ ,_) `(aside ,_ ,_) `(helped ,_ ,_ ,_))
      (ponteggio-state-working))
     (`(ask ,_ ,tool ,_) (ponteggio-state-waiting tool))
     (`(done ,_) (ponteggio-state-idle))
@@ -154,187 +181,128 @@ works, it works, even if the turn has ended; otherwise the state is what
                  after)))
           left)))
 
-;;;; Lines
-
-(defun ponteggio-sessione-lines (pending chunk)
-  "The lines that end in CHUNK, after PENDING: (LINES . PENDING).
-PENDING is what came before without its end of line.  A process gives its
-output in pieces that know nothing of lines; however it is cut, the lines are
-the same."
-  (let ((parts (split-string (concat pending chunk) "\n")))
-    (cons (butlast parts) (car (last parts)))))
-
-;;;; Claude Code
-
-(defun ponteggio-sessione-claude-start (command id again)
-  "How Claude Code is started as the session ID: (ARGUMENTS).
-COMMAND with what makes it read and write a line of JSON at a time.  The
-session is new and has that id; if AGAIN, it is the one to take up again.  Leave
-is asked on the same lines, of whoever started it."
-  (list (append command
-                (list "-p" "--output-format" "stream-json" "--input-format" "stream-json"
-                      "--verbose" "--permission-prompt-tool" "stdio"
-                      (if again "--resume" "--session-id") id))))
+;;;; ACP
 
 (defun ponteggio-sessione--text (value)
   "VALUE if it is a string, and the empty string if it is not."
   (if (stringp value) value ""))
 
-(defun ponteggio-sessione--patch (result)
-  "What a tool that changed a file tells of it, RESULT: a unified diff, or nil.
-RESULT is its tool_use_result: the hunks it already has, or the whole content of
-a file it created."
-  (let ((file (alist-get 'filePath result))
-        (hunks (alist-get 'structuredPatch result))
-        (content (alist-get 'content result)))
-    (and (stringp file)
-         (let ((body (cond ((and (vectorp hunks) (> (length hunks) 0))
-                            (mapconcat
-                             (lambda (hunk)
-                               (format "@@ -%s,%s +%s,%s @@\n%s\n"
-                                       (alist-get 'oldStart hunk) (alist-get 'oldLines hunk)
-                                       (alist-get 'newStart hunk) (alist-get 'newLines hunk)
-                                       (mapconcat #'identity (alist-get 'lines hunk) "\n")))
-                             hunks ""))
-                           ((and (equal (alist-get 'type result) "create") (stringp content))
-                            (let ((lines (split-string (string-remove-suffix "\n" content) "\n")))
-                              (format "@@ -0,0 +1,%d @@\n%s\n" (length lines)
-                                      (mapconcat (lambda (line) (concat "+" line)) lines "\n")))))))
-           (and body (format "--- %s\n+++ %s\n%s" file file body))))))
+(defun ponteggio-sessione--lines (text)
+  "The lines of TEXT, or none if it is no string."
+  (and (stringp text) (split-string (string-remove-suffix "\n" text) "\n")))
 
-(defun ponteggio-sessione--claude-events (object)
-  "The events that OBJECT says, a line of Claude Code read as JSON.
-A line of a helper says events of the helper: each is aside."
-  (let ((events (ponteggio-sessione--claude-own object))
-        (helper (alist-get 'parent_tool_use_id object)))
-    (if (stringp helper)
-        (seq-map (lambda (event) (ponteggio-told-aside helper event)) events)
-      events)))
+(defun ponteggio-sessione--patch (diff)
+  "DIFF, what ACP says of a file that changes, as a unified diff.
+DIFF has the path, the old text, if the file was there, and the new."
+  ;; shortcut: the old text against the new in one hunk from line 1, not the lines that changed
+  ;; where they are; Emacs's own diff of the file when the patch is to be applied.
+  (let ((file (alist-get 'path diff))
+        (old (ponteggio-sessione--lines (alist-get 'oldText diff)))
+        (new (ponteggio-sessione--lines (alist-get 'newText diff))))
+    (format "--- %s\n+++ %s\n@@ -%s +1,%d @@\n%s" file file
+            (if old (format "1,%d" (length old)) "0,0") (length new)
+            (mapconcat (lambda (line) (concat line "\n"))
+                       (append (seq-map (lambda (line) (concat "-" line)) old)
+                               (seq-map (lambda (line) (concat "+" line)) new))
+                       ""))))
 
-(defun ponteggio-sessione--claude-own (object)
-  "The events that OBJECT says, a line of Claude Code as JSON, whoever says them."
-  ;; A message is an object with parts, but where leave is denied it is a string.
-  (let ((blocks (let ((message (alist-get 'message object)))
-                  (and (listp message) (alist-get 'content message)))))
-    (pcase (list (alist-get 'type object) (alist-get 'subtype object))
-      (`("system" "init")
-       (list (ponteggio-told-ready
-              (ponteggio-sessione--text (alist-get 'session_id object)))))
-      (`("control_request" ,_)
-       (let ((request (alist-get 'request object)))
-         (and (equal (alist-get 'subtype request) "can_use_tool")
-              (list (ponteggio-told-ask
-                     (ponteggio-sessione--text (alist-get 'request_id object))
-                     (ponteggio-sessione--text (alist-get 'tool_name request))
-                     (json-serialize (alist-get 'input request)))))))
-      (`("system" "task_started")
-       (list (ponteggio-told-helper
-              (ponteggio-sessione--text (alist-get 'tool_use_id object))
-              (ponteggio-sessione--text (alist-get 'description object)))))
-      (`("system" "task_notification")
-       (list (ponteggio-told-helped
-              (ponteggio-sessione--text (alist-get 'tool_use_id object))
-              (equal (alist-get 'status object) "completed")
-              (ponteggio-sessione--text (alist-get 'summary object)))))
-      (`("system" "permission_denied")
-       (list (ponteggio-told-denied
-              (ponteggio-sessione--text (alist-get 'tool_name object))
-              (ponteggio-sessione--text (alist-get 'message object)))))
-      (`("assistant" ,_)
-       (seq-mapcat
-        (lambda (block)
-          (pcase (alist-get 'type block)
-            ("text" (list (ponteggio-told-reply
-                           (ponteggio-sessione--text (alist-get 'text block)))))
-            ("tool_use" (list (ponteggio-told-use
-                               (ponteggio-sessione--text (alist-get 'name block))
-                               (json-serialize (alist-get 'input block)))))))
-        (and (vectorp blocks) blocks)))
-      (`("user" ,_)
+(defun ponteggio-sessione--content (content)
+  "The text of CONTENT, what a tool call of ACP gave: its parts that are text."
+  (mapconcat (lambda (part) (ponteggio-sessione--text (alist-get 'text (alist-get 'content part))))
+             (seq-filter (lambda (part) (equal (alist-get 'type part) "content")) content)
+             "\n"))
+
+(defun ponteggio-sessione--update (update)
+  "The events UPDATE says, a session/update of ACP, whoever says them.
+Helpers are not of the protocol: Claude Code says which tool calls are, and
+whose a call is, among what it adds, its _meta."
+  (let* ((claude (alist-get 'claudeCode (alist-get '_meta update)))
+         (helper (member (alist-get 'toolName claude) '("Agent" "Task")))
+         (id (alist-get 'toolCallId update))
+         (status (alist-get 'status update))
+         (content (alist-get 'content update))
+         (input (alist-get 'rawInput update)))
+    (pcase (alist-get 'sessionUpdate update)
+      ("agent_message_chunk"
+       (let ((text (alist-get 'text content)))
+         (and (stringp text) (not (string-empty-p text)) (list (ponteggio-told-reply text)))))
+      ("plan"
+       (list (ponteggio-told-plan
+              (seq-map (lambda (entry)
+                         (cons (ponteggio-sessione--text (alist-get 'status entry))
+                               (ponteggio-sessione--text (alist-get 'content entry))))
+                       (alist-get 'entries update)))))
+      ("tool_call"
+       (let ((title (ponteggio-sessione--text (alist-get 'title update))))
+         (list (if helper
+                   (ponteggio-told-helper id (or (alist-get 'description input) title))
+                 (ponteggio-told-use title (if input (json-serialize input) ""))))))
+      ("tool_call_update"
        (append
-        (seq-mapcat
-        (lambda (block)
-          (pcase (alist-get 'type block)
-            ("tool_result"
-             (let ((content (alist-get 'content block)))
-               (list (ponteggio-told-result
-                      (not (eq (alist-get 'is_error block) t))
-                      (if (vectorp content)
-                          (mapconcat (lambda (part)
-                                       (ponteggio-sessione--text (alist-get 'text part)))
-                                     content "\n")
-                        (ponteggio-sessione--text content))))))))
-        (and (vectorp blocks) blocks))
-        (let* ((result (alist-get 'tool_use_result object))
-               (patch (and (listp result) (ponteggio-sessione--patch result))))
-          (and patch (list (ponteggio-told-change (alist-get 'filePath result) patch))))))
-      (`("result" ,_)
-       (list (ponteggio-told-done (not (eq (alist-get 'is_error object) t))))))))
+        ;; A change is told when it is done: the call has completed, or Claude Code gives
+        ;; what the tool answered.  Before, it is what the tool is to do.
+        (and (or (equal status "completed") (alist-get 'toolResponse claude))
+             (seq-map (lambda (diff)
+                        (ponteggio-told-change (alist-get 'path diff)
+                                               (ponteggio-sessione--patch diff)))
+                      (seq-filter (lambda (part) (equal (alist-get 'type part) "diff"))
+                                  content)))
+        (and (member status '("completed" "failed"))
+             (let ((ok (equal status "completed"))
+                   (text (ponteggio-sessione--content content)))
+               (list (if helper
+                         (ponteggio-told-helped id ok text)
+                       (ponteggio-told-result ok text))))))))))
 
-(defun ponteggio-sessione-claude-read (line)
-  "The events that LINE says, a line of the stream-json of Claude Code.
-A message of the agent is as many events as it has parts.  Of all it says only
-what is an event is read: what it thinks, what it spends and the like are none.
-A line that is not JSON is a note, since it is what the agent prints when
-something is wrong; an empty one is nothing."
-  (pcase (sinopia-try (lambda () (json-parse-string line :object-type 'alist)))
-    (`(ok ,object)
-     (pcase (sinopia-try (lambda () (ponteggio-sessione--claude-events object)))
-       (`(ok ,events) events)))
-    (_ (and (not (string-blank-p line))
-            (list (ponteggio-told-note (string-trim line)))))))
+(defun ponteggio-sessione-read (message)
+  "The events MESSAGE says, a notification or a request of an agent in ACP.
+MESSAGE is as the `acp' library reads it.  Of all an agent says only what is an
+event is read: what it thinks, what it spends, its commands and the like are
+none, and so is what is not well formed.  What a helper does is aside."
+  (pcase (sinopia-try
+          (lambda ()
+            (let-alist message
+              (pcase .method
+                ("session/update"
+                 (let ((events (ponteggio-sessione--update .params.update))
+                       (helper (alist-get 'parentToolUseId
+                                          (alist-get 'claudeCode (alist-get '_meta .params.update)))))
+                   (if (stringp helper)
+                       (seq-map (lambda (event) (ponteggio-told-aside helper event)) events)
+                     events)))
+                ("session/request_permission"
+                 (list (ponteggio-told-ask
+                        .id (ponteggio-sessione--text .params.toolCall.title) .params)))))))
+    (`(ok ,events) events)))
 
-(defun ponteggio-sessione-claude-write (text)
-  "TEXT, a message of yours, as the line Claude Code reads."
-  (json-serialize `((type . "user") (message . ((role . "user") (content . ,text))))))
-
-(defun ponteggio-sessione-claude-answer (id input yes)
-  "Your answer to the request ID, as the line Claude Code reads.
-YES is whether leave is given.  INPUT is what the tool was to be given, as JSON:
-with leave, it is what it is given."
-  (json-serialize
-   `((type . "control_response")
-     (response . ((subtype . "success")
-                  (request_id . ,id)
-                  (response . ,(if yes
-                                   `((behavior . "allow")
-                                     (updatedInput . ,(json-parse-string input
-                                                                         :object-type 'alist)))
-                                 '((behavior . "deny") (message . "The user said no.")))))))))
-
-(defun ponteggio-sessione-claude-tells ()
-  "What Claude Code tells, of `ponteggio-told': all but a plan, which it has not."
-  '(ready said reply use result denied note ask answered done end change helper aside helped))
-
-(defconst ponteggio-sessione-claude
-  (list 'session #'ponteggio-sessione-claude-start #'ponteggio-sessione-claude-read
-        #'ponteggio-sessione-claude-write #'ponteggio-sessione-claude-answer
-        #'ponteggio-sessione-claude-tells)
-  "The handles of a session of Claude Code.
-They are (session START READ WRITE ANSWER TELLS).
-START takes the command, an id and whether to take it up again, and gives
-\(ARGUMENTS . ENVIRONMENT).  READ takes a line and gives its events.  WRITE
-takes a message of yours and gives the line that says it.  ANSWER takes the id
-of a request for leave, what the tool was to be given and whether leave is
-given, and gives the line that says so.  TELLS gives the tags of the events
-READ can give: what a view of the session can count on.")
+(defun ponteggio-sessione-option (request yes)
+  "The option of REQUEST, a request for leave, that says YES or no: its id, or nil.
+Options are told by their kind, since their ids are each agent's own."
+  (alist-get 'optionId
+             (seq-find (lambda (option)
+                         (equal (alist-get 'kind option) (if yes "allow_once" "reject_once")))
+                       (alist-get 'options request))))
 
 (defun ponteggio-sessione-tells (what)
   "The tags of `ponteggio-told' the agent of WHAT can tell, a tile of a session.
 Nil for a tile that is no session, or whose agent does not say."
   (pcase (and (eq (car-safe what) 'sessione) (ponteggio-garzone--agent what))
-    (`(agent ,_ ,_ ,_ (session ,_ ,_ ,_ ,_ ,tells)) (funcall tells))))
+    (`(agent ,_ ,_ ,_ (session ,_ ,tells)) tells)))
 
 ;;;; The way in
 
 (defvar-local ponteggio-sessione-pending nil
   "What has begun in this session and not ended: requests and helpers, in order.")
 
+(defvar-local ponteggio-sessione-last nil
+  "The event shown last in this session, which the next one is shown after.")
+
 (defun ponteggio-sessione-event (buffer event)
   "Take EVENT, a `ponteggio-told', for the session in BUFFER.
 This is where the tile of a session changes, and only here: its state and what
-it is asked, and its text, to which what the event shows is added.  A window
-that was at the end stays at the end.  When it begins to wait, it is said."
+it is asked, the id the agent gives it, and its text, to which what the event
+shows is added.  A window that was at the end stays at the end.  When it begins
+to wait, it is said."
   (when (buffer-live-p buffer)
     (with-current-buffer buffer
       (let ((following (seq-filter (lambda (window) (= (window-point window) (point-max)))
@@ -348,20 +316,92 @@ that was at the end stays at the end.  When it begins to wait, it is said."
           (setq-local ponteggio-sessione-pending asks)
           (when (and (eq (car after) 'waiting) (not (eq (car before) 'waiting)))
             (message "%s waits for you: y, or n" (buffer-name buffer))))
+        (pcase event
+          (`(ready ,id)
+           (pcase-let ((`(sessione ,agent ,folder ,_) ponteggio-tile-what))
+             (setq-local ponteggio-tile-what (ponteggio-what-sessione agent folder id)))))
         (sinopia-edit-apply (sinopia-edit (point-max) (point-max)
-                                          (ponteggio-sessione-show event)))
+                                          (ponteggio-sessione-show event ponteggio-sessione-last)))
+        (setq-local ponteggio-sessione-last event)
         (when at-end (goto-char (point-max)))
         (seq-do (lambda (window) (set-window-point window (point-max))) following)))
     (force-mode-line-update t)))
 
-(defun ponteggio-sessione--filter (process chunk)
-  "Take CHUNK, what PROCESS has just told: its lines are events of its buffer."
-  (pcase-let ((`(session ,_ ,read . ,_) (process-get process 'ponteggio-session))
-              (`(,lines . ,pending)
-               (ponteggio-sessione-lines (or (process-get process 'ponteggio-pending) "") chunk)))
-    (process-put process 'ponteggio-pending pending)
-    (seq-do (lambda (event) (ponteggio-sessione-event (process-buffer process) event))
-            (seq-mapcat read lines))))
+(defun ponteggio-sessione--client ()
+  "The `acp' client of the session one is on, if it is ready; nil if not."
+  (when-let* ((process (get-buffer-process (current-buffer))))
+    (and (process-get process 'ponteggio-ready) (process-get process 'ponteggio-client))))
+
+(defun ponteggio-sessione--listen (client buffer)
+  "Read what CLIENT tells into events of BUFFER, and answer what it asks.
+A request that is not for leave is answered that it is not known here."
+  (let ((tell (lambda (event) (ponteggio-sessione-event buffer event))))
+    (acp-subscribe-to-notifications
+     :client client
+     :on-notification (lambda (message) (seq-do tell (ponteggio-sessione-read message))))
+    (acp-subscribe-to-requests
+     :client client
+     :on-request
+     (lambda (message)
+       (pcase (ponteggio-sessione-read message)
+         ('nil (acp-send-response
+                :client client
+                :response `((:request-id . ,(alist-get 'id message))
+                            (:error . ,(acp-make-error :code -32601
+                                                       :message "Not known to Ponteggio")))))
+         (events (seq-do tell events)))))))
+
+(defun ponteggio-sessione-run (buffer)
+  "Start the agent of the session that BUFFER is, in BUFFER, and give BUFFER.
+This is where the agent of a session is started.  If the session has an id it
+is taken up again, and what was read stays; otherwise it is new, and the agent
+gives it its id.  What the agent tells of a session taken up again, the old
+turns, is not read twice."
+  (with-current-buffer buffer
+    (pcase-let* ((`(sessione ,agent ,folder ,id) ponteggio-tile-what)
+                 (`(agent ,_ ,_ ,_ ,session)
+                  (or (ponteggio-garzone--agent ponteggio-tile-what)
+                      (user-error "No agent named %s in `ponteggio-agents'" agent)))
+                 (`(session ,command . ,_)
+                  (or session (user-error "The agent %s has no sessions: a garzone has it" agent)))
+                 (client (acp-make-client :command (car command) :command-params (cdr command)
+                                          :environment-variables ponteggio-garzone-environment))
+                 (failed (lambda (error)
+                           (ponteggio-sessione-event
+                            buffer (ponteggio-told-note
+                                    (ponteggio-sessione--text (alist-get 'message error))))))
+                 (begun
+                  (lambda (result)
+                    (let ((process (map-elt client :process)))
+                      (ponteggio-sessione--listen client buffer)
+                      (when process (process-put process 'ponteggio-ready t))
+                      (ponteggio-sessione-event
+                       buffer (ponteggio-told-ready (or id (alist-get 'sessionId result))))))))
+      (acp-send-request
+       :client client
+       :request (acp-make-initialize-request :protocol-version 1
+                                             :client-info '((name . "ponteggio") (version . "0.1.0")))
+       :on-failure failed
+       :on-success
+       (lambda (_)
+         (acp-send-request
+          :client client
+          :request (if id
+                       (acp-make-session-load-request :session-id id :cwd folder :mcp-servers [])
+                     (acp-make-session-new-request :cwd folder :mcp-servers []))
+          :on-success begun
+          :on-failure failed)))
+      (let* ((process (map-elt client :process))
+             (theirs (process-sentinel process)))
+        (set-process-buffer process buffer)
+        (process-put process 'ponteggio-client client)
+        (set-process-sentinel process (lambda (process change)
+                                        (funcall theirs process change)
+                                        (ponteggio-sessione--sentinel process change))))
+      (setq-local ponteggio-tile-state (ponteggio-state-idle))
+      (setq-local ponteggio-sessione-pending nil)
+      (force-mode-line-update t)
+      buffer)))
 
 (defun ponteggio-sessione--sentinel (process _change)
   "When PROCESS is no more, its session has ended."
@@ -384,39 +424,6 @@ One does not write in it: \\[ponteggio-sessione-say] says something, and
   (setq-local truncate-lines nil)
   (setq-local word-wrap t))
 
-(defun ponteggio-sessione--id ()
-  "A new id for a session: a UUID, as the agents want it."
-  (let ((hex (md5 (format "%s %s %s" (emacs-pid) (current-time) (random)))))
-    (format "%s-%s-4%s-8%s-%s" (substring hex 0 8) (substring hex 8 12) (substring hex 13 16)
-            (substring hex 17 20) (substring hex 20 32))))
-
-(defun ponteggio-sessione-run (buffer)
-  "Start the agent of the session that BUFFER is, in BUFFER, and give BUFFER.
-This is where the agent of a session is started.  If something was said there
-the session is taken up again, and what was read stays; otherwise it is new."
-  (with-current-buffer buffer
-    (pcase-let* ((`(sessione ,agent ,_ ,id) ponteggio-tile-what)
-                 (`(agent ,command ,_ ,_ ,session)
-                  (or (ponteggio-garzone--agent ponteggio-tile-what)
-                      (user-error "No agent named %s in `ponteggio-agents'" agent)))
-                 (`(session ,start . ,_)
-                  (or session (user-error "The agent %s has no sessions: a garzone has it" agent)))
-                 ;; A message of yours is a line that begins so, and no session has one before it.
-                 (again (save-excursion (goto-char (point-min))
-                                        (and (re-search-forward "^> " nil t) t)))
-                 (`(,arguments . ,environment) (funcall start command id again))
-                 (process-environment
-                  (append environment ponteggio-garzone-environment process-environment)))
-      (process-put (make-process :name (buffer-name) :buffer buffer :command arguments
-                                 :connection-type 'pipe :coding 'utf-8
-                                 :filter #'ponteggio-sessione--filter
-                                 :sentinel #'ponteggio-sessione--sentinel)
-                   'ponteggio-session session)
-      (setq-local ponteggio-tile-state (ponteggio-state-idle))
-      (setq-local ponteggio-sessione-pending nil)
-      (force-mode-line-update t)
-      buffer)))
-
 (defun ponteggio-sessione-open (name what)
   "Open WHAT, a session, in a buffer named NAME, and give the buffer.
 The buffer says what it is, as `ponteggio-pontata-read' reads it."
@@ -434,22 +441,40 @@ The buffer says what it is, as `ponteggio-pontata-read' reads it."
 (defun ponteggio-sessione-say (text)
   "Say TEXT to the agent of the session one is on."
   (interactive (list (read-string "Say: ")) ponteggio-sessione-mode)
-  (let ((process (get-buffer-process (current-buffer))))
-    (pcase (and process (process-get process 'ponteggio-session))
-      ((and `(session ,_ ,_ ,write . ,_) (guard (not (string-blank-p text))))
-       (process-send-string process (concat (funcall write text) "\n"))
-       (ponteggio-sessione-event (current-buffer) (ponteggio-told-said text)))
-      ('nil (user-error "No agent runs here: `ponteggio-garzone-again' starts it again"))
-      (_ (user-error "Nothing to say")))))
+  (let ((buffer (current-buffer))
+        (client (ponteggio-sessione--client)))
+    (cond
+     ((not (get-buffer-process buffer))
+      (user-error "No agent runs here: `ponteggio-garzone-again' starts it again"))
+     ((not client) (user-error "The session has not begun yet"))
+     ((string-blank-p text) (user-error "Nothing to say"))
+     (t
+      (let ((done (lambda (ok) (ponteggio-sessione-event buffer (ponteggio-told-done ok)))))
+        (acp-send-request
+         :client client
+         :request (acp-make-session-prompt-request
+                   :session-id (nth 3 ponteggio-tile-what)
+                   :prompt (vector `((type . "text") (text . ,text))))
+         :on-success (lambda (result) (funcall done (equal (alist-get 'stopReason result) "end_turn")))
+         :on-failure (lambda (error)
+                       (ponteggio-sessione-event
+                        buffer (ponteggio-told-note
+                                (ponteggio-sessione--text (alist-get 'message error))))
+                       (funcall done nil))))
+      (ponteggio-sessione-event buffer (ponteggio-told-said text))))))
 
 (defun ponteggio-sessione--answer (yes)
   "Answer the first thing the agent of the session one is on asks: YES, or no."
-  (pcase (list (get-buffer-process (current-buffer))
+  (pcase (list (ponteggio-sessione--client)
                (seq-find (lambda (begun) (eq (car begun) 'ask)) ponteggio-sessione-pending))
-    (`(,(and process (pred processp)) (ask ,id ,_ ,input))
-     (pcase-let ((`(session ,_ ,_ ,_ ,answer) (process-get process 'ponteggio-session)))
-       (process-send-string process (concat (funcall answer id input yes) "\n"))
-       (ponteggio-sessione-event (current-buffer) (ponteggio-told-answered id yes))))
+    (`(,(and client (pred identity)) (ask ,id ,_ ,request))
+     (let ((option (ponteggio-sessione-option request yes)))
+       (acp-send-response
+        :client client
+        :response (if option
+                      (acp-make-session-request-permission-response :request-id id :option-id option)
+                    (acp-make-session-request-permission-response :request-id id :cancelled t))))
+     (ponteggio-sessione-event (current-buffer) (ponteggio-told-answered id yes)))
     (_ (user-error "Nothing is asked here"))))
 
 (defun ponteggio-sessione-yes ()
@@ -477,8 +502,7 @@ with a prefix argument it asks which agent too."
          (agent (or agent ponteggio-garzone-agent))
          (name (format "%s: %s" agent (file-name-nondirectory (directory-file-name directory)))))
     (with-current-buffer
-        (ponteggio-sessione-open name (ponteggio-what-sessione agent directory
-                                                               (ponteggio-sessione--id)))
+        (ponteggio-sessione-open name (ponteggio-what-sessione agent directory nil))
       (ponteggio-add)
       (ponteggio-go (current-buffer)))))
 
