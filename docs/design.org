@@ -228,6 +228,17 @@ riga, la stessa per ogni evento: consegna l'evento a questo Emacs con
 ha caratteri da proteggere, e il comando finisce sempre bene e non
 stampa niente: per Claude Code non decide nulla.
 
+L'agente può non esserci. =shell= è l'agente che non racconta niente e a
+cui non si dà niente: nessun codec, un lancio che non aggiunge nulla,
+nessuna sessione. Un suo garzone è un terminale in una cartella, una
+tessera come le altre che resta ferma, senza segno nella spia. Così
+lavorare senza agenti non è un altro modo né un altro tipo di tessera: è
+lo stesso garzone, con l'elemento neutro al posto dell'agente, e la base
+(il terminale di progetto, =ponteggio-terminal=) non ha codice suo. Un
+agente che non racconta non ha bisogno che Emacs sia un server; e se lo
+è, ogni garzone sa dov'è, e un =emacsclient= lanciato nel terminale lo
+trova.
+
 Quale agente sia è un valore, e sono le sue maniglie: il comando, come
 lo si lancia perché racconti, e il codec che legge ciò che racconta. Gli
 eventi, lo stato e la tessera sono gli stessi per tutti; un altro
@@ -484,9 +495,13 @@ una promessa.
   dici no, fino all'evento successivo.
 - Il terminale di default è =term=, quello che Emacs ha: basta a far
   partire un agente e a provare tutto, ma disegna peggio di altri.
-  =ponteggio-garzone-terminal= è una funzione, e un terminale migliore
-  (=eat=, =vterm=) è una funzione come =ponteggio-garzone-term=. Qui non
-  sono stati provati.
+  =ponteggio-garzone-terminal= è una funzione. =ponteggio-garzone-vterm=
+  è quella di =vterm=, provata con la controfigura in un Emacs che lo
+  ha; nelle prove di ogni giorno è saltata, perché =vterm= non è fra ciò
+  da cui Ponteggio dipende. =eat= non è stato provato.
+- Una shell che esce non lo racconta: la sua tessera resta ferma, senza
+  =~=. =ponteggio-garzone-again= la rilancia lo stesso, perché guarda il
+  processo.
 - Con =claude= vero (Claude Code 2.1.346) si è visto che parte nella
   tessera e che il segno di chi aspetta arriva. Degli altri eventi i
   campi sono quelli della sua documentazione, e la controfigura li
@@ -523,7 +538,12 @@ una promessa.
 
 - Salvare e riaprire una pontata: i valori ci sono già.
 - Chi cede il posto per primo: un buffer prima di un garzone che aspetta.
-- Una pontata per tab.
+- Al posto di tmux, ciò che manca. Uno spazio per progetto: un tab,
+  con la sua pontata, e la tessera che dice di quale spazio è (la radice
+  del progetto, sul buffer; il nome del tab ne deriva). I tab sono del
+  frame: due terminali attaccati hanno ognuno i suoi. =ponteggio-next=
+  resta di tutti gli spazi, e porta nel tab della tessera. E mandare una
+  riga, o la regione, al terminale del progetto.
 - Righe e pile in =arrange=, quando una tessera chiede anche righe.
 - Spostare una tessera accanto a un'altra, se ci sta: la legge c'è già,
   è «a ciascuna il suo».
