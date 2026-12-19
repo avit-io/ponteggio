@@ -1048,7 +1048,7 @@ tried together."
     (should (equal (funcall update "{\"sessionUpdate\":\"tool_call_update\",\"toolCallId\":\"call_2\",\"status\":\"completed\",
 \"content\":[{\"type\":\"diff\",\"path\":\"/p/calc.py\",\"oldText\":\"def add(a, b):\\n    return a - b\\n\",
 \"newText\":\"def add(a, b):\\n    return a + b\\n\"}]}")
-                   '((change "/p/calc.py" "--- /p/calc.py\n+++ /p/calc.py\n@@ -1,2 +1,2 @@\n-def add(a, b):\n-    return a - b\n+def add(a, b):\n+    return a + b\n")
+                   '((change "/p/calc.py" "--- /p/calc.py\n+++ /p/calc.py\n@@ -1,2 +1,2 @@\n def add(a, b):\n-    return a - b\n+    return a + b\n")
                      (result t ""))))
     ;; A file that was not there.
     (should (equal (funcall update "{\"sessionUpdate\":\"tool_call_update\",\"toolCallId\":\"t\",\"status\":\"completed\",
@@ -1069,6 +1069,12 @@ tried together."
 \"toolCallId\":\"t\",\"sessionUpdate\":\"tool_call_update\",
 \"content\":[{\"type\":\"diff\",\"path\":\"/p/a\",\"oldText\":\"x\",\"newText\":\"y\"}]}")
                    '((change "/p/a" "--- /p/a\n+++ /p/a\n@@ -1,1 +1,1 @@\n-x\n+y\n"))))
+    ;; Its old text is only the lines around the change: the lines are those of its hunks.
+    (should (equal (funcall update "{\"_meta\":{\"claudeCode\":{\"toolName\":\"Edit\",\"toolResponse\":{\"filePath\":\"/p/n\",
+\"structuredPatch\":[{\"oldStart\":5,\"oldLines\":3,\"newStart\":5,\"newLines\":3,\"lines\":[\" l5\",\"-l6\",\"+six\",\" l7\"]}]}}},
+\"toolCallId\":\"t\",\"sessionUpdate\":\"tool_call_update\",
+\"content\":[{\"type\":\"diff\",\"path\":\"/p/n\",\"oldText\":\"l5\\nl6\\nl7\",\"newText\":\"l5\\nsix\\nl7\"}]}")
+                   '((change "/p/n" "--- /p/n\n+++ /p/n\n@@ -5,3 +5,3 @@\n l5\n-l6\n+six\n l7\n"))))
     ;; A plan, as Qwen Code tells its todos.
     (should (equal (funcall update "{\"sessionUpdate\":\"plan\",\"entries\":[
 {\"content\":\"read calc.py\",\"priority\":\"medium\",\"status\":\"completed\",\"_meta\":{\"qwenTodo\":{\"id\":\"1\"}}},
@@ -1254,6 +1260,25 @@ tried together."
                              (ponteggio-test--shown (list (ponteggio-told-reply whole)
                                                           (ponteggio-told-done t)))))))))
 
+(ert-deftest ponteggio-sessione-patch-is-the-lines-that-changed ()
+  "The diff of a change: the lines that changed, and three around them."
+  (let ((patch (lambda (old new)
+                 (ponteggio-sessione--patch `((path . "f") (oldText . ,old) (newText . ,new)))))
+        (numbered (lambda (letter changed)
+                    (mapconcat (lambda (n) (if (equal n changed) "b5" (format "%s%d" letter n)))
+                               (number-sequence 1 10) "\n"))))
+    ;; One line of ten: where it is, not from the first.
+    (should (equal (funcall patch (funcall numbered "a" nil) (funcall numbered "a" 5))
+                   "--- f\n+++ f\n@@ -2,7 +2,7 @@\n a2\n a3\n a4\n-a5\n+b5\n a6\n a7\n a8\n"))
+    ;; A line added, with what is around it.
+    (should (equal (funcall patch "a1\na2\na3\na4\n" "a1\na2\nX\na3\na4\n")
+                   "--- f\n+++ f\n@@ -1,4 +1,5 @@\n a1\n a2\n+X\n a3\n a4\n"))
+    ;; A line taken away at the end.
+    (should (equal (funcall patch "a1\na2\n" "a1\n")
+                   "--- f\n+++ f\n@@ -1,2 +1,1 @@\n a1\n-a2\n"))
+    ;; A file that was not there.
+    (should (equal (funcall patch nil "x\ny\n") "--- f\n+++ f\n@@ -0,0 +1,2 @@\n+x\n+y\n"))))
+
 ;;;; The session, from the agent to the buffer
 
 (ert-deftest ponteggio-sessione-tells-in-its-buffer ()
@@ -1319,6 +1344,15 @@ agent asks it."
              (should (equal (funcall state) '(working)))
              (should (equal (funcall is '(idle)) t))
              (should (equal (funcall text) given))
+             ;; The change of the turn is there to review, as a diff.
+             (with-current-buffer name
+               (should (equal (ponteggio-sessione-changes (current-buffer))
+                              '("--- a.txt\n+++ a.txt\n@@ -0,0 +1,1 @@\n+hi\n")))
+               (ponteggio-sessione-review))
+             (with-current-buffer (format "*review: %s*" name)
+               (should (equal (list major-mode buffer-read-only (buffer-string))
+                              '(diff-mode t "--- a.txt\n+++ a.txt\n@@ -0,0 +1,1 @@\n+hi\n")))
+               (kill-buffer))
              (with-current-buffer name
                (should-error (ponteggio-sessione-no) :type 'user-error))
              ;; The process ends: the session is gone, and nothing is said to nobody.
@@ -1341,6 +1375,10 @@ agent asks it."
              (with-current-buffer name (ponteggio-sessione-no))
              (should (equal (funcall is '(idle)) t))
              (should (equal (funcall text) (concat given "\n~ the session has ended\n" denied)))
+             ;; A turn that changed nothing has nothing to review; the session has.
+             (with-current-buffer name
+               (should-error (ponteggio-sessione-review) :type 'user-error)
+               (should (equal (length (ponteggio-sessione-changes (current-buffer) t)) 1)))
              ;; The turn is stopped while it asks: what it asks is answered so, and it ends.
              (with-current-buffer name
                (should-error (ponteggio-sessione-stop) :type 'user-error)

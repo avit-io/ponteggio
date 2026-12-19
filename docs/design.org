@@ -376,6 +376,14 @@ Le decisioni, una per problema.
   (=allow_once=, =reject_once=), non dall'id: gli id sono di ogni
   agente. Un'altra richiesta che l'agente fa all'editor riceve la
   risposta che non è conosciuta, e l'agente va avanti.
+- *La revisione è un diff di Emacs.* Ogni modifica tiene la sua patch
+  sulla sua riga, come proprietà del testo: il buffer resta gli eventi
+  mostrati, e niente si tiene a parte. =d= raccoglie quelle dell'ultimo
+  turno (da ciò che si è detto per ultimo), o con =C-u= di tutta la
+  sessione, in un buffer =diff-mode=: ci si muove fra i file e ci si va
+  come in ogni diff. La patch è il blocco delle righe cambiate con tre
+  righe attorno; di Claude Code, i suoi blocchi, perché come testo
+  vecchio dà solo le righe attorno alla modifica.
 - *Fermare un turno è dirlo all'agente.* =C-c C-c= manda
   =session/cancel=, e risponde «fermato» a ciò che l'agente stava
   chiedendo; l'agente chiude il turno da sé, e un turno fermato non è
