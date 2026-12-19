@@ -204,6 +204,8 @@ lavorare e aprirti lo spazio: basta chiederglielo. Serve che Emacs sia un server
   l'abbonamento: con `(setopt ponteggio-garzone-environment '("ANTHROPIC_API_KEY"))` non la
   trovano.
 - Più agenti in parallelo consumano lo stesso limite del piano.
+- Un agente, in un garzone o in una sessione, ha l'ambiente che Emacs dà a un buffer della sua
+  cartella: con envrc, gli strumenti del devShell del progetto, da qualunque buffer lo apri.
 - In un garzone, dopo il tuo sì a un permesso la tessera resta `!` finché lo strumento non ha
   finito: Claude Code dice quando chiede, non quando riceve.
 - Gli aiutanti non sono di ACP: di chi è una chiamata lo dice Claude Code, in ciò che aggiunge al

@@ -443,7 +443,10 @@ leaf has that name, one is on the first leaf."
        (set-window-configuration before)
        (signal (car failure) (cdr failure))))
     ;; Each goes behind the ones before it: the last buried is the last of all.
-    (seq-do (lambda (name) (bury-buffer (get-buffer name))) reserve)))
+    (seq-do (lambda (name) (bury-buffer (get-buffer name))) reserve)
+    ;; A terminal is as wide as its tile: Emacs says so to its program when a window changes
+    ;; size, not when a terminal made elsewhere is shown in one that does not.
+    (window--adjust-process-windows)))
 
 (defun ponteggio-pontata-command (plan)
   "Read the frame, compute, change it: PLAN is from the snapshot to the tiles.
