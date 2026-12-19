@@ -107,8 +107,10 @@ A fence of Markdown, which agents put around what a tool gave, says nothing."
      (let ((brief (ponteggio-sessione--brief text)))
        (if (string-empty-p brief) "" (format "  %s %s\n" (if ok "=" "!") brief))))
     (`(note ,text) (format "  # %s\n" text))
-    (`(ask ,_ ,tool ,_) (format "  ? %s asks leave: y, or n\n" tool))
-    (`(answered ,_ ,yes) (if yes "  = yes\n" "  ! no\n"))
+    (`(ask ,_ ,tool ,request)
+     (format "  ? %s asks leave: y, %sor n\n" tool
+             (if (ponteggio-sessione-option request 'always) "a for always, " "")))
+    (`(answered ,_ ,yes) (pcase yes ('always "  = yes, always\n") ('nil "  ! no\n") (_ "  = yes\n")))
     (`(done ,ok) (if ok "" "\n! the turn failed\n"))
     (`(end) "\n~ the session has ended\n")
     (`(change ,file ,_) (format "  + %s\n" file))
@@ -340,10 +342,13 @@ none, and so is what is not well formed.  What a helper does is aside."
 
 (defun ponteggio-sessione-option (request yes)
   "The option of REQUEST, a request for leave, that says YES or no: its id, or nil.
+YES is `always' for leave the agent keeps: what is always is its to say.
 Options are told by their kind, since their ids are each agent's own."
   (alist-get 'optionId
              (seq-find (lambda (option)
-                         (equal (alist-get 'kind option) (if yes "allow_once" "reject_once")))
+                         (equal (alist-get 'kind option)
+                                (pcase yes
+                                  ('always "allow_always") ('nil "reject_once") (_ "allow_once"))))
                        (alist-get 'options request))))
 
 (defun ponteggio-sessione-tells (what)
@@ -384,7 +389,7 @@ end stays at the end.  When it begins to wait, it is said."
           (setq-local ponteggio-tile-state after)
           (setq-local ponteggio-sessione-pending asks)
           (when (and (eq (car after) 'waiting) (not (eq (car before) 'waiting)))
-            (message "%s waits for you: y, or n" (buffer-name buffer))))
+            (message "%s waits for you: y, a, or n" (buffer-name buffer))))
         (pcase event
           (`(ready ,id)
            (pcase-let ((`(sessione ,agent ,folder ,_) ponteggio-tile-what))
@@ -492,12 +497,13 @@ turns, is not read twice."
 ;;;; The effect
 
 (defvar-keymap ponteggio-sessione-mode-map
-  :doc "The keys of a session: RET, or s, says something; y and n answer a request;
+  :doc "The keys of a session: RET, or s, says something; y, a and n answer a request;
 d shows the changes of the turn; o sets a goal; C-c C-c stops the turn."
   "RET" #'ponteggio-sessione-say
   "s" #'ponteggio-sessione-say
   "y" #'ponteggio-sessione-yes
   "n" #'ponteggio-sessione-no
+  "a" #'ponteggio-sessione-always
   "d" #'ponteggio-sessione-review
   "o" #'ponteggio-sessione-goal
   "C-c C-c" #'ponteggio-sessione-stop)
@@ -556,11 +562,14 @@ The buffer says what it is, as `ponteggio-pontata-read' reads it."
       (ponteggio-sessione-event buffer (ponteggio-told-said text))))))
 
 (defun ponteggio-sessione--answer (yes)
-  "Answer the first thing the agent of the session one is on asks: YES, or no."
+  "Answer the first thing the agent of the session one is on asks: YES, or no.
+YES is `always' for leave the agent keeps, if it gives that."
   (pcase (list (ponteggio-sessione--client)
                (seq-find (lambda (begun) (eq (car begun) 'ask)) ponteggio-sessione-pending))
     (`(,(and client (pred identity)) (ask ,id ,_ ,request))
      (let ((option (ponteggio-sessione-option request yes)))
+       (when (and (eq yes 'always) (not option))
+         (user-error "The agent gives no leave for always here: y, or n"))
        (acp-send-response
         :client client
         :response (if option
@@ -678,6 +687,13 @@ says so."
   "Give the agent of the session one is on the leave it asks, for this once."
   (interactive nil ponteggio-sessione-mode)
   (ponteggio-sessione--answer t))
+
+(defun ponteggio-sessione-always ()
+  "Give the agent of the session one is on the leave it asks, for always.
+How long always is, and for what, is the agent's: Claude Code keeps it for the
+session."
+  (interactive nil ponteggio-sessione-mode)
+  (ponteggio-sessione--answer 'always))
 
 (defun ponteggio-sessione-no ()
   "Deny the agent of the session one is on the leave it asks."

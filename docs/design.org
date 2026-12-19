@@ -332,8 +332,8 @@ Emacs non sa che cosa dica. Una sessione è lo stesso agente lanciato
 senza terminale. Gli si parla in ACP, l'Agent Client Protocol: JSON-RPC
 su stdin e stdout, con cui gli agenti parlano agli editor che li
 ospitano. Il buffer è di Emacs, in sola lettura, e ciò che contiene è
-testo in cui si cerca e ci si muove. =RET= dice qualcosa all'agente; =y=
-e =n= gli rispondono quando chiede un permesso.
+testo in cui si cerca e ci si muove. =RET= dice qualcosa all'agente; =y=,
+=a= e =n= gli rispondono quando chiede un permesso.
 
 Le decisioni, una per problema.
 
@@ -373,8 +373,9 @@ Le decisioni, una per problema.
   (=session/request_permission=), con delle opzioni: la richiesta è un
   evento, =ask=. La sessione aspetta, la spia lo dice, =ponteggio-next=
   ci porta, e la risposta sceglie un'opzione. La si riconosce dal tipo
-  (=allow_once=, =reject_once=), non dall'id: gli id sono di ogni
-  agente. Un'altra richiesta che l'agente fa all'editor riceve la
+  (=allow_once=, =allow_always=, =reject_once=), non dall'id: gli id
+  sono di ogni agente. «Sempre» è dell'agente: Ponteggio sceglie
+  l'opzione, se c'è, e non tiene regole sue. Un'altra richiesta che l'agente fa all'editor riceve la
   risposta che non è conosciuta, e l'agente va avanti.
 - *La revisione è un diff di Emacs.* Ogni modifica tiene la sua patch
   sulla sua riga, come proprietà del testo: il buffer resta gli eventi
@@ -548,7 +549,7 @@ Non ci sono, del grado 4 com'era disegnato: i permessi come effetti di
 Sinopia (un comando di shell è un =run=, una lettura un =ask=, una
 scrittura un =write=, e ciò che cambia il mondo si riconosce dal
 costruttore), cioè regole di Ponteggio su che cosa passa senza chiedere;
-«sempre», per uno strumento; e la revisione su un worktree.
+e la revisione su un worktree.
 
 * I gradi
 

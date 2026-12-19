@@ -41,7 +41,7 @@ while read -r line; do
         *'"outcome":"cancelled"'*)
           say '{"jsonrpc":"2.0","id":'"$id"',"result":{"stopReason":"cancelled"}}'
           continue ;;
-        *'"id":100'*'"optionId":"yes-1"'*)
+        *'"id":100'*'"optionId":"yes-1"'*|*'"id":100'*'"optionId":"all"'*)
           update '{"sessionUpdate":"tool_call_update","toolCallId":"t-1","status":"completed","content":[{"type":"content","content":{"type":"text","text":"written"}},{"type":"diff","path":"a.txt","oldText":null,"newText":"hi\n"}]}'
           update '{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"I wrote it."}}' ;;
         *)

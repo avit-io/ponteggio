@@ -1113,6 +1113,9 @@ tried together."
       (should (equal (list id tool) '(0 "Writing to b.txt")))
       (should (equal (ponteggio-sessione-option request t) "proceed_once"))
       (should (equal (ponteggio-sessione-option request nil) "cancel"))
+      (should (equal (ponteggio-sessione-option request 'always) "proceed_always"))
+      (should (equal (ponteggio-sessione-show `(ask 0 "W" ,request)) "  ? W asks leave: y, a for always, or n\n"))
+      (should (equal (ponteggio-sessione-show '(ask 0 "W" ((options . [])))) "  ? W asks leave: y, or n\n"))
       (should (equal (ponteggio-sessione-option '((options . [])) t) nil)))
     ;; Another request is no event: it is answered that it is not known.
     (should (equal (ponteggio-sessione-read (ponteggio-test--acp "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"craft/drainMidTurnQueue\",\"params\":{}}"))
@@ -1323,7 +1326,7 @@ agent asks it."
          (asked (concat "\n> write a.txt\n"
                         "\nI write it.\n"
                         "\n[Write] {\"file_path\":\"a.txt\",\"content\":\"hi\"}\n"
-                        "  ? Write asks leave: y, or n\n"))
+                        "  ? Write asks leave: y, a for always, or n\n"))
          (given (concat asked "  = yes\n" "  + a.txt\n" "  = written\n" "\nI wrote it.\n"))
          (denied (concat asked "  ! no\n" "  ! not granted\n" "\nI could not.\n")))
     (unwind-protect
@@ -1402,6 +1405,14 @@ agent asks it."
              (should (equal (funcall is '(idle)) t))
              (should (equal (funcall text) (concat given "\n~ the session has ended\n" denied asked
                                                    "  ! no\n" "  # you stopped the turn\n")))
+             ;; Leave for always: the agent is given its option for it.
+             (with-current-buffer name (ponteggio-sessione-say "write a.txt"))
+             (should (equal (funcall is '(waiting "Write")) t))
+             (with-current-buffer name (ponteggio-sessione-always))
+             (should (equal (funcall is '(idle)) t))
+             (should (string-suffix-p (concat asked "  = yes, always\n" "  + a.txt\n" "  = written\n"
+                                              "\nI wrote it.\n")
+                                      (funcall text)))
              ;; The process ends while it asks: nothing is asked any more.
              (with-current-buffer name (ponteggio-sessione-say "write a.txt"))
              (should (equal (funcall is '(waiting "Write")) t))
