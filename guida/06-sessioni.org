@@ -1,0 +1,74 @@
+#+title: Le sessioni
+#+subtitle: Un agente senza terminale, in un buffer di Emacs
+
+* Che cos'è
+
+In un garzone ciò che vedi lo disegna l'agente, ed Emacs non sa che
+cosa dica. Una /sessione/ è lo stesso agente lanciato senza terminale:
+racconta una riga alla volta, e il buffer è di Emacs. Ci cerchi (=C-s=),
+ti muovi, copi, come in ogni altro buffer.
+
+| =C-c p S=     | apre una sessione in una cartella, come tessera, in testa |
+| =C-u C-c p S= | chiede anche quale agente                                  |
+
+Oggi la sessione c'è per Claude Code.
+
+* Parlarci
+
+Nel buffer della sessione:
+
+| =RET=, =s= | dici qualcosa all'agente: una riga, nel minibuffer |
+| =y=        | gli dai il permesso che chiede, per questa volta    |
+| =n=        | glielo neghi                                        |
+
+Ciò che si legge è fatto così:
+
+#+begin_example
+> aggiungi una riga al README
+
+[Edit] {"file_path":"README.md","old_string":"…"}
+  ? Edit asks leave: y, or n
+  = yes
+  = The file README.md has been updated.
+
+Fatto.
+#+end_example
+
+=>= è ciò che hai detto tu; =[...]= uno strumento e ciò che gli dà;
+=?= una richiesta di permesso; === ciò che è andato bene, =!= ciò che no;
+=#= una riga dell'agente che non è un evento, come un errore.
+
+* I permessi
+
+Quando l'agente ha bisogno di un permesso lo chiede nella tessera: la
+riga mostra =!=, Emacs lo dice, =C-c p n= ti ci porta, e =y= o =n=
+rispondono. Che cosa ha bisogno di un permesso lo decide l'agente, con
+le sue regole e le tue impostazioni: Ponteggio ti chiede ciò che gli
+viene chiesto, e non decide niente.
+
+Per non sentirselo chiedere per ogni modifica, un agente con altri
+argomenti:
+
+#+begin_src emacs-lisp
+(push (cons 'claude-edits
+            (ponteggio-agent '("claude" "--permission-mode" "acceptEdits")
+                             #'ponteggio-agent-claude-launch ponteggio-event-codec
+                             ponteggio-sessione-claude))
+      ponteggio-agents)
+#+end_src
+
+* Riprenderla
+
+Una sessione ha un suo id. Se l'agente esce, =C-c p G= la riprende nello
+stesso buffer: ciò che avevi letto resta, e l'agente ricorda la
+conversazione. Se uccidi il buffer il testo è perso; l'agente la
+ricorda ancora.
+
+* Che cosa non c'è
+
+- Un turno non si ferma, se non uccidendo il processo.
+- Ciò che dici è una riga sola.
+- Ciò che uno strumento riceve e dà si legge in una riga.
+- Un permesso vale una volta: niente «sempre».
+
+Il capitolo dopo: [[file:07-tasti.org][tasti e opzioni]].
