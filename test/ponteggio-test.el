@@ -32,11 +32,6 @@
   (should-error (ponteggio-tile 'a 80) :type 'wrong-type-argument)
   (should-error (ponteggio-tile "a" 80 '(terminal)) :type 'wrong-type-argument))
 
-;; What a tile is, and the state of who works in it: two sums, and their laws.
-(seq-do #'sinopia-law-ert (seq-mapcat #'sinopia-card-laws (list ponteggio-what ponteggio-state)))
-
-;; The card of the layouts: its laws are not written, they are asked for.
-(seq-do #'sinopia-law-ert (sinopia-card-laws ponteggio-layout))
 
 (defconst ponteggio-test--wall
   '(row ((leaf "a" 100 50)
@@ -411,7 +406,6 @@ plan's and not the one the buffers happen to have."
 
 ;;;; The garzone: events, and the state after them
 
-(seq-do #'sinopia-law-ert (sinopia-card-laws ponteggio-event))
 (seq-do #'sinopia-law-ert (sinopia-codec-laws ponteggio-event-codec))
 
 (ert-deftest ponteggio-event-reads-what-claude-code-says ()
@@ -1012,7 +1006,6 @@ tried together."
 
 ;;;; The session: values
 
-(seq-do #'sinopia-law-ert (sinopia-card-laws ponteggio-told))
 
 (defun ponteggio-test--acp (json)
   "JSON, a message of ACP, as the `acp' library reads it."
@@ -1153,7 +1146,10 @@ tried together."
   (let ((after (lambda (events)
                  (seq-reduce #'ponteggio-sessione-after events (list (ponteggio-state-idle))))))
     (should (equal (funcall after '((said "x") (ask 1 "Write" nil) (ask 2 "Bash" nil)))
-                   '((waiting "Write") (ask 1 "Write" nil) (ask 2 "Bash" nil))))
+                   '((waiting "Write") (said "x") (ask 1 "Write" nil) (ask 2 "Bash" nil))))
+    ;; What you said is the turn: it is there until the turn ends.
+    (should (equal (funcall after '((said "x") (reply "y"))) '((working) (said "x"))))
+    (should (equal (funcall after '((said "x") (reply "y") (done t))) '((idle))))
     (should (equal (funcall after '((ask 1 "Write" nil) (ask 2 "Bash" nil) (reply "so")
                                     (answered 2 t)))
                    '((waiting "Write") (ask 1 "Write" nil))))
@@ -1164,39 +1160,111 @@ tried together."
     (should (equal (funcall after '((ask 1 "Write" nil) (done t))) '((idle))))
     (should (equal (funcall after '((ask 1 "Write" nil) (end))) '((gone))))))
 
+(defconst ponteggio-test--told
+  '((ready "s" nil) (said "x") (reply "y") (reply "\nz") (use "Write" "{}") (result t "z")
+    (result nil "no") (note "n") (ask 1 "Write" nil) (ask 2 "Bash" nil) (answered 1 t)
+    (answered 2 nil) (answered 1 always) (done t) (done nil) (end) (change "a" "patch")
+    (plan (("pending" . "a"))) (helper "h" "a") (helped "h" t "ok") (aside "h" (reply "z"))
+    (aside "h" (change "b" "p")) (goal "g") (reached "g") (reached "h"))
+  "Events of a session, few enough that they meet: answers find what they answer.")
+
+(ert-deftest ponteggio-sessione-laws-see-every-event ()
+  "The laws of a session are checked on every kind of event: one added is not left out."
+  (should (equal (seq-difference (seq-map #'car (sinopia-card-intros ponteggio-told))
+                                 (seq-map #'car ponteggio-test--told))
+                 nil)))
+
+(defun ponteggio-test--gen-turns ()
+  "A generator of what happens in a session: events, one after the other."
+  (sinopia-gen-list (sinopia-gen-element ponteggio-test--told)))
+
+(defun ponteggio-test--after (events)
+  "The session after EVENTS, from idle: (STATE . PENDING)."
+  (seq-reduce #'ponteggio-sessione-after events (list (ponteggio-state-idle))))
+
 (sinopia-law-ert
  (sinopia-law 'ponteggio-sessione-waits-when-something-is-asked
               "A session waits when something is asked and not answered, and only then."
-              (list (sinopia-gen-list
-                     (sinopia-gen-element
-                      '((said "x") (reply "y") (use "Write" "{}") (result t "z")
-                        (note "n") (ready "s") (done t) (end) (plan (("pending" . "a")))
-                        (ask 1 "Write" nil) (ask 2 "Bash" nil)
-                        (answered 1 t) (answered 2 nil)
-                        (helper "h" "a") (helped "h" t "ok")))))
+              (list (ponteggio-test--gen-turns))
               (lambda (events)
-                (pcase-let ((`(,state . ,asks)
-                             (seq-reduce #'ponteggio-sessione-after events
-                                         (list (ponteggio-state-idle)))))
-                  (equal (eq (car state) 'waiting) (and (assq 'ask asks) t))))))
+                (pcase-let ((`(,state . ,pending) (ponteggio-test--after events)))
+                  (equal (eq (car state) 'waiting) (and (assq 'ask pending) t))))))
 
 (sinopia-law-ert
  (sinopia-law 'ponteggio-sessione-is-not-idle-while-a-helper-works
               "While a helper sent is not back, the session is not idle."
-              (list (sinopia-gen-list
-                     (sinopia-gen-element
-                      '((said "x") (reply "y") (done t) (done nil) (note "n")
-                        (helper "1" "a") (helper "2" "b") (helped "1" t "ok")
-                        (helped "2" nil "no") (aside "1" (reply "z"))
-                        (ask 0 "Bash" nil) (answered 0 t)))))
+              (list (ponteggio-test--gen-turns))
               (lambda (events)
-                (pcase-let ((`(,state . ,pending)
-                             (seq-reduce #'ponteggio-sessione-after events
-                                         (list (ponteggio-state-idle)))))
+                (pcase-let ((`(,state . ,pending) (ponteggio-test--after events)))
                   (or (not (assq 'helper pending)) (not (eq (car state) 'idle)))))))
 
+(sinopia-law-ert
+ (sinopia-law 'ponteggio-sessione-is-in-a-turn-from-what-you-say-to-its-end
+              "A turn is from what you say to its end, or the end of the agent: one at a time."
+              (list (ponteggio-test--gen-turns))
+              (lambda (events)
+                (equal (and (assq 'said (cdr (ponteggio-test--after events))) t)
+                       (seq-reduce (lambda (in event)
+                                     (pcase (car event) ('said t) ((or 'done 'end) nil) (_ in)))
+                                   events nil)))))
+
+(sinopia-law-ert
+ (sinopia-law 'ponteggio-sessione-shows-every-event
+              "Whatever came before it, an event is shown as text, and so is its text."
+              (list (sinopia-gen-element ponteggio-test--told)
+                    (sinopia-gen-element (cons nil ponteggio-test--told)))
+              (lambda (event before)
+                (and (stringp (ponteggio-sessione-show event before))
+                     (stringp (ponteggio-sessione-text event before))))))
+
+(sinopia-law-ert
+ (sinopia-law 'ponteggio-sessione-goals-are-yours
+              "There are as many goals as you set, and no more reached than the agent said."
+              (list (ponteggio-test--gen-turns))
+              (lambda (events)
+                (let ((goals (seq-reduce #'ponteggio-sessione-goals events nil))
+                      (count (lambda (tag) (seq-count (lambda (event) (eq (car event) tag)) events))))
+                  (and (= (length goals) (funcall count 'goal))
+                       (<= (seq-count #'cdr goals) (funcall count 'reached)))))))
+
+(sinopia-law-ert
+ (sinopia-law 'ponteggio-sessione-brief-is-a-line
+              "What a line shows of a text is one line, and fits."
+              (list (sinopia-gen-string "ab\n`"))
+              (lambda (text)
+                (let ((brief (ponteggio-sessione--brief text)))
+                  (and (not (string-search "\n" brief)) (<= (string-width brief) 160))))))
+
+(defun ponteggio-test--apply (old patch)
+  "OLD, a list of lines, after PATCH, a unified diff of one hunk.
+Nil if the lines the patch says were there are not."
+  (pcase-let* ((`(,_ ,_ ,header . ,body) (split-string patch "\n" t))
+               (`(,from ,count)
+                (and (string-match "^@@ -\\([0-9]+\\),\\([0-9]+\\)" header)
+                     (list (string-to-number (match-string 1 header))
+                           (string-to-number (match-string 2 header)))))
+               (start (if (zerop count) from (1- from)))
+               (side (lambda (marks)
+                       (seq-map (lambda (line) (substring line 1))
+                                (seq-filter (lambda (line) (memq (aref line 0) marks)) body)))))
+    (and (equal (seq-subseq old start (+ start count)) (funcall side '(?\s ?-)))
+         (append (seq-take old start) (funcall side '(?\s ?+)) (seq-drop old (+ start count))))))
+
+(sinopia-law-ert
+ (sinopia-law 'ponteggio-sessione-patch-gives-the-new-text
+              "The patch of a change, applied to the old text, gives the new: no line lost or moved."
+              (list (sinopia-gen-list (sinopia-gen-element '("a" "b" "c" "")))
+                    (sinopia-gen-list (sinopia-gen-element '("a" "b" "c" ""))))
+              (lambda (old new)
+                (let ((text (lambda (lines) (and lines (concat (string-join lines "\n") "\n")))))
+                  (equal (ponteggio-test--apply
+                          old (ponteggio-sessione--patch
+                               `((path . "f") (oldText . ,(funcall text old))
+                                 (newText . ,(or (funcall text new) "")))))
+                         new)))))
+
 (defconst ponteggio-test--turn
-  '((ready "s-1") (said "write a.txt\nplease") (reply "I write") (reply " it.")
+  '((ready "s-1" nil) (said "write a.txt\nplease") (reply "I write") (reply " it.")
     (use "Write" "{\"file_path\":\"a.txt\"}") (result nil "not granted\nat all") (note "a warning")
     (result t "") (ask 1 "Bash" nil) (answered 1 t) (ask 2 "Bash" nil) (answered 2 nil)
     (change "a.txt" "diff") (plan (("completed" . "read") ("in_progress" . "fix") ("pending" . "test")))
@@ -1221,7 +1289,7 @@ tried together."
                    (working) (working) (working) (idle) (idle) (gone))))
   ;; That it is ready and a note change nothing, whatever the state.
   (should (equal (ponteggio-sessione-step '(gone) '(note "x")) '(gone)))
-  (should (equal (ponteggio-sessione-step '(working) '(ready "s")) '(working))))
+  (should (equal (ponteggio-sessione-step '(working) '(ready "s" nil)) '(working))))
 
 (ert-deftest ponteggio-sessione-shows-what-one-reads ()
   (should (equal (ponteggio-test--shown ponteggio-test--turn)
@@ -1240,7 +1308,7 @@ tried together."
   ;; What a helper does is set aside, and what it replies comes back with it.
   (should (equal (ponteggio-test--shown '((helper "t-2" "Read calc.py")
                                           (aside "t-2" (use "Read" "")) (aside "t-2" (reply "so"))
-                                          (aside "t-2" (ready "s")) (helped "t-2" t "Line 2.")))
+                                          (aside "t-2" (ready "s" nil)) (helped "t-2" t "Line 2.")))
                  "\n[helper] Read calc.py\n  | [Read]\n  = helper: Line 2.\n"))
   ;; Of what a tool gave, the first line that says something.
   (should (equal (ponteggio-sessione-show '(result t "```console\n\n1\tdef add(a, b):\n```"))
@@ -1345,6 +1413,17 @@ agent asks it."
              (should (equal (process-command (get-buffer-process name))
                             (list "sh" (expand-file-name "test/sessione/agent.sh"
                                                          ponteggio-test--root))))
+             ;; The agent gives its modes, and one is chosen; one it has not, it says so.
+             (with-current-buffer name
+               (should (equal (seq-map (lambda (mode) (alist-get 'id mode)) ponteggio-sessione-modes)
+                              '("auto" "default")))
+               (ponteggio-sessione-set-mode "none")
+               (ponteggio-sessione-set-mode "default"))
+             (should (equal (ponteggio-test--until
+                             (lambda () (and (string-search "# the mode is default" (funcall text)) t)))
+                            t))
+             (should (string-prefix-p "  # No such mode\n" (funcall text)))
+             (with-current-buffer name (let ((inhibit-read-only t)) (erase-buffer)))
              ;; One writes something, in a buffer of its own, and says it: it works, and
              ;; then it asks leave, and waits.  What cannot be said is not lost.
              (with-current-buffer name
@@ -1359,6 +1438,8 @@ agent asks it."
                (ponteggio-sessione-send))
              (should-not (get-buffer (format "*say: %s*" name)))
              (should (equal (funcall state) '(working)))
+             (with-current-buffer name
+               (should-error (ponteggio-sessione-say "more") :type 'user-error))
              (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) (format "[%s*]" name)))
              (should (equal (funcall is '(waiting "Write")) t))
              (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) (format "[%s!]" name)))
@@ -1558,6 +1639,7 @@ ARGUMENTS) calls TOOL and gives the text it answers.  The script is ended after.
                (should (equal (funcall call "goal-reached" '((number . "2")))
                               "Goal 2 is reached: the docs say so"))
                (should (string-search "No goal 3" (funcall call "goal-reached" '((number . "3")))))
+               (should (string-search "No goal 2.0" (funcall call "goal-reached" '((number . 2.0)))))
                (should (equal (funcall call "goals" nil)
                               "1 [ ] the tests pass\n2 [x] the docs say so"))))
           (mcp-server-lib-unregister-server "ponteggio-test-goals")))))

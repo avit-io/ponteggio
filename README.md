@@ -109,7 +109,7 @@ messaggio per lui.
 
 Se Emacs muore, muore tutto.
 
-## Con Claude Code
+## Un garzone: l'agente nel suo terminale
 
 Ponteggio esegue `claude`, non lo sostituisce: il ciclo resta quello di Claude Code, e così
 l'abbonamento (Pro, Max) funziona come in un terminale qualunque, perché è un terminale qualunque.
@@ -137,17 +137,28 @@ agente, o uno di questi con altri argomenti, è un'altra voce:
       ponteggio-agents)
 ```
 
-### Una sessione
+Il terminale di default è `term`, quello che Emacs ha, e disegna piano. Con il pacchetto `vterm`:
+`(setopt ponteggio-garzone-terminal #'ponteggio-garzone-vterm)`. Per un altro (`eat`) si dà una
+funzione come quella.
+
+## Una sessione: l'agente senza terminale
 
 `C-c p S` apre lo stesso agente senza il suo terminale. Ponteggio gli parla in
 [ACP](https://agentclientprotocol.com), il protocollo con cui gli agenti parlano agli editor che
 li ospitano, con la libreria [`acp`](https://github.com/xenodium/acp.el); ciò che l'agente racconta
 lo legge in una lingua sola, la stessa per ogni agente. Claude Code parla ACP con il suo adattatore,
 `claude-agent-acp`, che va installato; Qwen Code con `qwen --acp`. Il buffer è di Emacs, in sola
-lettura: ci si cerca e ci si muove come in ogni altro. `RET` apre sotto la sessione un buffer in cui scrivere, quante righe si vuole,
-e `C-c C-c` lo dice all'agente (`C-c C-k` lo lascia; `s` dice una riga dal minibuffer); `y`, `a` e `n` gli rispondono quando chiede
-un permesso; `d` mostra le modifiche del turno come un diff (con `C-u`, di tutta la sessione);
-`C-c C-c` ferma il turno.
+lettura: ci si cerca e ci si muove come in ogni altro, e i suoi tasti sono comandi.
+
+| Tasto       | Che cosa                                                                 |
+|-------------|--------------------------------------------------------------------------|
+| `RET`       | apre sotto un buffer in cui scrivere: `C-c C-c` lo dice, `C-c C-k` lo lascia |
+| `s`         | dice una riga, dal minibuffer                                            |
+| `y` `a` `n` | rispondono a un permesso: sì, sì sempre (se l'agente lo offre), no       |
+| `m`         | sceglie la modalità dell'agente, fra quelle che dà                       |
+| `d`         | le modifiche del turno, come un diff; con `C-u`, di tutta la sessione    |
+| `o`         | dà un obiettivo alla sessione                                            |
+| `C-c C-c`   | ferma il turno                                                           |
 
 ```
 > che cosa fa questo progetto?
@@ -160,50 +171,47 @@ Dispone tessere su un frame di Emacs.
 > aggiungi una riga al README
 
 [Edit] {"file_path":"README.md","old_string":"…"}
-  ? Edit asks leave: y, or n
+  ? Edit asks leave: y, a for always, or n
   = yes
   + README.md
 ```
 
-Quando l'agente ha bisogno di un permesso lo chiede lì: la tessera passa a `!`, Emacs lo dice,
-`C-c p n` ti ci porta, e `y` o `n` rispondono, per quella volta. Se l'agente offre «sempre»
-la riga lo dice (`y, a for always, or n`), e `a` lo sceglie: per quanto e per che cosa valga lo
-decide l'agente. Claude Code non lo offre per ogni comando. Che cosa ha bisogno di un
-permesso lo decide l'agente, con le sue regole, le tue impostazioni e la sua modalità: Ponteggio
-chiede a te ciò che gli viene chiesto. Nella modalità «auto», con cui Claude Code e Qwen Code
-partono se le tue impostazioni non dicono altro, non chiedono niente.
+Un turno alla volta: mentre l'agente lavora si può scrivere nel buffer, e lo si dice quando ha
+finito.
 
-Una sessione ha l'id che le dà l'agente, e `C-c p G` la riprende nello stesso buffer quando
-l'agente è uscito.
+**I permessi.** Che cosa ha bisogno di un permesso lo decide l'agente, con le sue regole, le tue
+impostazioni e la sua modalità: Ponteggio chiede a te ciò che gli viene chiesto. Quando lo chiede
+la tessera passa a `!`, Emacs lo dice, e `C-c p n` ti ci porta. «Sempre» vale quanto e per che cosa
+dice l'agente, e Claude Code non lo offre per ogni comando. Claude Code e Qwen Code partono nella
+modalità «auto», che non chiede niente: con `m` si sceglie quella che chiede (in Claude Code,
+`default`). La modalità non resta quando la sessione è ripresa.
 
-Con `o` si dà un obiettivo alla sessione, e la riga in cima al buffer dice quali sono e quali
-raggiunti. Ogni sessione riceve degli strumenti di Ponteggio, in MCP: `spaces`, i progetti,
-`open-space`, che apre lo spazio di un progetto, e `goals` e `goal-reached`, con cui l'agente
-legge gli obiettivi e dice quando uno è raggiunto (è la sua parola: `d` mostra che cosa ha fatto). Così un agente può guardare le tue issue, chiederti su quale
+**La ripresa.** Una sessione ha l'id che le dà l'agente, e `C-c p G` la riprende nello stesso
+buffer quando l'agente è uscito.
+
+**Gli obiettivi e gli strumenti.** Con `o` si dà un obiettivo alla sessione, e la riga in cima al
+buffer dice quali sono e quali raggiunti. Ogni sessione riceve degli strumenti di Ponteggio, in
+MCP: `spaces`, i progetti, `open-space`, che apre lo spazio di un progetto, e `goals` e
+`goal-reached`, con cui l'agente legge gli obiettivi e dice quando uno è raggiunto (è la sua
+parola: `d` mostra che cosa ha fatto). Così un agente può guardare le tue issue, chiederti su quale
 lavorare e aprirti lo spazio: basta chiederglielo. Serve che Emacs sia un server, e il pacchetto
 [`mcp-server-lib`](https://github.com/laurynas-biveinis/mcp-server-lib.el).
 
-Da sapere:
+## Da sapere
 
-- `claude-agent-acp` usa il login di Claude Code: l'abbonamento, se è quello. Se l'Emacs da cui
-  parte ha `ANTHROPIC_API_KEY` nell'ambiente, la sessione può usare quella chiave e non
-  l'abbonamento. Con
-  `(setopt ponteggio-garzone-environment '("ANTHROPIC_API_KEY"))` un garzone non la trova.
-- Più sessioni in parallelo consumano lo stesso limite del piano.
-- Il terminale di default è `term`, quello che Emacs ha, e disegna piano. Con il pacchetto
-  `vterm`: `(setopt ponteggio-garzone-terminal #'ponteggio-garzone-vterm)`. Per un altro (`eat`) si
-  dà una funzione come quella.
-- Dopo il tuo sì a un permesso la tessera resta `!` finché lo strumento non ha finito: Claude
-  Code dice quando chiede, non quando riceve.
-- La sessione è provata con `claude-agent-acp` 0.107.0 e l'abbonamento (un turno con un aiutante
-  e una modifica) e con Qwen Code 0.27.4 su un modello locale piccolo (un turno). Il resto
-  (permesso dato e negato, uscita, ripresa) con una controfigura che parla ACP. La ripresa (`session/load`) è
-  provata con i due agenti veri fuori da Ponteggio, con la stessa libreria.
+- `claude` e `claude-agent-acp` usano il login di Claude Code: l'abbonamento, se è quello. Se
+  l'Emacs da cui partono ha `ANTHROPIC_API_KEY` nell'ambiente, possono usare quella chiave e non
+  l'abbonamento: con `(setopt ponteggio-garzone-environment '("ANTHROPIC_API_KEY"))` non la
+  trovano.
+- Più agenti in parallelo consumano lo stesso limite del piano.
+- In un garzone, dopo il tuo sì a un permesso la tessera resta `!` finché lo strumento non ha
+  finito: Claude Code dice quando chiede, non quando riceve.
 - Gli aiutanti non sono di ACP: di chi è una chiamata lo dice Claude Code, in ciò che aggiunge al
   protocollo. Di Qwen Code non si vedono; il piano lo dà Qwen Code e non Claude Code.
-- Con `claude` vero (Claude Code 2.1.346) si è visto che parte nella tessera e che `!` arriva
-  quando chiede. Il resto (`*`, `~`, i tuoi hook accanto a questi) è provato con una sua
-  controfigura, che esegue gli hook come la documentazione dice che lui li esegue.
+- Che cosa è provato con gli agenti veri: un garzone con Claude Code 2.1.346 (parte, e `!` arriva);
+  una sessione con `claude-agent-acp` 0.107.0 (un aiutante, una modifica e la sua revisione, un
+  turno fermato, gli obiettivi, «sempre», le modalità) e con Qwen Code 0.27.4 su un modello locale
+  piccolo (un turno con due permessi). Il resto è provato con controfigure che parlano come loro.
 
 Che cosa l'abbonamento permette e che cosa no, e che cosa ne segue per i gradi successivi, è in
 [docs/design.org](docs/design.org#con-claude-code-e-labbonamento-max).

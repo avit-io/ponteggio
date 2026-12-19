@@ -106,10 +106,6 @@ not given.  It is the list (tile NAME COLUMNS WHAT)."
         (list 'tile name columns what)
       (signal 'wrong-type-argument (list 'ponteggio-tile name columns what)))))
 
-(defun ponteggio-tile-named (name tiles)
-  "Those of TILES that are named NAME: one, or none."
-  (seq-filter (pcase-lambda (`(tile ,its . ,_)) (equal its name)) tiles))
-
 ;;;; Layouts
 
 (sinopia-defdata ponteggio-layout

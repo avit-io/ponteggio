@@ -26,6 +26,7 @@ Nel buffer della sessione:
 | =a=        | glielo dai sempre, se l'agente lo offre             |
 | =n=        | glielo neghi                                        |
 | =d=        | le modifiche del turno, come diff; =C-u d=: tutte    |
+| =m=        | scegli la modalità dell'agente, fra quelle che dà   |
 | =o=        | dai un obiettivo alla sessione                       |
 | =C-c C-c=  | fermi il turno: ciò che chiedeva ha un no           |
 
@@ -61,7 +62,12 @@ decide l'agente; Claude Code non lo offre per ogni comando. Che cosa ha bisogno 
 le sue regole, le tue impostazioni e la sua modalità: Ponteggio ti
 chiede ciò che gli viene chiesto, e non decide niente. Nella modalità
 «auto», con cui Claude Code e Qwen Code partono se le tue impostazioni
-non dicono altro, non chiedono niente.
+non dicono altro, non chiedono niente: con =m= scegli quella che chiede
+(in Claude Code, =default=). La modalità non resta quando la sessione è
+ripresa.
+
+Un turno alla volta: mentre l'agente lavora puoi scrivere nel buffer
+che =RET= apre, e dirlo quando ha finito.
 
 Un altro agente che parla ACP è un'altra voce, con il suo comando:
 

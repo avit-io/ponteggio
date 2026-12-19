@@ -27,6 +27,7 @@ Nel buffer di una sessione:
 | =a=        | =ponteggio-sessione-always= | lo dai sempre, se è offerto |
 | =n=        | =ponteggio-sessione-no=  | lo neghi                       |
 | =d=        | =ponteggio-sessione-review= | le modifiche del turno, diff |
+| =m=        | =ponteggio-sessione-set-mode= | la modalità dell'agente  |
 | =o=        | =ponteggio-sessione-goal=   | un obiettivo della sessione  |
 | =C-c C-c=  | =ponteggio-sessione-stop= | fermi il turno                |
 

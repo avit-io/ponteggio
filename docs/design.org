@@ -285,8 +285,8 @@ pontata porta il segno di ognuno, e =ponteggio-next= va alla prossima
 tessera che aspetta, come Emacs va a un buffer: dove si vede, o nella
 finestra in cui si è. Le altre restano come sono.
 
-Le leggi. Degli eventi: quelle della scheda, e le due del codec (andata
-e ritorno, assestamento). Del passo:
+Le leggi. Degli eventi, le due del codec (andata e ritorno,
+assestamento). Del passo:
 
 - dà sempre uno stato
 - lo dice l'evento: tolte le notifiche, ciò che c'era prima non conta
@@ -437,10 +437,25 @@ Le decisioni, una per problema.
   dipendono dal piano, che non tutti gli agenti danno. «Raggiunto» è la
   parola dell'agente: la verifica è la revisione.
 
-Le leggi: quelle della scheda degli eventi; la risposta a pezzi; e da
-capo a fondo una controfigura (=test/sessione/agent.sh=) che parla ACP:
-comincia e riprende una sessione, racconta, chiede un permesso, fa una
-richiesta che l'editor non conosce.
+Le leggi, su sequenze generate di eventi di ogni tipo (un test controlla
+che il generatore li abbia tutti, così un evento nuovo non resta fuori):
+
+- aspetta quando qualcosa è chiesto e non ha risposta, e solo allora
+- non è ferma finché un aiutante mandato non è tornato
+- un turno va da ciò che dici alla sua fine, o a quella dell'agente: uno
+  alla volta
+- ogni evento si mostra come testo, qualunque cosa sia venuta prima
+- gli obiettivi sono tanti quanti ne dai, e mai più raggiunti di quanti
+  l'agente ne ha detti
+- una risposta a pezzi si legge come intera
+- la patch di una modifica, applicata al testo vecchio, dà il nuovo
+- il riassunto di un testo è una riga
+
+Le leggi delle schede (=sinopia-card-laws=) non ci sono: provano ciò che
+=sinopia-defdata= genera, e le prova Sinopia. E da capo a fondo una
+controfigura (=test/sessione/agent.sh=) che parla ACP: comincia e
+riprende una sessione, dà le sue modalità, racconta, chiede un permesso,
+fa una richiesta che l'editor non conosce.
 
 ** Gli spazi: una pontata per tab
 
