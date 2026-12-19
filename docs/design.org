@@ -332,7 +332,10 @@ Emacs non sa che cosa dica. Una sessione è lo stesso agente lanciato
 senza terminale. Gli si parla in ACP, l'Agent Client Protocol: JSON-RPC
 su stdin e stdout, con cui gli agenti parlano agli editor che li
 ospitano. Il buffer è di Emacs, in sola lettura, e ciò che contiene è
-testo in cui si cerca e ci si muove. =RET= dice qualcosa all'agente; =y=,
+testo in cui si cerca e ci si muove. =RET= apre un buffer in cui
+scrivere ciò che gli si dice, come il messaggio di un commit, e =C-c C-c=
+glielo dice: non si scrive in fondo alla sessione, come in un comint,
+perché lì i tasti sono comandi e non lettere. =y=,
 =a= e =n= gli rispondono quando chiede un permesso.
 
 Le decisioni, una per problema.
@@ -610,8 +613,7 @@ non una promessa.
   strumento: a un'altra richiesta nessuno risponde, e l'agente può
   restare ad aspettarla. Quanto aspetti una risposta non è stato
   guardato.
-- In una sessione ciò che si dice è una riga, letta nel minibuffer. Ciò che uno
-  strumento riceve e dà si legge in una riga sola.
+- Ciò che uno strumento riceve e dà si legge in una riga sola.
 - Riprendere una sessione non ne rilegge la storia: nel buffer c'è ciò
   che si è letto lì, e un buffer ucciso l'ha perso. L'agente la ricorda.
 - La sessione di Qwen Code è provata su un modello locale piccolo, un

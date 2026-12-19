@@ -20,7 +20,8 @@ l'abbonamento), e per Qwen Code, con =qwen --acp=.
 
 Nel buffer della sessione:
 
-| =RET=, =s= | dici qualcosa all'agente: una riga, nel minibuffer |
+| =RET=      | scrivi all'agente, in un buffer sotto la sessione  |
+| =s=        | gli dici una riga, nel minibuffer                   |
 | =y=        | gli dai il permesso che chiede, per questa volta    |
 | =a=        | glielo dai sempre, se l'agente lo offre             |
 | =n=        | glielo neghi                                        |
@@ -129,7 +130,6 @@ progetto.
 
 * Che cosa non c'è
 
-- Ciò che dici è una riga sola.
 - Ciò che uno strumento riceve e dà si legge in una riga.
 
 Il capitolo dopo: [[file:07-tasti.org][tasti e opzioni]].

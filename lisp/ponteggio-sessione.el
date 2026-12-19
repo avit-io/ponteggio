@@ -497,9 +497,10 @@ turns, is not read twice."
 ;;;; The effect
 
 (defvar-keymap ponteggio-sessione-mode-map
-  :doc "The keys of a session: RET, or s, says something; y, a and n answer a request;
+  :doc "The keys of a session: RET writes something to say, s says a line; y, a and n
+answer a request;
 d shows the changes of the turn; o sets a goal; C-c C-c stops the turn."
-  "RET" #'ponteggio-sessione-say
+  "RET" #'ponteggio-sessione-write
   "s" #'ponteggio-sessione-say
   "y" #'ponteggio-sessione-yes
   "n" #'ponteggio-sessione-no
@@ -510,7 +511,8 @@ d shows the changes of the turn; o sets a goal; C-c C-c stops the turn."
 
 (define-derived-mode ponteggio-sessione-mode special-mode "Sessione"
   "The mode of a session: what the agent and you have said, to read.
-One does not write in it: \\[ponteggio-sessione-say] says something, and
+One does not write in it: \\[ponteggio-sessione-write] writes what to say in a buffer
+of its own, \\[ponteggio-sessione-say] says a line, and
 \\[ponteggio-sessione-yes] or \\[ponteggio-sessione-no] answers when leave is asked,
 and \\[ponteggio-sessione-stop] stops the turn."
   (setq-local truncate-lines nil)
@@ -533,6 +535,48 @@ The buffer says what it is, as `ponteggio-pontata-read' reads it."
         (ponteggio-sessione-run buffer)
       (error (kill-buffer buffer)
              (signal (car failure) (cdr failure))))))
+
+(defvar-local ponteggio-sessione-to nil
+  "The buffer of the session what one writes here is said to.")
+
+(defvar-keymap ponteggio-sessione-write-mode-map
+  :doc "The keys of what one writes to a session: C-c C-c says it, C-c C-k leaves it."
+  "C-c C-c" #'ponteggio-sessione-send
+  "C-c C-k" #'ponteggio-sessione-leave)
+
+(define-derived-mode ponteggio-sessione-write-mode text-mode "Scrivi"
+  "The mode of what one writes to a session, as many lines as one wants.
+\\[ponteggio-sessione-send] says it, \\[ponteggio-sessione-leave] leaves it."
+  (setq-local header-line-format
+              (substitute-command-keys
+               "\\<ponteggio-sessione-write-mode-map>\\[ponteggio-sessione-send] says it, \\[ponteggio-sessione-leave] leaves it")))
+
+(defun ponteggio-sessione-write ()
+  "Write what to say to the session one is on, in a buffer below it.
+What was written and not said is still there."
+  (interactive nil ponteggio-sessione-mode)
+  (let ((session (current-buffer))
+        (buffer (get-buffer-create (format "*say: %s*" (buffer-name)))))
+    (with-current-buffer buffer
+      (unless (derived-mode-p 'ponteggio-sessione-write-mode) (ponteggio-sessione-write-mode))
+      (setq-local ponteggio-sessione-to session))
+    (pop-to-buffer buffer '((display-buffer-reuse-window display-buffer-below-selected)
+                            (window-height . 8)))))
+
+(defun ponteggio-sessione-send ()
+  "Say what is written here to its session, and close it.
+If it cannot be said, it stays, so that nothing written is lost."
+  (interactive nil ponteggio-sessione-write-mode)
+  (let ((text (string-trim (buffer-string)))
+        (session ponteggio-sessione-to))
+    (unless (buffer-live-p session) (user-error "The session is no more"))
+    (with-current-buffer session (ponteggio-sessione-say text))
+    (ponteggio-sessione-leave)))
+
+(defun ponteggio-sessione-leave ()
+  "Close what one writes here, unsaid."
+  (interactive nil ponteggio-sessione-write-mode)
+  (quit-window t))
 
 (defun ponteggio-sessione-say (text)
   "Say TEXT to the agent of the session one is on."
