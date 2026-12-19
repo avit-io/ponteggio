@@ -1260,6 +1260,20 @@ tried together."
                              (ponteggio-test--shown (list (ponteggio-told-reply whole)
                                                           (ponteggio-told-done t)))))))))
 
+(ert-deftest ponteggio-sessione-a-turn-begins-where-you-speak ()
+  "The changes of the last turn are from what you said last: a quote is not that."
+  (with-temp-buffer
+    (ponteggio-sessione-mode)
+    (let ((tell (lambda (&rest events)
+                  (seq-do (lambda (event) (ponteggio-sessione-event (current-buffer) event))
+                          events))))
+      (funcall tell '(said "x") '(change "a" "pa") '(reply "> a quote\n> of a reply\n")
+               '(change "b" "pb") '(done t))
+      (should (equal (ponteggio-sessione-changes (current-buffer)) '("pa" "pb")))
+      (funcall tell '(said "y") '(change "c" "pc") '(done t))
+      (should (equal (ponteggio-sessione-changes (current-buffer)) '("pc")))
+      (should (equal (ponteggio-sessione-changes (current-buffer) t) '("pa" "pb" "pc"))))))
+
 (ert-deftest ponteggio-sessione-patch-is-the-lines-that-changed ()
   "The diff of a change: the lines that changed, and three around them."
   (let ((patch (lambda (old new)

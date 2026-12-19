@@ -238,8 +238,9 @@ Senza Nix bastano le due `lisp/` nel `load-path`.
 | 1     | la pontata: tessere, disposizione, riserva             | qui              |
 | 2     | il garzone e la spia: chi lavora e chi aspetta, dagli hook | qui          |
 | 3     | la sessione: eventi invece di un terminale             | qui              |
-| 4     | i permessi: rispondere dalla tessera                   | qui, per le sessioni |
-| 4     | i permessi come effetti di Sinopia; la revisione       | disegnato        |
+| 4     | rispondere ai permessi dalla tessera; fermare un turno; rivederne le modifiche | qui, per le sessioni |
+| 4     | i permessi come effetti di Sinopia; la revisione su un worktree | disegnato |
+| –     | gli strumenti e gli obiettivi: l'agente che lavora su Ponteggio | qui, per le sessioni |
 | 5     | il ciclo in casa                                       | solo con chiave API |
 
 ## I parenti

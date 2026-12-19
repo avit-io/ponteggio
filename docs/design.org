@@ -560,8 +560,9 @@ costruttore), cioè regole di Ponteggio su che cosa passa senza chiedere;
 |     4 | *i permessi*: le richieste come effetti; revisione su worktree  | ciò che cambia il mondo si riconosce dal costruttore | approvare dalla tessera                |
 |     5 | *il ciclo in casa*: gli strumenti come piani di Sinopia         | un eliminatore che non blocca                      | solo con chiave API, o modelli locali   |
 
-I gradi 1, 2 e 3 sono in questo repository, e del 4 la risposta ai permessi. Gli altri sono il disegno, non
-una promessa.
+I gradi 1, 2 e 3 sono in questo repository, e del 4 la risposta ai permessi, fermare un turno e
+rivederne le modifiche; e, fuori dai gradi, gli strumenti e gli obiettivi. Gli altri sono il disegno,
+non una promessa.
 
 * Limiti
 
