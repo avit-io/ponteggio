@@ -52,7 +52,14 @@
 ;; was not given leave to use TOOL.  Note: a line of the agent that is not an event, such as an
 ;; error it prints.  Ask: it asks leave to use TOOL with INPUT, and ID is what the answer says.
 ;; Answered: your answer to the request ID, yes or no.  Done: the turn has ended, well or not.
-;; End: the process is no more.
+;; End: the process is no more.  Change: FILE was changed, and PATCH says how, a unified diff.
+;; Helper: the agent sent a helper, ID, to do WHAT, and it works on its own.  Aside: EVENT
+;; happened to the helper ID, not to the agent.  Helped: the helper ID is back, well or not,
+;; and TEXT is what it says.
+;;
+;; This is the one language of a session: whichever agent it is, what it says is read into
+;; these, and the rest of Ponteggio knows no other.  Not every agent says all of them: what
+;; one can say is among its handles, and `ponteggio-sessione-tells' gives it.
 (sinopia-defdata ponteggio-told
   (ready id)
   (said text)
@@ -64,7 +71,11 @@
   (ask id tool input)
   (answered id yes)
   (done ok)
-  (end))
+  (end)
+  (change file patch)
+  (helper id what)
+  (aside id event)
+  (helped id ok text))
 
 (defun ponteggio-sessione--brief (text)
   "The first line of TEXT, and of that what fits in a line one reads."
@@ -87,7 +98,17 @@ The buffer of a session is its events, shown one after the other."
     (`(ask ,_ ,tool ,_) (format "  ? %s asks leave: y, or n\n" tool))
     (`(answered ,_ ,yes) (if yes "  = yes\n" "  ! no\n"))
     (`(done ,ok) (if ok "" "\n! the turn failed\n"))
-    (`(end) "\n~ the session has ended\n")))
+    (`(end) "\n~ the session has ended\n")
+    (`(change ,file ,_) (format "  + %s\n" file))
+    (`(helper ,_ ,what) (format "\n[helper] %s\n" what))
+    (`(aside ,_ ,inner)
+     (let ((text (string-trim (ponteggio-sessione-show inner))))
+       (if (string-empty-p text)
+           ""
+         (concat (mapconcat (lambda (line) (concat "  | " line)) (split-string text "\n") "\n")
+                 "\n"))))
+    (`(helped ,_ ,ok ,text)
+     (format "  %s helper: %s\n" (if ok "=" "!") (ponteggio-sessione--brief text)))))
 
 (defun ponteggio-sessione-step (state event)
   "The state of a session that was in STATE, after EVENT.
@@ -98,29 +119,39 @@ This is the state when nothing else is asked: `ponteggio-sessione-after' knows
 what is."
   (pcase-exhaustive event
     ((or `(ready ,_) `(note ,_)) state)
-    ((or `(said ,_) `(reply ,_) `(use ,_ ,_) `(result ,_ ,_) `(denied ,_ ,_) `(answered ,_ ,_))
+    ((or `(said ,_) `(reply ,_) `(use ,_ ,_) `(result ,_ ,_) `(denied ,_ ,_) `(answered ,_ ,_)
+         `(change ,_ ,_) `(helper ,_ ,_) `(aside ,_ ,_) `(helped ,_ ,_ ,_))
      (ponteggio-state-working))
     (`(ask ,_ ,tool ,_) (ponteggio-state-waiting tool))
     (`(done ,_) (ponteggio-state-idle))
     (`(end) (ponteggio-state-gone))))
 
 (defun ponteggio-sessione-after (session event)
-  "SESSION after EVENT: both are (STATE . ASKS).
-STATE is the state of the tile, and ASKS what is asked and not answered: the
-requests for leave, in the order they came.  A request joins them,
-an answer takes its own away, and the end of the turn or of the process takes
-them all.  While something is asked the session waits, for the first; when
-nothing is, the state is what `ponteggio-sessione-step' says."
-  (pcase-let* ((`(,state . ,asks) session)
+  "SESSION after EVENT: both are (STATE . PENDING).
+STATE is the state of the tile, and PENDING what has begun and not ended, in
+the order it came: the requests for leave, and the helpers at work.  A request
+or a helper joins them; an answer, or a helper back, takes its own away.  The
+end of the turn takes the requests, and the end of the process takes all.
+While something is asked the session waits, for the first; while a helper
+works, it works, even if the turn has ended; otherwise the state is what
+`ponteggio-sessione-step' says."
+  (pcase-let* ((`(,state . ,pending) session)
+               (gone (lambda (tag id)
+                       (seq-remove (lambda (begun) (equal (seq-take begun 2) (list tag id)))
+                                   pending)))
                (left (pcase event
-                       (`(ask . ,_) (append asks (list event)))
-                       (`(answered ,id ,_)
-                        (seq-remove (pcase-lambda (`(ask ,asked . ,_)) (equal asked id)) asks))
-                       ((or `(done ,_) `(end)) nil)
-                       (_ asks))))
-    (cons (pcase left
-            (`((ask ,_ ,tool ,_) . ,_) (ponteggio-state-waiting tool))
-            (_ (ponteggio-sessione-step state event)))
+                       ((or `(ask . ,_) `(helper . ,_)) (append pending (list event)))
+                       (`(answered ,id ,_) (funcall gone 'ask id))
+                       (`(helped ,id . ,_) (funcall gone 'helper id))
+                       (`(done ,_) (seq-filter (lambda (begun) (eq (car begun) 'helper)) pending))
+                       (`(end) nil)
+                       (_ pending)))
+               (after (ponteggio-sessione-step state event)))
+    (cons (pcase (seq-find (lambda (begun) (eq (car begun) 'ask)) left)
+            (`(ask ,_ ,tool ,_) (ponteggio-state-waiting tool))
+            (_ (if (and (eq (car after) 'idle) (assq 'helper left))
+                   (ponteggio-state-working)
+                 after)))
           left)))
 
 ;;;; Lines
@@ -149,8 +180,39 @@ is asked on the same lines, of whoever started it."
   "VALUE if it is a string, and the empty string if it is not."
   (if (stringp value) value ""))
 
+(defun ponteggio-sessione--patch (result)
+  "What a tool that changed a file tells of it, RESULT: a unified diff, or nil.
+RESULT is its tool_use_result: the hunks it already has, or the whole content of
+a file it created."
+  (let ((file (alist-get 'filePath result))
+        (hunks (alist-get 'structuredPatch result))
+        (content (alist-get 'content result)))
+    (and (stringp file)
+         (let ((body (cond ((and (vectorp hunks) (> (length hunks) 0))
+                            (mapconcat
+                             (lambda (hunk)
+                               (format "@@ -%s,%s +%s,%s @@\n%s\n"
+                                       (alist-get 'oldStart hunk) (alist-get 'oldLines hunk)
+                                       (alist-get 'newStart hunk) (alist-get 'newLines hunk)
+                                       (mapconcat #'identity (alist-get 'lines hunk) "\n")))
+                             hunks ""))
+                           ((and (equal (alist-get 'type result) "create") (stringp content))
+                            (let ((lines (split-string (string-remove-suffix "\n" content) "\n")))
+                              (format "@@ -0,0 +1,%d @@\n%s\n" (length lines)
+                                      (mapconcat (lambda (line) (concat "+" line)) lines "\n")))))))
+           (and body (format "--- %s\n+++ %s\n%s" file file body))))))
+
 (defun ponteggio-sessione--claude-events (object)
-  "The events that OBJECT says, a line of Claude Code read as JSON."
+  "The events that OBJECT says, a line of Claude Code read as JSON.
+A line of a helper says events of the helper: each is aside."
+  (let ((events (ponteggio-sessione--claude-own object))
+        (helper (alist-get 'parent_tool_use_id object)))
+    (if (stringp helper)
+        (seq-map (lambda (event) (ponteggio-told-aside helper event)) events)
+      events)))
+
+(defun ponteggio-sessione--claude-own (object)
+  "The events that OBJECT says, a line of Claude Code as JSON, whoever says them."
   ;; A message is an object with parts, but where leave is denied it is a string.
   (let ((blocks (let ((message (alist-get 'message object)))
                   (and (listp message) (alist-get 'content message)))))
@@ -165,6 +227,15 @@ is asked on the same lines, of whoever started it."
                      (ponteggio-sessione--text (alist-get 'request_id object))
                      (ponteggio-sessione--text (alist-get 'tool_name request))
                      (json-serialize (alist-get 'input request)))))))
+      (`("system" "task_started")
+       (list (ponteggio-told-helper
+              (ponteggio-sessione--text (alist-get 'tool_use_id object))
+              (ponteggio-sessione--text (alist-get 'description object)))))
+      (`("system" "task_notification")
+       (list (ponteggio-told-helped
+              (ponteggio-sessione--text (alist-get 'tool_use_id object))
+              (equal (alist-get 'status object) "completed")
+              (ponteggio-sessione--text (alist-get 'summary object)))))
       (`("system" "permission_denied")
        (list (ponteggio-told-denied
               (ponteggio-sessione--text (alist-get 'tool_name object))
@@ -180,7 +251,8 @@ is asked on the same lines, of whoever started it."
                                (json-serialize (alist-get 'input block)))))))
         (and (vectorp blocks) blocks)))
       (`("user" ,_)
-       (seq-mapcat
+       (append
+        (seq-mapcat
         (lambda (block)
           (pcase (alist-get 'type block)
             ("tool_result"
@@ -192,7 +264,10 @@ is asked on the same lines, of whoever started it."
                                        (ponteggio-sessione--text (alist-get 'text part)))
                                      content "\n")
                         (ponteggio-sessione--text content))))))))
-        (and (vectorp blocks) blocks)))
+        (and (vectorp blocks) blocks))
+        (let* ((result (alist-get 'tool_use_result object))
+               (patch (and (listp result) (ponteggio-sessione--patch result))))
+          (and patch (list (ponteggio-told-change (alist-get 'filePath result) patch))))))
       (`("result" ,_)
        (list (ponteggio-told-done (not (eq (alist-get 'is_error object) t))))))))
 
@@ -227,20 +302,33 @@ with leave, it is what it is given."
                                                                          :object-type 'alist)))
                                  '((behavior . "deny") (message . "The user said no.")))))))))
 
+(defun ponteggio-sessione-claude-tells ()
+  "What Claude Code tells, of `ponteggio-told': all but a plan, which it has not."
+  '(ready said reply use result denied note ask answered done end change helper aside helped))
+
 (defconst ponteggio-sessione-claude
   (list 'session #'ponteggio-sessione-claude-start #'ponteggio-sessione-claude-read
-        #'ponteggio-sessione-claude-write #'ponteggio-sessione-claude-answer)
-  "The handles of a session of Claude Code: (session START READ WRITE ANSWER).
+        #'ponteggio-sessione-claude-write #'ponteggio-sessione-claude-answer
+        #'ponteggio-sessione-claude-tells)
+  "The handles of a session of Claude Code.
+They are (session START READ WRITE ANSWER TELLS).
 START takes the command, an id and whether to take it up again, and gives
 \(ARGUMENTS . ENVIRONMENT).  READ takes a line and gives its events.  WRITE
 takes a message of yours and gives the line that says it.  ANSWER takes the id
 of a request for leave, what the tool was to be given and whether leave is
-given, and gives the line that says so.")
+given, and gives the line that says so.  TELLS gives the tags of the events
+READ can give: what a view of the session can count on.")
+
+(defun ponteggio-sessione-tells (what)
+  "The tags of `ponteggio-told' the agent of WHAT can tell, a tile of a session.
+Nil for a tile that is no session, or whose agent does not say."
+  (pcase (and (eq (car-safe what) 'sessione) (ponteggio-garzone--agent what))
+    (`(agent ,_ ,_ ,_ (session ,_ ,_ ,_ ,_ ,tells)) (funcall tells))))
 
 ;;;; The way in
 
-(defvar-local ponteggio-sessione-asks nil
-  "What the agent of this session asks and is not answered: its requests, in order.")
+(defvar-local ponteggio-sessione-pending nil
+  "What has begun in this session and not ended: requests and helpers, in order.")
 
 (defun ponteggio-sessione-event (buffer event)
   "Take EVENT, a `ponteggio-told', for the session in BUFFER.
@@ -255,9 +343,9 @@ that was at the end stays at the end.  When it begins to wait, it is said."
             (inhibit-read-only t))
         (pcase-let* ((before (or ponteggio-tile-state (ponteggio-state-idle)))
                      (`(,after . ,asks)
-                      (ponteggio-sessione-after (cons before ponteggio-sessione-asks) event)))
+                      (ponteggio-sessione-after (cons before ponteggio-sessione-pending) event)))
           (setq-local ponteggio-tile-state after)
-          (setq-local ponteggio-sessione-asks asks)
+          (setq-local ponteggio-sessione-pending asks)
           (when (and (eq (car after) 'waiting) (not (eq (car before) 'waiting)))
             (message "%s waits for you: y, or n" (buffer-name buffer))))
         (sinopia-edit-apply (sinopia-edit (point-max) (point-max)
@@ -325,7 +413,7 @@ the session is taken up again, and what was read stays; otherwise it is new."
                                  :sentinel #'ponteggio-sessione--sentinel)
                    'ponteggio-session session)
       (setq-local ponteggio-tile-state (ponteggio-state-idle))
-      (setq-local ponteggio-sessione-asks nil)
+      (setq-local ponteggio-sessione-pending nil)
       (force-mode-line-update t)
       buffer)))
 
@@ -356,7 +444,8 @@ The buffer says what it is, as `ponteggio-pontata-read' reads it."
 
 (defun ponteggio-sessione--answer (yes)
   "Answer the first thing the agent of the session one is on asks: YES, or no."
-  (pcase (list (get-buffer-process (current-buffer)) (car ponteggio-sessione-asks))
+  (pcase (list (get-buffer-process (current-buffer))
+               (seq-find (lambda (begun) (eq (car begun) 'ask)) ponteggio-sessione-pending))
     (`(,(and process (pred processp)) (ask ,id ,_ ,input))
      (pcase-let ((`(session ,_ ,_ ,_ ,answer) (process-get process 'ponteggio-session)))
        (process-send-string process (concat (funcall answer id input yes) "\n"))

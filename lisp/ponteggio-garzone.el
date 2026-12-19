@@ -56,6 +56,7 @@
 (declare-function ponteggio-sessione-claude-read "ponteggio-sessione")
 (declare-function ponteggio-sessione-claude-write "ponteggio-sessione")
 (declare-function ponteggio-sessione-claude-answer "ponteggio-sessione")
+(declare-function ponteggio-sessione-claude-tells "ponteggio-sessione")
 
 (defcustom ponteggio-garzone-environment nil
   "What to change in the environment of the agent, a list of strings.
@@ -275,7 +276,8 @@ Emacs; nothing is written in the files of Qwen Code."
                                        (list 'session #'ponteggio-sessione-claude-start
                                              #'ponteggio-sessione-claude-read
                                              #'ponteggio-sessione-claude-write
-                                             #'ponteggio-sessione-claude-answer)))
+                                             #'ponteggio-sessione-claude-answer
+                                             #'ponteggio-sessione-claude-tells)))
         (cons 'qwen (ponteggio-agent '("qwen") #'ponteggio-agent-qwen-launch
                                      ponteggio-event-codec))
         ;; The agent that is not there: a shell, which tells nothing and is given nothing.

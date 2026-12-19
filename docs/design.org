@@ -307,15 +307,21 @@ Told    = (ready id) | (said testo) | (reply testo) | (use strumento input)
         | (result bene testo) | (denied strumento messaggio) | (note testo)
         | (ask id strumento input) | (answered id sì)
         | (done bene) | (end)
-Session = (session avvio leggi scrivi rispondi)   ; le maniglie, nell'agente
+        | (change file patch)            ; un file cambiato: un diff unificato
+        | (helper id cosa)               ; l'agente manda un aiutante
+        | (aside id Told)                ; ciò che succede all'aiutante id
+        | (helped id bene testo)         ; l'aiutante è tornato, e che cosa dice
+Session = (session avvio leggi scrivi rispondi dice)   ; le maniglie, nell'agente
         ; avvio    : comando × id × di-nuovo → (argomenti . ambiente)
         ; leggi    : riga → List Told
         ; scrivi   : testo → riga
         ; rispondi : id × input × sì → riga
+        ; dice     : → List tag           ; quali Told sa dire leggi
 
 ponteggio-sessione-show    : Told → String          ; ciò che si legge di un evento
 ponteggio-sessione-step    : State × Told → State   ; pura
-ponteggio-sessione-after   : (State . chiesto) × Told → (State . chiesto)   ; pura
+ponteggio-sessione-after   : (State . aperto) × Told → (State . aperto)   ; pura
+ponteggio-sessione-tells   : What → List tag    ; che cosa sa dire l'agente di una sessione
 ponteggio-sessione-lines   : resto × pezzo → (righe . resto)   ; pura
 ponteggio-sessione-event   : buffer × Told → effetto  ; l'unico ingresso
 ponteggio-sessione-open    : nome × What → buffer
@@ -374,13 +380,24 @@ Le decisioni, una per problema.
   che cambia il mondo, con =sinopia-effect=) sarebbe una seconda
   politica sopra la prima: si scrive quando rispondere a mano stanca,
   non prima.
-- *Ciò che è chiesto è stato, ed è una lista.* Un agente può chiedere
+- *Ciò che è aperto è stato, ed è una lista.* Un agente può chiedere
   più cose insieme, e si risponde alla prima. La sessione aspetta
   finché qualcosa è chiesto e non risposto, e solo allora: è una legge,
-  di =ponteggio-sessione-after=. La fine del turno o del processo porta
-  via ciò che era chiesto. È il solo stato che una sessione tiene oltre
-  al testo e allo =State=: l'id e l'input di una richiesta servono per
-  rispondere, e nel testo non ci sono.
+  di =ponteggio-sessione-after=. La fine del turno porta via ciò che era
+  chiesto, quella del processo tutto. Anche un aiutante al lavoro è
+  aperto: finché non torna la sessione lavora, anche se il turno è
+  finito (Claude Code, quando un aiutante torna, comincia da sé un altro
+  turno). Anche questa è una legge. È il solo stato che una sessione
+  tiene oltre al testo e allo =State=: l'id e l'input di una richiesta
+  servono per rispondere, e nel testo non ci sono.
+- *Una lingua sola, e chi la parla.* =ponteggio-told= è la lingua di
+  ogni sessione: l'adattatore di un agente (le sue maniglie) traduce ciò
+  che l'agente dice in quella, e il resto di Ponteggio non ne conosce
+  altre. Non ogni agente dice tutto: le maniglie dicono quali eventi
+  sanno dare (=ponteggio-sessione-tells=), e una vista che ne vuole uno
+  che l'agente non dice non c'è per quell'agente. Claude Code 2.1.346
+  dice le modifiche, con la patch già fatta, e gli aiutanti, con le loro
+  righe a parte; un piano no, non ha lo strumento.
 
 Le leggi: quelle della scheda degli eventi; le righe; e da capo a fondo
 una controfigura (=test/sessione/agent.sh=) che scrive le righe che

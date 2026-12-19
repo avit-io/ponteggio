@@ -36,7 +36,10 @@ Fatto.
 
 =>= è ciò che hai detto tu; =[...]= uno strumento e ciò che gli dà;
 =?= una richiesta di permesso; === ciò che è andato bene, =!= ciò che no;
-=#= una riga dell'agente che non è un evento, come un errore.
+=#= una riga dell'agente che non è un evento, come un errore; =+= un
+file cambiato; =[helper]= un aiutante che l'agente manda a lavorare da
+solo, =|= ciò che fa, e =helper:= ciò che riporta quando torna. Finché
+un aiutante non è tornato la sessione lavora, anche a turno finito.
 
 * I permessi
 
