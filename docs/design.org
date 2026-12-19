@@ -52,6 +52,7 @@ Tre affermazioni:
 | istantanea   | =snapshot=  | ciò che un comando può sapere del frame, come valore                      |
 | piano        | =plan=      | dall'istantanea alle tessere nel loro nuovo ordine                        |
 | spia         | la riga     | lo stato dei garzoni a colpo d'occhio: =[api* | web] docs!=               |
+| spazio       | =space=     | di chi sono le tessere: la radice di un progetto, o nessuna; un tab dice quale mostra |
 
 La pontata è la fascia d'affresco dipinta da un piano del ponteggio,
 come la giornata è quella dipinta in un giorno. Il garzone è quello di
@@ -73,7 +74,8 @@ What     = (buffer) | (garzone agente cartella) | (sessione agente cartella id)
 State    = (idle) | (working) | (waiting strumento) | (gone)
 Tile     = (tile nome colonne What)              ; nome: del suo buffer; colonne: le minime
 Layout   = (leaf nome colonne righe) | (row figli) | (stack figli)
-Snapshot = size, layout, tiles, selected, states ; valore, niente finestre dentro
+Snapshot = size, layout, tiles, selected, states, space, elsewhere
+                                                 ; valore, niente finestre dentro
 Plan     = Snapshot → (List Tile . nome)         ; l'ordine nuovo, e dove stare
 
 ponteggio-tile             : nome × colonne × [What] → Tile
@@ -96,7 +98,10 @@ ponteggio-pontata-first    : nome → Plan          ; quella tessera in testa, e
 ponteggio-pontata-last     : nome → Plan          ; quella tessera in coda
 ponteggio-pontata-next     : Plan                 ; dalla prossima che aspetta
 ponteggio-snapshot-waiting : Snapshot → List nome ; chi aspetta, da dopo quella su cui stai
-ponteggio-pontata-line     : Snapshot → String    ; "[api* | web] docs!, tests"
+ponteggio-pontata-line     : Snapshot → String    ; "[api* | web] docs!, tests · web!"
+ponteggio-space-name       : spazio → String      ; di una radice, l'ultima parte
+ponteggio-space-current    : → spazio             ; quello del tab su cui si sta
+ponteggio-space            : radice → effetto     ; al tab di quello spazio, o lo apre
 
 ponteggio-gen-size, -tiles : Gen
 ponteggio-gen-layout       : colonne × righe → Gen Layout
@@ -193,6 +198,8 @@ Dell'effetto, su un frame vero (quello del batch, a cui si dà una misura):
 | come sta chi ci lavora           | =ponteggio-tile-state=, del buffer    | =ponteggio-garzone-event=, e solo lei        |
 | come stanno quelle che si vedono | le finestre                           | =ponteggio-pontata-apply=                    |
 | l'ordine della riserva           | l'ordine dei buffer del frame         | =ponteggio-pontata-apply=, con =bury-buffer= |
+| di quale spazio è una tessera    | =ponteggio-tile-space=, del buffer    | =ponteggio-add=                              |
+| quale spazio mostra un tab       | un parametro del tab, =ponteggio-space= | =ponteggio-space=, quando lo apre          |
 
 =ponteggio-pontata-read= li legge tutti, e solo lei. I segni sul buffer
 non cambiano col suo modo. L'ordine dei buffer è per frame, e la barra
@@ -377,6 +384,34 @@ Le leggi: quelle della scheda degli eventi; le righe; e da capo a fondo
 una controfigura (=test/sessione/agent.sh=) che scrive le righe che
 scrive Claude Code, con le parti che una sessione non legge.
 
+** Gli spazi: una pontata per tab
+
+Una tessera è di uno spazio, e un tab dice quale spazio mostra. Uno
+spazio è la radice di un progetto, un valore; il nome del tab ne deriva,
+e si può cambiare senza perdere niente. Una pontata è le tessere dello
+spazio del tab su cui si sta: =ponteggio-pontata-read= legge quelle, e
+tutto il resto (disporre, applicare, i piani) non sa che gli spazi
+esistono. Le leggi di =arrange= sono quelle di prima.
+
+- *Senza tab niente cambia.* C'è uno spazio che è nessuno: un tab che non
+  dice niente mostra le tessere che non dicono niente. Chi non usa i tab
+  ha una pontata sola, come prima.
+- *Lo stato è dove Emacs lo tiene.* Lo spazio di una tessera è sul
+  buffer; quello di un tab è un parametro del tab, che la barra dei tab
+  conserva con la disposizione delle finestre e l'ordine dei buffer.
+  Ponteggio non tiene un elenco degli spazi.
+- *Una tessera è dello spazio in cui la si aggiunge.* Non della cartella
+  in cui lavora: aggiungerla altrove la sposta.
+- *I tab sono del frame.* Due terminali attaccati allo stesso Emacs hanno
+  ognuno i suoi tab; lo spazio è lo stesso, e ogni frame lo mostra nel
+  suo.
+- *Chi aspetta è di tutti gli spazi.* L'istantanea sa in quali altri
+  spazi qualcuno aspetta; la riga li nomina, e =ponteggio-next=, se qui
+  non aspetta nessuno, va in quello spazio e lì alla tessera. Non la
+  porta qui: una tessera resta dov'è.
+- *Chiudere un tab non chiude niente.* Le tessere restano del loro
+  spazio, e =ponteggio-space= le ritrova e le ridispone.
+
 * Con Claude Code e l'abbonamento Max
 
 DreamCoder ha un ciclo suo, e per questo (lo nota un commento
@@ -474,8 +509,10 @@ una promessa.
 
 * Limiti
 
-- Una pontata sola per tutto Emacs: le tessere sono di chi le legge. Una
-  tessera non dice ancora di quale pontata è.
+- Uno spazio si apre con un progetto, e mostra la sua cartella: un
+  terminale lì è un tasto dopo, non si apre da sé. Uno spazio ha un nome
+  solo per il tab: due progetti con la stessa ultima cartella hanno tab
+  con lo stesso nome, e restano due spazi.
 - Una tessera chiede solo colonne, e =arrange= fa solo una fila. Le
   disposizioni annidate si leggono e si applicano, ma nessuno le chiede.
 - Niente si ridispone da sé: né quando il frame cambia misura, né quando
@@ -538,12 +575,8 @@ una promessa.
 
 - Salvare e riaprire una pontata: i valori ci sono già.
 - Chi cede il posto per primo: un buffer prima di un garzone che aspetta.
-- Al posto di tmux, ciò che manca. Uno spazio per progetto: un tab,
-  con la sua pontata, e la tessera che dice di quale spazio è (la radice
-  del progetto, sul buffer; il nome del tab ne deriva). I tab sono del
-  frame: due terminali attaccati hanno ognuno i suoi. =ponteggio-next=
-  resta di tutti gli spazi, e porta nel tab della tessera. E mandare una
-  riga, o la regione, al terminale del progetto.
+- Al posto di tmux, ciò che manca: mandare una riga, o la regione, al
+  terminale del progetto.
 - Righe e pile in =arrange=, quando una tessera chiede anche righe.
 - Spostare una tessera accanto a un'altra, se ci sta: la legge c'è già,
   è «a ciascuna il suo».

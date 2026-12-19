@@ -56,6 +56,7 @@ terminale, dove gli altri tasti vanno a chi ci lavora.
 
 | Tasto     | Comando             | Che cosa fa                                                           |
 |-----------|---------------------|-----------------------------------------------------------------------|
+| `C-c p p` | `ponteggio-space` | va allo spazio di un progetto, un tab con le sue tessere, e lo apre se non c'è |
 | `C-c p t` | `ponteggio-terminal` | va al terminale del progetto, una shell come tessera, e lo apre se non c'è; col prefisso, un altro |
 | `C-c p g` | `ponteggio-garzone` | apre un terminale con l'agente in una cartella, come tessera, in testa; col prefisso chiede quale agente |
 | `C-c p S` | `ponteggio-sessione` | apre una sessione: l'agente senza terminale, in un buffer che si legge |
@@ -93,8 +94,13 @@ Ogni programma che si vuole in una tessera è un agente così:
 (push (cons 'top (ponteggio-agent '("htop") #'ponteggio-agent-plain-launch nil)) ponteggio-agents)
 ```
 
-Ciò che ancora manca per farne a meno del tutto è nel «Dopo» di [docs/design.org](docs/design.org):
-uno spazio per progetto, e mandare una riga al terminale. Se Emacs muore, muore tutto.
+Un progetto è uno spazio, come in tmux una sessione. `C-c p p` chiede quale progetto e va al suo
+tab, o lo apre sulla sua cartella. Ogni spazio ha le sue tessere: quelle che aggiungi lì. La riga
+mostra quelle dello spazio in cui sei, e nomina gli altri dove qualcuno aspetta (`[api] · web!`);
+`C-c p n` ti porta là. Senza tab niente cambia: c'è una pontata sola.
+
+Ciò che ancora manca per farne a meno del tutto è mandare una riga al terminale. Se Emacs muore,
+muore tutto.
 
 ## Con Claude Code
 
