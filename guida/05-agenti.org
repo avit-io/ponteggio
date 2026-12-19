@@ -14,6 +14,11 @@ quello di sempre, entra con il tuo account, e il terminale è suo.
 Senza dirgli altro l'agente è =claude=. Un altro progetto, un altro
 garzone; e nello stesso progetto quanti ne vuoi.
 
+L'agente ha l'ambiente che Emacs dà a un buffer della sua cartella,
+da qualunque buffer lo apri: se usi envrc, quello del suo =.envrc=, cioè
+gli strumenti del devShell del progetto. Lo stesso vale per una
+sessione.
+
 * Chi ti aspetta
 
 Quando lancia l'agente, Ponteggio gli dà degli /hook/: a ogni evento

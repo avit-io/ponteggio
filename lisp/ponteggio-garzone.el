@@ -324,12 +324,26 @@ WHAT is a garzone or a session; a buffer like any other has no agent."
         beside
       (or (executable-find "emacsclient") "emacsclient"))))
 
-(defun ponteggio-garzone--environment (token)
-  "The environment of a garzone that says TOKEN.
-It has what a hook needs to reach this Emacs, and what
-`ponteggio-garzone-environment' changes.  Where to find this Emacs is said only
-if it is a server; and then an emacsclient started in the terminal, as an
-editor is by a program, finds this Emacs too."
+(defun ponteggio-garzone-environment-of (directory)
+  "The environment Emacs gives a buffer in DIRECTORY, as a `process-environment'.
+It is the environment of an agent that works there: whatever gives one to the
+buffers of a directory, as envrc gives them that of its .envrc, gives it to the
+agent too, and Ponteggio need not know what it is."
+  ;; The modes of a buffer turn on when it has a major mode: so a buffer with none.
+  (let ((buffer (generate-new-buffer " *ponteggio-environment*")))
+    (unwind-protect
+        (with-current-buffer buffer
+          (setq-local default-directory (file-name-as-directory directory))
+          (fundamental-mode)
+          process-environment)
+      (kill-buffer buffer))))
+
+(defun ponteggio-garzone--environment (token directory)
+  "The environment of a garzone in DIRECTORY that says TOKEN.
+It is the environment of a buffer there, with what a hook needs to reach this
+Emacs, and what `ponteggio-garzone-environment' changes.  Where to find this
+Emacs is said only if it is a server; and then an emacsclient started in the
+terminal, as an editor is by a program, finds this Emacs too."
   (append ponteggio-garzone-environment
           (list (concat "PONTEGGIO_TILE=" token)
                 (concat "PONTEGGIO_EMACSCLIENT=" (ponteggio-garzone--client)))
@@ -339,7 +353,7 @@ editor is by a program, finds this Emacs too."
                                  (expand-file-name server-name server-auth-dir))
                        (concat "EMACS_SOCKET_NAME="
                                (expand-file-name server-name server-socket-dir)))))
-          process-environment))
+          (ponteggio-garzone-environment-of directory)))
 
 ;;;; The effect
 
@@ -392,10 +406,14 @@ be a server."
                      "Emacs is not a server, so the agent could not tell: M-x server-start")
                   (funcall launch command)))
                (token (format "%d-%s" (emacs-pid) (format-time-string "%s%N")))
-               (buffer (let ((default-directory (file-name-as-directory directory))
-                             (process-environment
-                              (append environment (ponteggio-garzone--environment token))))
-                         (funcall ponteggio-garzone-terminal name arguments))))
+               ;; From a buffer with no environment of its own: there a binding is of
+               ;; the environment every buffer has, and the terminal's buffer sees it.
+               (buffer (with-temp-buffer
+                         (let ((default-directory (file-name-as-directory directory))
+                               (process-environment
+                                (append environment
+                                        (ponteggio-garzone--environment token directory))))
+                           (funcall ponteggio-garzone-terminal name arguments)))))
     (with-current-buffer buffer
       (setq-local ponteggio-garzone-token token)
       (setq-local ponteggio-tile-what what)

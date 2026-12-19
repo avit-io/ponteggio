@@ -533,8 +533,10 @@ gives it its id.  What the agent tells of a session taken up again, the old
 turns, is not read twice."
   (with-current-buffer buffer
     (let* ((command (ponteggio-sessione--command ponteggio-tile-what))
-           (client (acp-make-client :command (car command) :command-params (cdr command)
-                                    :environment-variables ponteggio-garzone-environment)))
+           (client (let ((process-environment
+                          (ponteggio-garzone-environment-of default-directory)))
+                     (acp-make-client :command (car command) :command-params (cdr command)
+                                      :environment-variables ponteggio-garzone-environment))))
       (ponteggio-sessione--begin client buffer)
       (ponteggio-sessione--attach client buffer)
       (setq-local ponteggio-tile-state (ponteggio-state-idle))
@@ -577,8 +579,9 @@ The buffer says what it is, as `ponteggio-pontata-read' reads it."
   (pcase-let* ((`(sessione ,_ ,directory ,_) what)
                (buffer (generate-new-buffer name)))
     (with-current-buffer buffer
-      (ponteggio-sessione-mode)
+      ;; Its directory before its mode: what turns on with the mode is of that directory.
       (setq-local default-directory (file-name-as-directory directory))
+      (ponteggio-sessione-mode)
       (setq-local ponteggio-tile-what what)
       (setq-local ponteggio-sessione-key (format "ponteggio-%x" (random most-positive-fixnum)))
       (add-hook 'kill-buffer-hook

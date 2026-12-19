@@ -540,10 +540,10 @@ plan's and not the one the buffers happen to have."
   (let ((process-environment nil)
         (ponteggio-garzone-environment '("ANTHROPIC_API_KEY"))
         (found (lambda () (seq-filter (lambda (entry) (string-prefix-p "EMACS_" entry))
-                                      (ponteggio-garzone--environment "token-1")))))
+                                      (ponteggio-garzone--environment "token-1" default-directory)))))
     (let ((server-process nil))
       (should (equal (funcall found) nil))
-      (should (equal (seq-take (ponteggio-garzone--environment "token-1") 2)
+      (should (equal (seq-take (ponteggio-garzone--environment "token-1" default-directory) 2)
                      '("ANTHROPIC_API_KEY" "PONTEGGIO_TILE=token-1"))))
     (let ((server-process t) (server-use-tcp nil) (server-name "main") (server-socket-dir "/run/e"))
       (should (equal (funcall found) '("EMACS_SOCKET_NAME=/run/e/main"))))))
@@ -914,7 +914,7 @@ The answer is nil, without calling THUNK, if there is no emacsclient to reach it
                        (ponteggio-test--until (lambda () (not (process-live-p hook))))
                        (delete-file event)
                        (process-exit-status hook)))))
-         (should (equal (funcall tell (ponteggio-garzone--environment "token-1")
+         (should (equal (funcall tell (ponteggio-garzone--environment "token-1" default-directory)
                                  "{\"hook_event_name\": \"PermissionRequest\", \"tool_name\": \"Bash\",
   \"tool_input\": {\"command\": \"echo 'it is \\\"quoted\\\"' && true\"}}")
                         0))
@@ -922,7 +922,7 @@ The answer is nil, without calling THUNK, if there is no emacsclient to reach it
          ;; Outside a tile the hook does nothing, and ends well; and so if nobody answers.
          (should (equal (funcall tell process-environment "{\"hook_event_name\": \"Stop\"}") 0))
          (should (equal (funcall tell (cons "EMACS_SOCKET_NAME=/nowhere/at/all"
-                                            (ponteggio-garzone--environment "token-1"))
+                                            (ponteggio-garzone--environment "token-1" default-directory))
                                  "{\"hook_event_name\": \"Stop\"}")
                         0))
          (should (equal ponteggio-tile-state '(waiting "Bash"))))))))
@@ -998,6 +998,64 @@ tried together."
           (set-process-query-on-exit-flag process nil))
         (kill-buffer buffer))
       (delete-directory directory t))))
+
+(define-minor-mode ponteggio-test--envrc-local
+  "A stand-in for envrc: a buffer has the environment of its directory, its own."
+  :init-value nil
+  (when ponteggio-test--envrc-local
+    (setq-local process-environment
+                (cons (concat "PONTEGGIO_TEST_DIR=" default-directory)
+                      (default-value 'process-environment)))))
+
+(define-globalized-minor-mode ponteggio-test--envrc-mode ponteggio-test--envrc-local
+  (lambda () (ponteggio-test--envrc-local 1)))
+
+(ert-deftest ponteggio-agents-have-the-environment-of-where-they-work ()
+  "An agent has the environment Emacs gives a buffer where it works, and Ponteggio's.
+Started from a buffer of another directory, which has an environment of its own,
+as envrc gives one."
+  (let* ((here (file-name-as-directory (make-temp-file "here" t)))
+         (there (file-name-as-directory (make-temp-file "there" t)))
+         (agent.sh (expand-file-name "test/sessione/agent.sh" ponteggio-test--root))
+         (ponteggio-agents
+          (list (cons 'probe (ponteggio-agent
+                              '("sh" "-c" "env > env.out; sleep 5") #'ponteggio-agent-plain-launch nil
+                              (ponteggio-session (list "sh" "-c" (concat "env > env.out; exec sh " agent.sh))
+                                                 '(ready))))))
+         (ponteggio-garzone-environment '("PONTEGGIO_EXTRA=1"))
+         (out (expand-file-name "env.out" there))
+         (env (lambda ()
+                (ponteggio-test--until (lambda () (file-exists-p out)))
+                (sleep-for 0.2)
+                (prog1 (with-temp-buffer (insert-file-contents out) (split-string (buffer-string) "\n" t))
+                  (delete-file out))))
+         (from (generate-new-buffer "from")))
+    (unwind-protect
+        (progn
+          (ponteggio-test--envrc-mode 1)
+          (with-current-buffer from
+            (setq-local default-directory here)
+            (fundamental-mode)
+            (should (equal (car process-environment) (concat "PONTEGGIO_TEST_DIR=" here)))
+            (ponteggio-garzone-open "probe-g" (ponteggio-what-garzone 'probe there)))
+          (let ((garzone (funcall env)))
+            (should (member (concat "PONTEGGIO_TEST_DIR=" there) garzone))
+            (should (seq-find (lambda (line) (string-prefix-p "PONTEGGIO_TILE=" line)) garzone))
+            (should (member "PONTEGGIO_EXTRA=1" garzone)))
+          (with-current-buffer from
+            (ponteggio-sessione-open "probe-s" (ponteggio-what-sessione 'probe there nil)))
+          (let ((session (funcall env)))
+            (should (member (concat "PONTEGGIO_TEST_DIR=" there) session))
+            (should (member "PONTEGGIO_EXTRA=1" session))))
+      (ponteggio-test--envrc-mode -1)
+      (seq-do (lambda (name)
+                (when-let* ((buffer (get-buffer name)))
+                  (when-let* ((process (get-buffer-process buffer)))
+                    (set-process-query-on-exit-flag process nil))
+                  (kill-buffer buffer)))
+              '("from" "probe-g" "probe-s"))
+      (delete-directory here t)
+      (delete-directory there t))))
 
 (ert-deftest ponteggio-garzone-wants-emacs-to-be-a-server ()
   (let ((server-process nil))
