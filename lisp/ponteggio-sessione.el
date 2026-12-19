@@ -55,11 +55,12 @@
 ;; and whether it went well.  Note: what Ponteggio says of the session: what went wrong
 ;; between it and the agent, or that you stopped the turn.  Ask: it asks leave to use TOOL,
 ;; and REQUEST is what it asks, the options among them; ID is what the answer says.
-;; Answered: your answer to the request ID, yes or no.  Done: the turn has ended, well or not.  End: the process is no more.  Change: FILE was changed, and PATCH says how, a
-;; unified diff.  Plan: what the agent means to do, ENTRIES, each (STATUS . WHAT).  Helper: the
-;; agent sent a helper, ID, to do WHAT, and it works on its own.  Aside: EVENT happened to the
-;; helper ID, not to the agent.  Helped: the helper ID is back, well or not, and TEXT is what it
-;; says.
+;; Answered: your answer to the request ID, yes or no.  Done: the turn has ended, well or not.
+;; End: the process is no more.  Change: FILE was changed, and PATCH says how, a unified diff.
+;; Plan: what the agent means to do, ENTRIES, each (STATUS . WHAT).  Helper: the agent sent a
+;; helper, ID, to do WHAT, and it works on its own.  Aside: EVENT happened to the helper ID, not
+;; to the agent.  Helped: the helper ID is back, well or not, and TEXT is what it says.  Goal:
+;; you want TEXT of the session.  Reached: the agent says the goal TEXT is reached.
 ;;
 ;; This is the one language of a session: whichever agent it is, what it says is read into
 ;; these, and the rest of Ponteggio knows no other.  Not every agent says all of them: what
@@ -79,7 +80,9 @@
   (plan entries)
   (helper id what)
   (aside id event)
-  (helped id ok text))
+  (helped id ok text)
+  (goal text)
+  (reached text))
 
 (defun ponteggio-sessione--brief (text)
   "The first line of TEXT that says something, and of that what fits in a line.
@@ -126,7 +129,9 @@ A fence of Markdown, which agents put around what a tool gave, says nothing."
          (concat (mapconcat (lambda (line) (concat "  | " line)) (split-string text "\n") "\n")
                  "\n"))))
     (`(helped ,_ ,ok ,text)
-     (format "  %s helper: %s\n" (if ok "=" "!") (ponteggio-sessione--brief text)))))
+     (format "  %s helper: %s\n" (if ok "=" "!") (ponteggio-sessione--brief text)))
+    (`(goal ,text) (format "\n[goal] %s\n" text))
+    (`(reached ,text) (format "  = goal reached: %s\n" text))))
 
 (defun ponteggio-sessione-show (event &optional before)
   "What one reads of EVENT, a `ponteggio-told', after BEFORE: a string.
@@ -138,15 +143,36 @@ the last piece begins a line of its own."
     (`(reply ,_) (concat "\n" (ponteggio-sessione--shown event)))
     (_ (ponteggio-sessione--shown event))))
 
+(defun ponteggio-sessione-goals (goals event)
+  "GOALS after EVENT: each (TEXT . REACHED), in the order they were set.
+A goal joins them; that it is reached marks the first one of that text not
+reached yet."
+  (pcase event
+    (`(goal ,text) (append goals (list (cons text nil))))
+    (`(reached ,text)
+     (let ((at (seq-position goals (cons text nil))))
+       (if at
+           (append (seq-take goals at) (list (cons text t)) (seq-drop goals (1+ at)))
+         goals)))
+    (_ goals)))
+
+(defun ponteggio-sessione-goals-line (goals)
+  "What the header of a session says of its GOALS, or nil if it has none."
+  (and goals
+       (concat "Goals: "
+               (mapconcat (pcase-lambda (`(,text . ,reached))
+                            (format "%s %s" (if reached "[x]" "[ ]") text))
+                          goals " · "))))
+
 (defun ponteggio-sessione-step (state event)
   "The state of a session that was in STATE, after EVENT.
 A message of yours, and whatever the agent does: it works.  It asks leave: it
 waits, for that tool.  A turn that ends: it is idle.  The process that ends: it
-is gone.  That it is ready, and a note, change nothing.
+is gone.  That it is ready, a note and the goals change nothing.
 This is the state when nothing else is asked: `ponteggio-sessione-after' knows
 what is."
   (pcase-exhaustive event
-    ((or `(ready ,_) `(note ,_)) state)
+    ((or `(ready ,_) `(note ,_) `(goal ,_) `(reached ,_)) state)
     ((or `(said ,_) `(reply ,_) `(use ,_ ,_) `(result ,_ ,_) `(answered ,_ ,_)
          `(change ,_ ,_) `(plan ,_) `(helper ,_ ,_) `(aside ,_ ,_) `(helped ,_ ,_ ,_))
      (ponteggio-state-working))
@@ -334,12 +360,18 @@ Nil for a tile that is no session, or whose agent does not say."
 (defvar-local ponteggio-sessione-last nil
   "The event shown last in this session, which the next one is shown after.")
 
+(defvar-local ponteggio-sessione-goals nil
+  "The goals of this session, each (TEXT . REACHED).")
+
+(defvar-local ponteggio-sessione-key nil
+  "What this session is called among the servers of tools: its own server.")
+
 (defun ponteggio-sessione-event (buffer event)
   "Take EVENT, a `ponteggio-told', for the session in BUFFER.
 This is where the tile of a session changes, and only here: its state and what
-it is asked, the id the agent gives it, and its text, to which what the event
-shows is added.  A window that was at the end stays at the end.  When it begins
-to wait, it is said."
+it is asked, the id the agent gives it, its goals, which its header says, and
+its text, to which what the event shows is added.  A window that was at the
+end stays at the end.  When it begins to wait, it is said."
   (when (buffer-live-p buffer)
     (with-current-buffer buffer
       (let ((following (seq-filter (lambda (window) (= (window-point window) (point-max)))
@@ -366,6 +398,8 @@ to wait, it is said."
                             (propertize text 'ponteggio-change patch))
                            (_ text)))))
         (setq-local ponteggio-sessione-last event)
+        (setq-local ponteggio-sessione-goals (ponteggio-sessione-goals ponteggio-sessione-goals event))
+        (setq-local header-line-format (ponteggio-sessione-goals-line ponteggio-sessione-goals))
         (when at-end (goto-char (point-max)))
         (seq-do (lambda (window) (set-window-point window (point-max))) following)))
     (force-mode-line-update t)))
@@ -431,8 +465,9 @@ turns, is not read twice."
           :client client
           :request (if id
                        (acp-make-session-load-request :session-id id :cwd folder
-                                                     :mcp-servers (ponteggio-strumenti-servers))
-                     (acp-make-session-new-request :cwd folder :mcp-servers (ponteggio-strumenti-servers)))
+                                                     :mcp-servers (ponteggio-sessione--servers buffer))
+                     (acp-make-session-new-request :cwd folder
+                                                   :mcp-servers (ponteggio-sessione--servers buffer)))
           :on-success begun
           :on-failure failed)))
       (let* ((process (map-elt client :process))
@@ -456,12 +491,13 @@ turns, is not read twice."
 
 (defvar-keymap ponteggio-sessione-mode-map
   :doc "The keys of a session: RET, or s, says something; y and n answer a request;
-d shows the changes of the turn; C-c C-c stops the turn."
+d shows the changes of the turn; o sets a goal; C-c C-c stops the turn."
   "RET" #'ponteggio-sessione-say
   "s" #'ponteggio-sessione-say
   "y" #'ponteggio-sessione-yes
   "n" #'ponteggio-sessione-no
   "d" #'ponteggio-sessione-review
+  "o" #'ponteggio-sessione-goal
   "C-c C-c" #'ponteggio-sessione-stop)
 
 (define-derived-mode ponteggio-sessione-mode special-mode "Sessione"
@@ -480,7 +516,11 @@ The buffer says what it is, as `ponteggio-pontata-read' reads it."
     (with-current-buffer buffer
       (ponteggio-sessione-mode)
       (setq-local default-directory (file-name-as-directory directory))
-      (setq-local ponteggio-tile-what what))
+      (setq-local ponteggio-tile-what what)
+      (setq-local ponteggio-sessione-key (format "ponteggio-%x" (random most-positive-fixnum)))
+      (add-hook 'kill-buffer-hook
+                (lambda () (ignore-errors (mcp-server-lib-unregister-server ponteggio-sessione-key)))
+                nil t))
     (condition-case failure
         (ponteggio-sessione-run buffer)
       (error (kill-buffer buffer)
@@ -561,6 +601,53 @@ With a prefix argument, ALL: those of the whole session.  The diff is in
          (read-only-mode 1)
          (goto-char (point-min)))
        (pop-to-buffer review)))))
+
+(defun ponteggio-sessione-goal (text)
+  "Set TEXT as a goal of the session one is on.
+The header says the goals, and the agent reads them, and says when one is
+reached, with the tools it is given: goals and goal-reached."
+  (interactive (list (read-string "Goal: ")) ponteggio-sessione-mode)
+  (when (string-blank-p text) (user-error "No goal"))
+  (ponteggio-sessione-event (current-buffer) (ponteggio-told-goal (string-trim text))))
+
+(defun ponteggio-sessione--tools (buffer)
+  "The tools of the goals of the session in BUFFER, for its server."
+  ;; `mcp-server-lib' calls a tool by its symbol: a symbol of this session's own, not interned,
+  ;; whose function knows BUFFER, and which goes with the server.
+  (let ((goals (make-symbol "ponteggio-sessione-goals"))
+        (reached (make-symbol "ponteggio-sessione-goal-reached")))
+    (fset goals
+          (lambda ()
+           "The goals the user set for this session, a line each."
+           (pcase (buffer-local-value 'ponteggio-sessione-goals buffer)
+             ('nil "No goals are set.")
+             (goals (mapconcat (pcase-lambda (`(,n ,text . ,reached))
+                                 (format "%d %s %s" n (if reached "[x]" "[ ]") text))
+                               (seq-mapn #'cons (number-sequence 1 (length goals)) goals)
+                               "\n")))))
+    (fset reached
+          (lambda (number)
+           "Say that the goal NUMBER is reached.
+
+MCP Parameters:
+  number - the number of the goal, as goals gives it"
+           (let* ((goals (buffer-local-value 'ponteggio-sessione-goals buffer))
+                  (at (1- (if (stringp number) (string-to-number number) number))))
+             (pcase (and (<= 0 at) (nth at goals))
+               ('nil (mcp-server-lib-tool-throw
+                      (format "No goal %s: the tool goals gives those there are" number)))
+               (`(,text . ,_)
+                (ponteggio-sessione-event buffer (ponteggio-told-reached text))
+                (format "Goal %s is reached: %s" number text))))))
+    (list (list goals :id "goals" :read-only t
+                :description "The goals the user set for this session: number, reached or not, what")
+          (list reached :id "goal-reached"
+                :description "Say that a goal of the user is reached, when the work has reached it"))))
+
+(defun ponteggio-sessione--servers (buffer)
+  "The servers of tools the session in BUFFER is given: its own, with its goals."
+  (ponteggio-strumenti-servers (buffer-local-value 'ponteggio-sessione-key buffer)
+                               (ponteggio-sessione--tools buffer)))
 
 (defun ponteggio-sessione-stop ()
   "Stop the turn of the agent of the session one is on.

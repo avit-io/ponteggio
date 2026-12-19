@@ -24,6 +24,7 @@ Nel buffer della sessione:
 | =y=        | gli dai il permesso che chiede, per questa volta    |
 | =n=        | glielo neghi                                        |
 | =d=        | le modifiche del turno, come diff; =C-u d=: tutte    |
+| =o=        | dai un obiettivo alla sessione                       |
 | =C-c C-c=  | fermi il turno: ciò che chiedeva ha un no           |
 
 Ciò che si legge è fatto così:
@@ -78,6 +79,26 @@ stesso buffer: ciò che avevi letto resta, e l'agente ricorda la
 conversazione. Se uccidi il buffer il testo è perso; l'agente la
 ricorda ancora.
 
+* Gli obiettivi
+
+Con =o= dai un obiettivo alla sessione: «i test passano», «il README lo
+dice». In cima al buffer la riga degli obiettivi dice quali sono, e quali
+raggiunti:
+
+#+begin_example
+Goals: [x] i test passano · [ ] il README lo dice
+#+end_example
+
+L'agente li legge e dice quando uno è raggiunto, con due strumenti suoi:
+=goals= e =goal-reached=. Basta chiederglielo: «guarda i miei obiettivi e
+raggiungili». Nel buffer si legge =[goal]= quando ne dai uno, e =goal
+reached= quando l'agente lo dice.
+
+«Raggiunto» è la parola dell'agente, non una verifica: un agente può
+sbagliarsi, e la revisione (=d=) è lì per guardare che cosa ha fatto
+davvero. Gli obiettivi stanno nel buffer della sessione: restano se
+l'agente riparte, non se chiudi il buffer.
+
 * Gli strumenti: l'agente che apre gli spazi
 
 Un agente in una sessione può lavorare su Ponteggio stesso. Lo saluti,
@@ -91,6 +112,8 @@ quando comincia, in MCP:
 
 | =spaces=     | i progetti su cui puoi lavorare, quelli che Emacs conosce |
 | =open-space= | apre lo spazio di un progetto, il suo tab, e ci va        |
+| =goals=      | gli obiettivi di questa sessione                          |
+| =goal-reached= | dice che un obiettivo è raggiunto                       |
 
 Serve che Emacs sia un server, come per i garzoni: gli strumenti
 passano per =emacsclient=. Se non lo è, la sessione lavora senza.

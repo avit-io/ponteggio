@@ -425,6 +425,13 @@ Le decisioni, una per problema.
   un garzone vuole già, e ogni sessione li riceve con =session/new=.
   Pochi e generici: altri (le tessere, aprire una sessione o un
   terminale) quando un agente ne ha bisogno.
+- *Gli obiettivi sono tuoi, e l'agente li spunta.* =o= ne dà uno alla
+  sessione: è un evento (=goal=), come che l'agente lo dica raggiunto
+  (=reached=), e la riga in cima al buffer li dice. L'agente li legge e
+  li spunta con gli strumenti =goals= e =goal-reached=, che sono di
+  quella sessione: per questo ogni sessione ha il suo server MCP. Non
+  dipendono dal piano, che non tutti gli agenti danno. «Raggiunto» è la
+  parola dell'agente: la verifica è la revisione.
 
 Le leggi: quelle della scheda degli eventi; la risposta a pezzi; e da
 capo a fondo una controfigura (=test/sessione/agent.sh=) che parla ACP:
