@@ -535,17 +535,100 @@ plan's and not the one the buffers happen to have."
 
 (ert-deftest ponteggio-agents-are-the-handles ()
   "Every agent has a command, a way to be started and a codec; the default is one of them."
-  (should (equal (seq-map #'car ponteggio-agents) '(claude qwen)))
+  (should (equal (seq-map #'car ponteggio-agents) '(claude qwen shell)))
   (should (equal (seq-every-p (pcase-lambda (`(,_ agent ,command ,launch ,codec ,session))
                                 (and (seq-every-p #'stringp command) (functionp launch)
-                                     (eq codec ponteggio-event-codec)
+                                     (member codec (list nil ponteggio-event-codec))
                                      (member session (list nil ponteggio-sessione-claude))))
                               ponteggio-agents)
                  t))
   (should (equal (car (ponteggio-garzone--agent (ponteggio-what-garzone ponteggio-garzone-agent "/w/")))
                  'agent))
   (should (equal (ponteggio-garzone--agent (ponteggio-what-garzone 'nobody "/w/")) nil))
-  (should (equal (ponteggio-garzone--agent (ponteggio-what-buffer)) nil)))
+  (should (equal (ponteggio-garzone--agent (ponteggio-what-buffer)) nil))
+  ;; The agent that is not there: a shell, started as it is, that tells nothing.
+  (should (equal (alist-get 'shell ponteggio-agents)
+                 (list 'agent (list shell-file-name) #'ponteggio-agent-plain-launch nil nil)))
+  (should (equal (ponteggio-agent-plain-launch '("sh" "-l")) '(("sh" "-l")))))
+
+(ert-deftest ponteggio-garzone-says-where-emacs-is-when-it-is-a-server ()
+  (let ((process-environment nil)
+        (ponteggio-garzone-environment '("ANTHROPIC_API_KEY"))
+        (found (lambda () (seq-filter (lambda (entry) (string-prefix-p "EMACS_" entry))
+                                      (ponteggio-garzone--environment "token-1")))))
+    (let ((server-process nil))
+      (should (equal (funcall found) nil))
+      (should (equal (seq-take (ponteggio-garzone--environment "token-1") 2)
+                     '("ANTHROPIC_API_KEY" "PONTEGGIO_TILE=token-1"))))
+    (let ((server-process t) (server-use-tcp nil) (server-name "main") (server-socket-dir "/run/e"))
+      (should (equal (funcall found) '("EMACS_SOCKET_NAME=/run/e/main"))))))
+
+(ert-deftest ponteggio-terminal-is-the-garzone-of-nobody ()
+  "A terminal is opened without a server, as a tile; one goes back to it, or opens another."
+  (skip-unless (ponteggio-test--frame))
+  (let* ((directory (file-name-as-directory (make-temp-file "work" t)))
+         (server-process nil)
+         (ponteggio-agents
+          (list (cons 'shell (ponteggio-agent '("sh") #'ponteggio-agent-plain-launch nil))))
+         (name (format "shell: %s" (file-name-nondirectory (directory-file-name directory))))
+         (ours (lambda () (seq-filter (lambda (buffer) (string-prefix-p name (buffer-name buffer)))
+                                      (buffer-list)))))
+    (unwind-protect
+        (ponteggio-test--on-frame
+         '("p-a")
+         (lambda ()
+           (ponteggio-terminal directory)
+           (should (equal (ponteggio-snapshot-tiles (ponteggio-pontata-read))
+                          (list (ponteggio-tile name ponteggio-columns
+                                                (ponteggio-what-garzone 'shell directory)))))
+           (should (equal (buffer-local-value 'ponteggio-tile-state (get-buffer name)) '(idle)))
+           (should (equal (and (process-live-p (get-buffer-process name)) t) t))
+           ;; It has no mark in the line, and what is handed for it is read by nobody.
+           (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) (format "[%s]" name)))
+           (should (equal (ponteggio-garzone-event
+                           (buffer-local-value 'ponteggio-garzone-token (get-buffer name))
+                           (ponteggio-test--payload '(permission "Bash")))
+                          nil))
+           (should (equal (buffer-local-value 'ponteggio-tile-state (get-buffer name)) '(idle)))
+           ;; From elsewhere one goes back to it; with another, there are two.
+           (with-current-buffer "p-a" (ponteggio-add))
+           (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-a"))
+           (ponteggio-terminal directory)
+           (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) name))
+           (should (equal (length (funcall ours)) 1))
+           (ponteggio-terminal directory t)
+           (should (equal (length (funcall ours)) 2))))
+      (seq-do (lambda (buffer)
+                (when-let* ((process (get-buffer-process buffer)))
+                  (set-process-query-on-exit-flag process nil))
+                (kill-buffer buffer))
+              (funcall ours))
+      (delete-directory directory t))))
+
+(ert-deftest ponteggio-garzone-opens-in-vterm ()
+  "With the package vterm, a garzone is a vterm that stays when who works there has ended."
+  (skip-unless (locate-library "vterm"))
+  (let* ((directory (file-name-as-directory (make-temp-file "work" t)))
+         (server-process nil)
+         (ponteggio-garzone-terminal #'ponteggio-garzone-vterm)
+         (ponteggio-agents
+          (list (cons 'shell (ponteggio-agent '("sh" "-c" "echo 'it is \"here\"' > out; read line")
+                                              #'ponteggio-agent-plain-launch nil))))
+         (buffer (ponteggio-garzone-open "vterm-tile" (ponteggio-what-garzone 'shell directory))))
+    (unwind-protect
+        (progn
+          (should (equal (buffer-local-value 'major-mode buffer) 'vterm-mode))
+          (should (equal (ponteggio-test--until
+                          (lambda () (file-exists-p (expand-file-name "out" directory))))
+                         t))
+          (process-send-string (get-buffer-process buffer) "\n")
+          (should (equal (ponteggio-test--until (lambda () (not (get-buffer-process buffer)))) t))
+          (should (equal (buffer-live-p buffer) t)))
+      (when (buffer-live-p buffer)
+        (when-let* ((process (get-buffer-process buffer)))
+          (set-process-query-on-exit-flag process nil))
+        (kill-buffer buffer))
+      (delete-directory directory t))))
 
 (defun ponteggio-test--payload (event)
   "EVENT as a hook hands it over: its JSON, in base64."
@@ -574,8 +657,11 @@ plan's and not the one the buffers happen to have."
       (should (equal (list ponteggio-tile-columns ponteggio-tile-what ponteggio-tile-state)
                      '(80 (garzone claude "/w/") (idle))))
       (should (equal (funcall tell "token-1" '(prompt)) '(working)))
-      ;; A garzone of an agent that is not known: nobody reads what it hands.
+      ;; A garzone of an agent that is not known, or that tells nothing: nobody reads what
+      ;; is handed for it.
       (setq-local ponteggio-tile-what (ponteggio-what-garzone 'nobody "/w/"))
+      (should (equal (funcall tell "token-1" '(stop)) '(working)))
+      (setq-local ponteggio-tile-what (ponteggio-what-garzone 'shell "/w/"))
       (should (equal (funcall tell "token-1" '(stop)) '(working))))))
 
 ;;;; The spia: the state in the line, and the next that waits

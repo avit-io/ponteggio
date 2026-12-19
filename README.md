@@ -56,6 +56,7 @@ terminale, dove gli altri tasti vanno a chi ci lavora.
 
 | Tasto     | Comando             | Che cosa fa                                                           |
 |-----------|---------------------|-----------------------------------------------------------------------|
+| `C-c p t` | `ponteggio-terminal` | va al terminale del progetto, una shell come tessera, e lo apre se non c'è; col prefisso, un altro |
 | `C-c p g` | `ponteggio-garzone` | apre un terminale con l'agente in una cartella, come tessera, in testa; col prefisso chiede quale agente |
 | `C-c p S` | `ponteggio-sessione` | apre una sessione: l'agente senza terminale, in un buffer che si legge |
 | `C-c p G` | `ponteggio-garzone-again` | rilancia l'agente della tessera, quando è uscito; una sessione riprende |
@@ -73,6 +74,27 @@ vive. In 200 colonne due tessere da 80 ne hanno 100 l'una, e la terza aspetta.
 Nella riga ogni nome ha il segno del suo stato: `*` lavora, `!` aspetta te, `~` se n'è andato,
 niente se è fermo o se è un buffer qualunque. Fra parentesi quadre le tessere che vedi, poi la
 riserva.
+
+## Senza agenti
+
+Lavorare senza agenti è lavorare con l'agente che non c'è. `shell` è un agente come gli altri, che
+non racconta niente e a cui non si dà niente: un suo garzone è un terminale nella cartella del
+progetto, tessera come le altre, che non aspetta mai. `C-c p t` ci va, e lo apre se non c'è.
+
+Con un Emacs che resta acceso (`emacs --daemon`) e a cui ci si attacca (`emacsclient -t -a ''`) è
+ciò che di solito si chiede a tmux: i terminali sono tessere, le finestre si dividono anche a mano,
+e chiudere il terminale stacca soltanto. Un terminale aperto da qui sa dov'è il suo Emacs, se è un
+server: `EDITOR=emacsclient` apre il file nel frame, non un Emacs dentro il terminale. Poi accanto
+si aprono gli agenti che si vogliono.
+
+Ogni programma che si vuole in una tessera è un agente così:
+
+```elisp
+(push (cons 'top (ponteggio-agent '("htop") #'ponteggio-agent-plain-launch nil)) ponteggio-agents)
+```
+
+Ciò che ancora manca per farne a meno del tutto è nel «Dopo» di [docs/design.org](docs/design.org):
+uno spazio per progetto, e mandare una riga al terminale. Se Emacs muore, muore tutto.
 
 ## Con Claude Code
 
@@ -139,8 +161,9 @@ Da sapere:
   chiave e non l'abbonamento (`/status` lo dice). Con
   `(setopt ponteggio-garzone-environment '("ANTHROPIC_API_KEY"))` un garzone non la trova.
 - Più sessioni in parallelo consumano lo stesso limite del piano.
-- Il terminale di default è `term`, quello che Emacs ha. Per uno che disegna meglio (`eat`,
-  `vterm`) si dà una funzione a `ponteggio-garzone-terminal`.
+- Il terminale di default è `term`, quello che Emacs ha, e disegna piano. Con il pacchetto
+  `vterm`: `(setopt ponteggio-garzone-terminal #'ponteggio-garzone-vterm)`. Per un altro (`eat`) si
+  dà una funzione come quella.
 - Dopo il tuo sì a un permesso la tessera resta `!` finché lo strumento non ha finito: Claude
   Code dice quando chiede, non quando riceve.
 - La sessione è provata con Claude Code 2.1.346 e l'abbonamento: un turno, l'uscita, la ripresa,
