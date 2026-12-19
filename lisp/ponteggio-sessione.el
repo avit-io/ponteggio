@@ -192,20 +192,51 @@ works, it works, even if the turn has ended; otherwise the state is what
   "The lines of TEXT, or none if it is no string."
   (and (stringp text) (split-string (string-remove-suffix "\n" text) "\n")))
 
+(defun ponteggio-sessione--common (one two)
+  "How many lines ONE and TWO, lists of lines, have the same from their start."
+  (named-let count ((one one) (two two) (same 0))
+    (if (and one two (equal (car one) (car two)))
+        (count (cdr one) (cdr two) (1+ same))
+      same)))
+
 (defun ponteggio-sessione--patch (diff)
   "DIFF, what ACP says of a file that changes, as a unified diff.
-DIFF has the path, the old text, if the file was there, and the new."
-  ;; shortcut: the old text against the new in one hunk from line 1, not the lines that changed
-  ;; where they are; Emacs's own diff of the file when the patch is to be applied.
-  (let ((file (alist-get 'path diff))
-        (old (ponteggio-sessione--lines (alist-get 'oldText diff)))
-        (new (ponteggio-sessione--lines (alist-get 'newText diff))))
-    (format "--- %s\n+++ %s\n@@ -%s +1,%d @@\n%s" file file
-            (if old (format "1,%d" (length old)) "0,0") (length new)
-            (mapconcat (lambda (line) (concat line "\n"))
-                       (append (seq-map (lambda (line) (concat "-" line)) old)
-                               (seq-map (lambda (line) (concat "+" line)) new))
-                       ""))))
+DIFF has the path, the old text, if the file was there, and the new.  The diff
+is a hunk: the lines that changed, and three lines around them."
+  ;; shortcut: one hunk, however far apart the changes are; a hunk each when they are far.
+  ;; And if an agent gives a piece of the file, not all of it, lines count from the piece.
+  (let* ((file (alist-get 'path diff))
+         (old (ponteggio-sessione--lines (alist-get 'oldText diff)))
+         (new (ponteggio-sessione--lines (alist-get 'newText diff)))
+         (head (ponteggio-sessione--common old new))
+         (tail (min (ponteggio-sessione--common (reverse old) (reverse new))
+                    (- (length old) head) (- (length new) head)))
+         (before (min head 3))
+         (after (min tail 3))
+         (from (- head before))
+         (end (- (length old) tail))
+         (removed (seq-subseq old head end))
+         (added (seq-subseq new head (- (length new) tail)))
+         (range (lambda (count) (format "%d,%d" (if (zerop count) from (1+ from)) count)))
+         (lines (lambda (mark lines) (mapconcat (lambda (line) (concat mark line "\n")) lines ""))))
+    (format "--- %s\n+++ %s\n@@ -%s +%s @@\n%s%s%s%s" file file
+            (funcall range (+ before (length removed) after))
+            (funcall range (+ before (length added) after))
+            (funcall lines " " (seq-subseq old from head))
+            (funcall lines "-" removed)
+            (funcall lines "+" added)
+            (funcall lines " " (seq-subseq old end (+ end after))))))
+
+(defun ponteggio-sessione--hunks (file hunks)
+  "The unified diff of FILE whose HUNKS Claude Code gives, its structuredPatch."
+  (concat (format "--- %s\n+++ %s\n" file file)
+          (mapconcat (lambda (hunk)
+                       (format "@@ -%s,%s +%s,%s @@\n%s"
+                               (alist-get 'oldStart hunk) (alist-get 'oldLines hunk)
+                               (alist-get 'newStart hunk) (alist-get 'newLines hunk)
+                               (mapconcat (lambda (line) (concat line "\n"))
+                                          (alist-get 'lines hunk) "")))
+                     hunks "")))
 
 (defun ponteggio-sessione--content (content)
   "The text of CONTENT, what a tool call of ACP gave: its parts that are text."
@@ -241,13 +272,18 @@ whose a call is, among what it adds, its _meta."
       ("tool_call_update"
        (append
         ;; A change is told when it is done: the call has completed, or Claude Code gives
-        ;; what the tool answered.  Before, it is what the tool is to do.
+        ;; what the tool answered.  Before, it is what the tool is to do.  Claude Code gives
+        ;; only the lines around the change as the old text, and its hunks beside it: those.
         (and (or (equal status "completed") (alist-get 'toolResponse claude))
-             (seq-map (lambda (diff)
-                        (ponteggio-told-change (alist-get 'path diff)
-                                               (ponteggio-sessione--patch diff)))
-                      (seq-filter (lambda (part) (equal (alist-get 'type part) "diff"))
-                                  content)))
+             (let ((hunks (alist-get 'structuredPatch (alist-get 'toolResponse claude))))
+               (seq-map (lambda (diff)
+                          (let ((file (alist-get 'path diff)))
+                            (ponteggio-told-change
+                             file (if (and (vectorp hunks) (> (length hunks) 0))
+                                      (ponteggio-sessione--hunks file hunks)
+                                    (ponteggio-sessione--patch diff)))))
+                        (seq-filter (lambda (part) (equal (alist-get 'type part) "diff"))
+                                    content))))
         (and (member status '("completed" "failed"))
              (let ((ok (equal status "completed"))
                    (text (ponteggio-sessione--content content)))
@@ -321,8 +357,14 @@ to wait, it is said."
           (`(ready ,id)
            (pcase-let ((`(sessione ,agent ,folder ,_) ponteggio-tile-what))
              (setq-local ponteggio-tile-what (ponteggio-what-sessione agent folder id)))))
-        (sinopia-edit-apply (sinopia-edit (point-max) (point-max)
-                                          (ponteggio-sessione-show event ponteggio-sessione-last)))
+        (sinopia-edit-apply
+         (sinopia-edit (point-max) (point-max)
+                       (let ((text (ponteggio-sessione-show event ponteggio-sessione-last)))
+                         ;; A change keeps its patch on its line: the review reads it there.
+                         (pcase event
+                           ((or `(change ,_ ,patch) `(aside ,_ (change ,_ ,patch)))
+                            (propertize text 'ponteggio-change patch))
+                           (_ text)))))
         (setq-local ponteggio-sessione-last event)
         (when at-end (goto-char (point-max)))
         (seq-do (lambda (window) (set-window-point window (point-max))) following)))
@@ -414,11 +456,12 @@ turns, is not read twice."
 
 (defvar-keymap ponteggio-sessione-mode-map
   :doc "The keys of a session: RET, or s, says something; y and n answer a request;
-C-c C-c stops the turn."
+d shows the changes of the turn; C-c C-c stops the turn."
   "RET" #'ponteggio-sessione-say
   "s" #'ponteggio-sessione-say
   "y" #'ponteggio-sessione-yes
   "n" #'ponteggio-sessione-no
+  "d" #'ponteggio-sessione-review
   "C-c C-c" #'ponteggio-sessione-stop)
 
 (define-derived-mode ponteggio-sessione-mode special-mode "Sessione"
@@ -483,6 +526,41 @@ The buffer says what it is, as `ponteggio-pontata-read' reads it."
                     (acp-make-session-request-permission-response :request-id id :cancelled t))))
      (ponteggio-sessione-event (current-buffer) (ponteggio-told-answered id yes)))
     (_ (user-error "Nothing is asked here"))))
+
+(defun ponteggio-sessione-changes (buffer &optional all)
+  "The patches of the changes the session in BUFFER tells, in order.
+Of its last turn, from the last thing one said; with ALL, of the whole session."
+  (with-current-buffer buffer
+    (save-excursion
+      (goto-char (point-max))
+      (let ((start (if (and (not all) (re-search-backward "^> " nil t)) (point) (point-min))))
+        (named-let collect ((at start) (found nil))
+          (if (>= at (point-max))
+              (reverse found)
+            (collect (next-single-property-change at 'ponteggio-change nil (point-max))
+                     (if-let* ((patch (get-text-property at 'ponteggio-change)))
+                         (cons patch found)
+                       found))))))))
+
+(defun ponteggio-sessione-review (&optional all)
+  "Show the changes of the last turn of the session one is on, as a diff.
+With a prefix argument, ALL: those of the whole session.  The diff is in
+`diff-mode': one moves among the files and goes to them as in any diff."
+  (interactive "P" ponteggio-sessione-mode)
+  (pcase (ponteggio-sessione-changes (current-buffer) all)
+    ('nil (user-error "No change in %s" (if all "this session" "the last turn")))
+    (patches
+     (let ((directory default-directory)
+           (review (get-buffer-create (format "*review: %s*" (buffer-name)))))
+       (with-current-buffer review
+         (let ((inhibit-read-only t))
+           (erase-buffer)
+           (insert (apply #'concat patches)))
+         (diff-mode)
+         (setq-local default-directory directory)
+         (read-only-mode 1)
+         (goto-char (point-min)))
+       (pop-to-buffer review)))))
 
 (defun ponteggio-sessione-stop ()
   "Stop the turn of the agent of the session one is on.
