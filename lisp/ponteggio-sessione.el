@@ -33,11 +33,9 @@
 
 ;;; Code:
 
-(require 'cl-lib)
 (require 'seq)
 (require 'subr-x)
 (require 'acp)
-(require 'sinopia-law)
 (require 'sinopia-sum)
 (require 'sinopia-edit)
 (require 'ponteggio-pontata)

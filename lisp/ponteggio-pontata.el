@@ -35,9 +35,9 @@
 ;; them, on the buffer and on the tab, and a tab that says no space shows the tiles that say
 ;; none: without tabs everything is as it was.  Who waits is of all the spaces: the line names
 ;; the others where someone does, and `ponteggio-next' goes there.
-;; ponytail: a tile asks for columns only, and `ponteggio-pontata-arrange' makes one row; rows
+;; shortcut: a tile asks for columns only, and `ponteggio-pontata-arrange' makes one row; rows
 ;; and stacks when a frame is tall enough to want them.
-;; ponytail: nothing is arranged again by itself, when a frame changes size or a tile is killed;
+;; shortcut: nothing is arranged again by itself, when a frame changes size or a tile is killed;
 ;; `ponteggio-arrange' does it when asked.
 
 ;;; Code:
@@ -67,7 +67,7 @@
 ;; ask.  A garzone is a terminal where an agent works: AGENT is its name, a symbol,
 ;; and FOLDER where it works.  A session is an agent without its terminal: ID is the session
 ;; it is, as the agent knows it.  It is what is needed to open it again.
-;; ponytail: a review, a file when a degree asks for them.
+;; shortcut: a review, a file when a degree asks for them.
 (sinopia-defdata ponteggio-what
   (buffer)
   (garzone agent folder)
