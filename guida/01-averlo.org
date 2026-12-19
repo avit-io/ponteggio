@@ -1,0 +1,54 @@
+#+title: Averlo
+#+subtitle: Installarlo, e le righe che lo accendono
+
+* Con Intonaco
+
+Se usi [[https://avit-io.github.io/intonaco/][Intonaco]], Ponteggio c'è già, con =vterm=: i tasti sono su
+=C-c p=, la riga è accesa, il terminale è =vterm=. Non serve altro.
+
+* Con Nix
+
+Il flake dà un overlay che aggiunge =ponteggio= ai pacchetti di ogni
+Emacs, e Sinopia, la libreria su cui è scritto, con lui:
+
+#+begin_src nix
+inputs.ponteggio.url = "github:avit-io/ponteggio";
+# nixpkgs.overlays = [ ponteggio.overlays.default ];
+emacs.pkgs.withPackages (epkgs: [ epkgs.ponteggio epkgs.vterm ])
+#+end_src
+
+=vterm= non è obbligatorio, ma il terminale che Emacs ha da sé (=term=) è
+lento: per lavorarci tutto il giorno conviene.
+
+* Senza Nix
+
+Le cartelle =lisp/= di Ponteggio e di [[https://github.com/avit-io/sinopia][Sinopia]] nel =load-path=. Serve
+Emacs 30.1 o più recente.
+
+* Accenderlo
+
+#+begin_src emacs-lisp
+(require 'ponteggio)
+(keymap-set ponteggio-mode-map "C-c p" ponteggio-command-map)
+(ponteggio-mode 1)
+(setopt ponteggio-garzone-terminal #'ponteggio-garzone-vterm)  ; se hai vterm
+(server-start)                                                 ; per gli agenti
+#+end_src
+
+I tasti stanno nella mappa del modo, non in quella globale: è questo che
+li fa sentire anche dentro un terminale, dove gli altri tasti vanno alla
+shell. =C-c p= è un esempio: va bene qualunque prefisso.
+
+=server-start= serve agli agenti, che raccontano a Emacs come stanno
+passando da =emacsclient=. Un Emacs lanciato come daemon (=emacs
+--daemon=) è già un server.
+
+* Provarlo senza installarlo
+
+#+begin_src sh
+nix shell --impure --expr 'let p = builtins.getFlake "github:avit-io/ponteggio"; pkgs = import p.inputs.nixpkgs { system = "x86_64-linux"; overlays = [ p.overlays.default ]; }; in pkgs.emacs-nox.pkgs.withPackages (e: [ e.ponteggio e.vterm ])' -c emacs -nw
+#+end_src
+
+Poi le righe qui sopra, con =M-:= o in =*scratch*=.
+
+Il capitolo dopo: [[file:02-tessere.org][le tessere]].

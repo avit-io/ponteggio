@@ -19,6 +19,22 @@
     "ocra": {
       "flake": false,
       "locked": {
+        "lastModified": 1797439212,
+        "narHash": "sha256-/cb1i/SvtGkwrP7mkmJtOF42BDt544AIh1DLh6CjjmI=",
+        "owner": "avit-io",
+        "repo": "ocra",
+        "rev": "248079fe2413603296af5ba6102515c6664e2358",
+        "type": "github"
+      },
+      "original": {
+        "owner": "avit-io",
+        "repo": "ocra",
+        "type": "github"
+      }
+    },
+    "ocra_2": {
+      "flake": false,
+      "locked": {
         "lastModified": 1797242991,
         "narHash": "sha256-YqsAidVdOoGthKPE4hANOWAiEv/SzJEbOGREb86A4i4=",
         "owner": "avit-io",
@@ -38,13 +54,14 @@
           "sinopia",
           "nixpkgs"
         ],
+        "ocra": "ocra",
         "sinopia": "sinopia"
       }
     },
     "sinopia": {
       "inputs": {
         "nixpkgs": "nixpkgs",
-        "ocra": "ocra"
+        "ocra": "ocra_2"
       },
       "locked": {
         "lastModified": 1797519799,

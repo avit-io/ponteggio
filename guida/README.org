@@ -1,0 +1,78 @@
+#+title: Ponteggio
+#+subtitle: Lavorare in Emacs con i terminali, i progetti e gli agenti, in un posto solo
+
+Il ponteggio sta davanti alla parete: regge chi lavora, più d'uno alla
+volta, e a lavoro finito si smonta. Qui la parete è un frame di Emacs, e
+chi lavora sei tu, con i tuoi terminali, e quando vuoi gli agenti che
+scrivono codice accanto a te.
+
+Ponteggio fa quattro cose, e ognuna si usa senza le altre:
+
+- *dispone*: i buffer su cui lavori sono /tessere/, che si mettono
+  affiancate da sole; quelle che non ci stanno aspettano da parte, vive;
+- *separa*: ogni progetto ha il suo /spazio/, un tab con le sue tessere;
+- *apre il terminale*: quello del progetto, come tessera, e gli manda
+  una riga dal buffer in cui sei;
+- *fa lavorare gli agenti*: Claude Code in un terminale o in un buffer
+  di Emacs, e ti dice chi di loro ti aspetta.
+
+Messi insieme, con un Emacs che resta acceso, sono ciò che di solito si
+chiede a tmux: una sessione per progetto, i pannelli, i terminali,
+staccarsi e riattaccarsi. Lo strumento è uno, ed è Emacs.
+
+* Come leggerla
+
+Un capitolo per cosa, nell'ordine in cui di solito si comincia:
+
+1. [[file:01-averlo.org][Averlo]]: installarlo, e le cinque righe che lo accendono.
+2. [[file:02-tessere.org][Le tessere]]: disporre i buffer, la riserva, la riga.
+3. [[file:03-spazi.org][Gli spazi]]: un progetto, un tab.
+4. [[file:04-terminali.org][I terminali]]: il terminale del progetto, mandargli la riga, e tmux.
+5. [[file:05-agenti.org][Gli agenti]]: un agente in un terminale, chi ti aspetta.
+6. [[file:06-sessioni.org][Le sessioni]]: un agente senza terminale, i permessi dalla tessera.
+7. [[file:07-tasti.org][Tasti e opzioni]]: tutto in una pagina, per quando lo sai già.
+
+Chi vuole sapere perché è fatto così, con le firme e le leggi, legge il
+[[https://github.com/avit-io/ponteggio/blob/main/docs/design.org][disegno]].
+
+* In un minuto
+
+#+begin_example
+C-c p p   api          lo spazio del progetto api: un tab
+C-c p t                il suo terminale, come tessera
+C-c p l                la riga su cui sei, mandata al terminale
+C-u C-c p g  claude    un agente accanto, nel suo terminale
+C-c p n                la prossima tessera che ti aspetta, in qualunque spazio
+#+end_example
+
+Nella riga in basso:
+
+#+begin_example
+[shell: api | claude: api*] docs · web!
+#+end_example
+
+Le tessere che vedi fra parentesi quadre, poi quelle in riserva, poi gli
+altri spazi dove qualcuno ti aspetta. =*= lavora, =!= aspetta te, =~= se
+n'è andato.
+
+* Una giornata
+
+La mattina Emacs è già acceso, come daemon: ti ci attacchi con
+=emacsclient -t -a ''=, e trovi tutto com'era ieri sera.
+
+1. =C-c p p=, il progetto =api=: il suo tab. Apri i file come sempre.
+2. =C-c p t=: il terminale di =api=, accanto al file. Dal file di test,
+   sulla riga =make test=, =C-c p l=: il comando gira lì, e tu resti nel
+   file.
+3. =C-u C-c p g=, =claude=: un agente nello stesso progetto, terza
+   tessera, in testa. Se non c'è posto, l'ultima in fila va in riserva.
+4. Mentre lui lavora, =C-c p p=, =web=: un altro tab, un altro progetto,
+   il suo terminale, magari un altro agente.
+5. In basso compare =· api!=: l'agente di =api= ti aspetta. =C-c p n= ti
+   porta nel tab di =api=, sulla sua tessera. Rispondi, e torni a =web=
+   con =C-c p p=.
+6. La sera chiudi il terminale. Emacs resta acceso, con i terminali, gli
+   agenti e i tab; domani ti riattacchi.
+
+È il flusso di tmux (una sessione per progetto, pannelli, terminali,
+staccarsi), con dentro gli agenti e chi ti aspetta.

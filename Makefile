@@ -4,8 +4,10 @@ EMACS   ?= emacs
 # Sinopia (avit-io/sinopia): a clone beside this one, or SINOPIA=… its root. Its lisp/ is the
 # library, and its tools/good-parts.el is the check of the subset this is written in.
 SINOPIA ?= ../sinopia
+# Ocra (avit-io/ocra): a clone beside this one, or OCRA=… its lisp/. Only for the site.
+OCRA    ?= ../ocra/lisp
 
-.PHONY: test compile
+.PHONY: test compile site
 
 # The laws, as tests of ERT. The ones of the effect give the frame of the batch a size.
 test:
@@ -17,3 +19,11 @@ compile:
 	$(EMACS) --batch -Q -L lisp -L $(SINOPIA)/lisp --eval '(setq byte-compile-error-on-warn t)' \
 	  -f batch-byte-compile lisp/*.el
 	rm -f lisp/*.elc
+
+# The site, in _build/ponteggio: the guide (guida/), a page a chapter, with Org's own HTML export
+# (tools/sito.el), in the colours of Ocra, which ocra writes.
+site:
+	mkdir -p _build/ponteggio
+	$(EMACS) --batch -Q -L $(OCRA) -l ocra -f ocra-batch css > _build/ponteggio/ocra.css
+	$(EMACS) --batch -Q -l tools/sito.el -f ponteggio-sito-build
+	@echo "Open _build/ponteggio/index.html"

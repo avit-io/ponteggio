@@ -1,0 +1,55 @@
+#+title: Le tessere
+#+subtitle: I buffer su cui lavori, disposti da soli
+
+* Che cos'è una tessera
+
+Un buffer che chiede un posto, e dice quante colonne gli servono: 80, se
+non gli dici altro. Qualunque buffer può esserlo: un file, un terminale,
+un agente.
+
+| =C-c p a= | il buffer su cui sei diventa una tessera, in testa; =C-u 120 C-c p a=, con 120 colonne |
+| =C-c p r= | non lo è più                                                                       |
+
+Le tessere si vedono affiancate, dalla prima, finché ci stanno; ciò che
+avanza si divide fra loro. Le altre sono la /riserva/: non si vedono, ma
+sono vive, e restano in ordine. In 200 colonne due tessere da 80 ne
+hanno 100 l'una, e la terza aspetta.
+
+* Muoverle
+
+| =C-c p s= | porta in testa una tessera: prima propone quelle in riserva           |
+| =C-c p b= | quella su cui sei va in coda, e in riserva se non ci stanno tutte     |
+| =C-c p == | ridispone: dopo aver cambiato misura al frame, o diviso a mano       |
+
+Una tessera nuova, o richiamata, va in testa; l'ultima che non ci sta
+più va da parte.
+
+Niente si ridispone da sé: se il frame cambia misura, o una tessera
+muore, Emacs ridimensiona le finestre come sa, e =C-c p == rimette in
+ordine quando glielo chiedi. È una scelta: le finestre non saltano
+mentre scrivi.
+
+* Le finestre a mano valgono
+
+Puoi dividere le finestre come hai sempre fatto (=C-x 2=, =C-x 3=):
+Ponteggio le legge come le altre. Non c'è una disposizione «sua» da
+rispettare: ogni comando legge il frame com'è, calcola, e cambia le
+finestre una volta sola.
+
+* La riga
+
+Con =ponteggio-mode= la riga in basso dice com'è la pontata:
+
+#+begin_example
+[api* | web] docs!, tests
+#+end_example
+
+Fra parentesi quadre le tessere che vedi, poi la riserva. Ogni nome ha
+il segno di chi ci lavora:
+
+| =*=   | lavora                          |
+| =!=   | aspetta te                      |
+| =~=   | se n'è andato                   |
+| niente | è fermo, o è un buffer qualunque |
+
+Il capitolo dopo: [[file:03-spazi.org][gli spazi]].

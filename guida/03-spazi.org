@@ -1,0 +1,48 @@
+#+title: Gli spazi
+#+subtitle: Un progetto, un tab, le sue tessere
+
+* Uno spazio per progetto
+
+Uno spazio è la radice di un progetto, e un tab lo mostra:
+
+| =C-c p p= | chiede un progetto e va al suo tab; se non c'è lo apre, sulla sua cartella |
+
+Ogni spazio ha le sue tessere: quelle che aggiungi lì. Disporre,
+richiamare, mettere in coda lavorano solo su quelle. Il tab prende il
+nome del progetto; lo puoi rinominare (=C-x t r=) senza perdere niente,
+perché ciò che conta è la cartella.
+
+I tab sono quelli di Emacs: =C-x t o= per passare all'altro, =C-x t 0=
+per chiuderlo. Chiudere un tab non chiude niente: le tessere restano del
+loro spazio, e =C-c p p= le ritrova.
+
+* Chi aspetta è di tutti gli spazi
+
+La riga mostra le tessere dello spazio in cui sei, e dopo un punto
+nomina gli altri dove qualcuno ti aspetta:
+
+#+begin_example
+[api] · web!
+#+end_example
+
+| =C-c p n= | va alla prossima tessera che ti aspetta: qui, e se qui nessuno aspetta, nello spazio dove c'è |
+
+Non la porta qui: vai tu là, e la tessera resta nel suo spazio.
+
+* Senza tab
+
+Se non apri spazi, niente cambia: c'è una pontata sola, come se gli
+spazi non ci fossero.
+
+* Una tessera è dello spazio in cui la aggiungi
+
+Non della cartella in cui lavora. Se aggiungi in un tab una tessera che
+era di un altro spazio (=C-c p a=), passa a questo.
+
+* Più terminali attaccati
+
+I tab sono del frame. Se ti attacchi allo stesso Emacs da due terminali
+(=emacsclient -t= due volte), ognuno ha i suoi tab; gli spazi e le loro
+tessere sono gli stessi, e ognuno li mostra nei suoi.
+
+Il capitolo dopo: [[file:04-terminali.org][i terminali]].

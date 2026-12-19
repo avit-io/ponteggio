@@ -5,12 +5,31 @@
   # (tools/good-parts.el). Its nixpkgs is ours: one Emacs for both.
   inputs.sinopia.url = "github:avit-io/sinopia";
   inputs.nixpkgs.follows = "sinopia/nixpkgs";
+  # Ocra, the visual language of avit-io, for the colours of the site. As source, without
+  # evaluating its flake.
+  inputs.ocra = { url = "github:avit-io/ocra"; flake = false; };
 
-  outputs = { self, nixpkgs, sinopia }:
+  outputs = { self, nixpkgs, sinopia, ocra }:
     let
       # ponytail: x86_64-linux only, like Sinopia; genAttrs over systems when needed.
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; overlays = [ self.overlays.default ]; };
+
+      # The site: the guide (guida/), a page a chapter, with Org's own HTML export, in the colours
+      # of Ocra (make site). It needs only Emacs.
+      site = pkgs.runCommand "ponteggio-site"
+        {
+          nativeBuildInputs = [ pkgs.emacs-nox pkgs.gnumake ];
+          src = pkgs.lib.fileset.toSource {
+            root = ./.;
+            fileset = pkgs.lib.fileset.unions [ ./guida ./site ./tools/sito.el ./Makefile ];
+          };
+        } ''
+        export HOME=$TMPDIR
+        cp -r $src src && chmod -R u+w src && cd src
+        make site OCRA=${ocra}/lisp
+        cp -r _build/ponteggio $out
+      '';
     in
     {
       # For those who want Ponteggio in their own Emacs: it joins the packages of every Emacs,
@@ -26,9 +45,15 @@
         });
       });
 
-      packages.${system}.default = pkgs.emacs-nox.pkgs.ponteggio;
+      packages.${system} = {
+        default = pkgs.emacs-nox.pkgs.ponteggio;
+        # nix build .#site → the guide as a site (https://avit-io.github.io/ponteggio/)
+        inherit site;
+      };
 
       checks.${system} = {
+        inherit site;
+
         # No warning is let through, and the laws as tests: the ones of the effect too, on the
         # frame of the batch.
         lisp = pkgs.runCommand "ponteggio-test-lisp"

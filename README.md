@@ -41,7 +41,7 @@ Qui le finestre sono quelle di Emacs, e ciò che là fa un solver qui è una fun
 3. **Ci si arriva per gradi.** Ciò che si avvolge è l'agente che oggi gira nel suo terminale. Il
    primo grado non sa che cosa sia un agente; il secondo lo fa partire e lo ascolta.
 
-Il disegno, con le firme, le leggi, i gradi e i limiti, è in [docs/design.org](docs/design.org).
+La guida, per usarlo: <https://avit-io.github.io/ponteggio/> (in `guida/`, `make site`). Il disegno, con le firme, le leggi, i gradi e i limiti, è in [docs/design.org](docs/design.org).
 
 ## Usarlo
 
