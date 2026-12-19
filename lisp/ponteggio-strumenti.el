@@ -11,7 +11,8 @@
 ;; The tools are served over MCP by `mcp-server-lib'.  The agent runs its script, which hands
 ;; every request to Emacs with emacsclient: the server of Emacs that a garzone already needs.
 ;; A session is given them when it begins, with session/new of ACP.
-;; shortcut: two tools, the projects and opening a space; tiles, sessions and terminals when
+;; Each session has a server of its own, so that the tools of its goals are of that session.
+;; shortcut: the projects, opening a space, and the goals; tiles, sessions and terminals when
 ;; an agent needs them.
 ;; shortcut: the server of Emacs on its local socket; one over TCP gives no tools.
 
@@ -50,31 +51,36 @@ MCP Parameters:
     (root (ponteggio-space root)
           (format "The space of %s is open" (ponteggio-space-name root)))))
 
-(defun ponteggio-strumenti--serve ()
-  "Serve the tools of Ponteggio, if they are not served yet."
-  (unless (mcp-server-lib-server-registered-p "ponteggio")
+(defun ponteggio-strumenti--serve (id more)
+  "Serve the tools of Ponteggio as the server ID, with MORE, if it is not yet.
+MORE are tools of one session, as `mcp-server-lib-register-server' wants them."
+  (unless (mcp-server-lib-server-registered-p id)
     (mcp-server-lib-register-server
-     :id "ponteggio" :name "ponteggio"
-     :instructions "Ponteggio arranges the user's work in Emacs: a space is a tab for a project."
-     :tools (list (list #'ponteggio-strumenti-spaces :id "spaces" :read-only t
-                        :description "The projects the user can work on, a line each")
-                  (list #'ponteggio-strumenti-open-space :id "open-space"
-                        :description "Open the space of a project in the user's Emacs, and go there"))))
+     :id id :name "ponteggio"
+     :instructions (concat "Ponteggio arranges the user's work in Emacs: a space is a tab for a "
+                           "project.  If the user set goals for this session, read them with "
+                           "goals, and say each one reached with goal-reached when it is.")
+     :tools (append
+             (list (list #'ponteggio-strumenti-spaces :id "spaces" :read-only t
+                         :description "The projects the user can work on, a line each")
+                   (list #'ponteggio-strumenti-open-space :id "open-space"
+                         :description "Open the space of a project in the user's Emacs, and go there"))
+             more)))
   ;; It says it is already running as an error, and that is all it can say.
   (ignore-errors (mcp-server-lib-start)))
 
-(defun ponteggio-strumenti-servers ()
+(defun ponteggio-strumenti-servers (&optional id more)
   "The MCP servers a session is given, as session/new wants them: a vector.
-Ponteggio's, if Emacs is a server on its local socket; otherwise none, and the
-agent works without them."
+Ponteggio's, as the server ID, with MORE tools of the session; if Emacs is a
+server on its local socket.  Otherwise none, and the agent works without them."
   (if (and (processp server-process) (process-live-p server-process) (not server-use-tcp))
       (progn
-        (ponteggio-strumenti--serve)
+        (ponteggio-strumenti--serve (or id "ponteggio") more)
         (vector
          `((name . "ponteggio")
            (command . ,(expand-file-name "emacs-mcp-stdio.sh"
                                          (file-name-directory (locate-library "mcp-server-lib"))))
-           (args . [,"--server-id=ponteggio"
+           (args . [,(concat "--server-id=" (or id "ponteggio"))
                     ,(concat "--socket=" (expand-file-name server-name server-socket-dir))])
            ;; The script calls emacsclient: the one of this Emacs comes first.
            (env . [((name . "PATH")

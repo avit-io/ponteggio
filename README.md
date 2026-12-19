@@ -173,8 +173,10 @@ partono se le tue impostazioni non dicono altro, non chiedono niente.
 Una sessione ha l'id che le dà l'agente, e `C-c p G` la riprende nello stesso buffer quando
 l'agente è uscito.
 
-Ogni sessione riceve degli strumenti di Ponteggio, in MCP: `spaces`, i progetti, e `open-space`,
-che apre lo spazio di un progetto. Così un agente può guardare le tue issue, chiederti su quale
+Con `o` si dà un obiettivo alla sessione, e la riga in cima al buffer dice quali sono e quali
+raggiunti. Ogni sessione riceve degli strumenti di Ponteggio, in MCP: `spaces`, i progetti,
+`open-space`, che apre lo spazio di un progetto, e `goals` e `goal-reached`, con cui l'agente
+legge gli obiettivi e dice quando uno è raggiunto (è la sua parola: `d` mostra che cosa ha fatto). Così un agente può guardare le tue issue, chiederti su quale
 lavorare e aprirti lo spazio: basta chiederglielo. Serve che Emacs sia un server, e il pacchetto
 [`mcp-server-lib`](https://github.com/laurynas-biveinis/mcp-server-lib.el).
 

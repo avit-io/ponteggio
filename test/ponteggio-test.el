@@ -1431,6 +1431,46 @@ agent asks it."
   (let ((server-process nil))
     (should (equal (ponteggio-strumenti-servers) []))))
 
+(defun ponteggio-test--mcp (servers thunk)
+  "Run the script of the one server of SERVERS as an agent does, and call THUNK.
+THUNK is given TOOLS, the names of the tools served, and CALL: (CALL TOOL
+ARGUMENTS) calls TOOL and gives the text it answers.  The script is ended after."
+  (pcase-let* ((`[((name . "ponteggio") (command . ,command) (args . ,args)
+                   (env . [((name . "PATH") (value . ,path))]))]
+                servers)
+               (output "")
+               (process-environment (cons (concat "PATH=" path) process-environment))
+               (script (make-process
+                        :name "mcp" :connection-type 'pipe :noquery t
+                        :command (append (list "bash" command) args nil)
+                        :filter (lambda (_ chunk) (setq output (concat output chunk)))))
+               (count 0)
+               (send (lambda (method params)
+                       (setq count (1+ count))
+                       (process-send-string
+                        script (concat (json-serialize `((jsonrpc . "2.0") (id . ,count)
+                                                         (method . ,method) (params . ,params)))
+                                       "\n"))
+                       (ponteggio-test--until
+                        (lambda () (string-search (format "\"id\":%d" count) output)))
+                       (alist-get 'result
+                                  (json-parse-string (car (last (split-string output "\n" t)))
+                                                     :object-type 'alist)))))
+    (unwind-protect
+        (progn
+          (funcall send "initialize" '((protocolVersion . "2025-06-18") (capabilities)
+                                       (clientInfo (name . "t") (version . "0"))))
+          (funcall thunk
+                   (seq-map (lambda (tool) (alist-get 'name tool))
+                            (alist-get 'tools (funcall send "tools/list" '())))
+                   (lambda (tool arguments)
+                     (alist-get 'text (aref (alist-get 'content
+                                                       (funcall send "tools/call"
+                                                                `((name . ,tool)
+                                                                  (arguments . ,arguments))))
+                                            0)))))
+      (delete-process script))))
+
 (ert-deftest ponteggio-strumenti-are-served-as-an-agent-calls-them ()
   "The script the agent runs, with what a session gives it: the projects, a space."
   (skip-unless (ponteggio-test--frame))
@@ -1440,51 +1480,58 @@ agent asks it."
     (should
      (ponteggio-test--with-server
       (lambda ()
-        (pcase-let* ((`[((name . "ponteggio") (command . ,command) (args . ,args)
-                         (env . [((name . "PATH") (value . ,path))]))]
-                      (ponteggio-strumenti-servers))
-                     (output "")
-                     (process-environment (cons (concat "PATH=" path) process-environment))
-                     (script (make-process
-                              :name "mcp" :connection-type 'pipe :noquery t
-                              :command (append (list "bash" command) args nil)
-                              :filter (lambda (_ chunk) (setq output (concat output chunk)))))
-                     (call (lambda (id method params)
-                             (process-send-string
-                              script (concat (json-serialize `((jsonrpc . "2.0") (id . ,id)
-                                                               (method . ,method)
-                                                               (params . ,params)))
-                                             "\n"))
-                             (ponteggio-test--until
-                              (lambda () (string-search (format "\"id\":%d" id) output)))
-                             (alist-get 'result
-                                        (json-parse-string (car (last (split-string output "\n" t)))
-                                                           :object-type 'alist))))
-                     (text (lambda (result)
-                             (alist-get 'text (aref (alist-get 'content result) 0)))))
-          (unwind-protect
-              (progn
-                (should (alist-get 'serverInfo
-                                   (funcall call 1 "initialize"
-                                            '((protocolVersion . "2025-06-18")
-                                              (capabilities) (clientInfo (name . "t") (version . "0"))))))
-                (should (equal (seq-map (lambda (tool) (alist-get 'name tool))
-                                        (alist-get 'tools (funcall call 2 "tools/list" '())))
-                               '("spaces" "open-space")))
-                (should (equal (funcall text (funcall call 3 "tools/call" '((name . "spaces"))))
-                               (format "%s %s" name root)))
-                (should (equal (funcall text (funcall call 4 "tools/call"
-                                                     `((name . "open-space")
-                                                       (arguments (project . ,name)))))
-                               (format "The space of %s is open" name)))
-                (should (equal (ponteggio-space-current) root))
-                (should (string-search "No project nobody"
-                                       (funcall text (funcall call 5 "tools/call"
-                                                              '((name . "open-space")
-                                                                (arguments (project . "nobody"))))))))
-            (delete-process script)
-            (when (equal (ponteggio-space-current) root) (tab-bar-close-tab))
-            (delete-directory root t))))))))
+        (unwind-protect
+            (ponteggio-test--mcp
+             (ponteggio-strumenti-servers)
+             (lambda (tools call)
+               (should (equal tools '("spaces" "open-space")))
+               (should (equal (funcall call "spaces" nil) (format "%s %s" name root)))
+               (should (equal (funcall call "open-space" `((project . ,name)))
+                              (format "The space of %s is open" name)))
+               (should (equal (ponteggio-space-current) root))
+               (should (string-search "No project nobody"
+                                      (funcall call "open-space" '((project . "nobody")))))))
+          (when (equal (ponteggio-space-current) root) (tab-bar-close-tab))
+          (delete-directory root t)))))))
+
+(ert-deftest ponteggio-sessione-goals-are-yours-and-the-agent-reaches-them ()
+  "Goals set in a session; the agent reads them, and says one reached, with its tools."
+  (let ((goals (lambda (events) (seq-reduce #'ponteggio-sessione-goals events nil))))
+    (should (equal (funcall goals '((goal "a") (said "x") (goal "b") (reached "b") (reached "c")))
+                   '(("a") ("b" . t))))
+    ;; Two of the same text: the first not reached is.
+    (should (equal (funcall goals '((goal "a") (goal "a") (reached "a") (reached "a") (reached "a")))
+                   '(("a" . t) ("a" . t))))
+    (should (equal (ponteggio-sessione-goals-line '(("a" . t) ("b"))) "Goals: [x] a · [ ] b"))
+    (should (equal (ponteggio-sessione-goals-line nil) nil)))
+  (with-temp-buffer
+    (ponteggio-sessione-mode)
+    (setq-local ponteggio-tile-what (ponteggio-what-sessione 'claude "/w/" nil))
+    (setq-local ponteggio-sessione-key "ponteggio-test-goals")
+    (should-error (ponteggio-sessione-goal " ") :type 'user-error)
+    (ponteggio-sessione-goal "the tests pass")
+    (ponteggio-sessione-goal "the docs say so")
+    (should (equal header-line-format "Goals: [ ] the tests pass · [ ] the docs say so"))
+    (should
+     (ponteggio-test--with-server
+      (lambda ()
+        (unwind-protect
+            (ponteggio-test--mcp
+             (ponteggio-sessione--servers (current-buffer))
+             (lambda (tools call)
+               (should (equal tools '("spaces" "open-space" "goals" "goal-reached")))
+               (should (equal (funcall call "goals" nil)
+                              "1 [ ] the tests pass\n2 [ ] the docs say so"))
+               (should (equal (funcall call "goal-reached" '((number . "2")))
+                              "Goal 2 is reached: the docs say so"))
+               (should (string-search "No goal 3" (funcall call "goal-reached" '((number . "3")))))
+               (should (equal (funcall call "goals" nil)
+                              "1 [ ] the tests pass\n2 [x] the docs say so"))))
+          (mcp-server-lib-unregister-server "ponteggio-test-goals")))))
+    (should (equal header-line-format "Goals: [ ] the tests pass · [x] the docs say so"))
+    (should (equal (buffer-string)
+                   (concat "\n[goal] the tests pass\n" "\n[goal] the docs say so\n"
+                           "  = goal reached: the docs say so\n")))))
 
 ;;;; The good parts
 

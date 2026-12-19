@@ -23,6 +23,7 @@ Nel buffer di una sessione:
 | =y=        | =ponteggio-sessione-yes= | dai il permesso che chiede     |
 | =n=        | =ponteggio-sessione-no=  | lo neghi                       |
 | =d=        | =ponteggio-sessione-review= | le modifiche del turno, diff |
+| =o=        | =ponteggio-sessione-goal=   | un obiettivo della sessione  |
 | =C-c C-c=  | =ponteggio-sessione-stop= | fermi il turno                |
 
 * Le opzioni
