@@ -94,9 +94,7 @@ ponteggio-pontata-apply    : Layout × [nome] × [riserva] → effetto   ; l'uni
 ponteggio-pontata-command  : Plan → effetto                          ; leggi, calcola, applica
 
 ponteggio-pontata-keep     : Plan                 ; com'è
-ponteggio-pontata-first    : nome → Plan          ; quella tessera in testa, e ci si sta
-ponteggio-pontata-last     : nome → Plan          ; quella tessera in coda
-ponteggio-pontata-next     : Plan                 ; dalla prossima che aspetta
+ponteggio-go               : buffer → effetto     ; ci va come Emacs: dove si vede, o qui
 ponteggio-snapshot-waiting : Snapshot → List nome ; chi aspetta, da dopo quella su cui stai
 ponteggio-pontata-line     : Snapshot → String    ; "[api* | web] docs!, tests · web!"
 ponteggio-space-name       : spazio → String      ; di una radice, l'ultima parte
@@ -144,9 +142,11 @@ colonne minime. Ciò che avanza si divide in parti uguali, le colonne
 dispari alle prime. Le altre sono la riserva. Una tessera sola ha il
 frame, anche se le serve di più.
 
-Chi sta in testa lo decide il piano, non =arrange=: una tessera nuova va
-in testa, e così una richiamata dalla riserva; l'ultima che non ci sta
-più va da parte. Come in dwm, la nuova va in testa.
+L'ordine è quello che si legge: le tessere che si vedono, da sinistra,
+poi la riserva, la più recente prima. Disporre è l'unico comando che
+cambia le finestre, e solo quando lo si chiede: gli altri vanno a un
+buffer come ci va Emacs (=ponteggio-go=). Ponteggio sta accanto a Emacs,
+non al suo posto: le finestre divise a mano restano come sono.
 
 Ciò che DreamCoder documenta, e ciò che qui si è deciso:
 
@@ -156,7 +156,7 @@ Ciò che DreamCoder documenta, e ciò che qui si è deciso:
 | un solver tiene i riquadri visibili circa uguali            | minima più una parte uguale di ciò che avanza: è una legge    |
 | ciò che non ci sta va in una barra, da cui si richiama      | la riserva; =ponteggio-show= richiama, con il completamento   |
 | chi esce per primo non è detto                              | l'ultima nell'ordine: è una legge                             |
-| un riquadro si sposta sui lati di un altro, se ci sta       | per ora solo in testa e in coda                               |
+| un riquadro si sposta sui lati di un altro, se ci sta       | le finestre di Emacs, e i suoi comandi                        |
 | una minimappa per workspace: chi lavora, chi aspetta        | la riga di =ponteggio-mode=; gli stati dal grado 2            |
 
 *** Le leggi
@@ -282,8 +282,8 @@ solo ciò che dice l'evento.
 
 Quando un garzone comincia ad aspettare, Emacs lo dice. La riga della
 pontata porta il segno di ognuno, e =ponteggio-next= va alla prossima
-tessera che aspetta: se è in riserva la porta in testa, se si vede ci
-va e lascia le finestre come sono.
+tessera che aspetta, come Emacs va a un buffer: dove si vede, o nella
+finestra in cui si è. Le altre restano come sono.
 
 Le leggi. Degli eventi: quelle della scheda, e le due del codec (andata
 e ritorno, assestamento). Del passo:
@@ -412,7 +412,8 @@ esistono. Le leggi di =arrange= sono quelle di prima.
   non aspetta nessuno, va in quello spazio e lì alla tessera. Non la
   porta qui: una tessera resta dov'è.
 - *Chiudere un tab non chiude niente.* Le tessere restano del loro
-  spazio, e =ponteggio-space= le ritrova e le ridispone.
+  spazio: =ponteggio-space= riapre il tab, e =ponteggio-arrange= le
+  ridispone.
 
 * Con Claude Code e l'abbonamento Max
 
@@ -467,9 +468,10 @@ letto, e in caso di dubbio la pagina e Anthropic dicono l'ultima parola.
 ** Oggi, coi gradi 1 e 2
 
 =M-x ponteggio-garzone= chiede una cartella, apre un terminale di Emacs,
-ci lancia =claude= e ne fa una tessera, in testa. =claude= è già entrato
+ci lancia =claude= e ne fa una tessera, nella finestra in cui si è. =claude= è già entrato
 con l'abbonamento, o ti chiede di entrare lì, come sempre. Tre progetti,
-tre garzoni: due si vedono, il terzo è in riserva; quando chiede un
+tre garzoni: si vedono nelle finestre dove li apri, o affiancati con
+=ponteggio-arrange=, e quelli che non ci stanno sono in riserva; quando chiede un
 permesso la riga lo dice, e =ponteggio-next= ti ci porta.
 
 Emacs dev'essere un server (=emacs --daemon=, o =server-start=): è così
@@ -526,8 +528,6 @@ una promessa.
   non cambia niente.
 - Le finestre laterali (=display-buffer-in-side-window=) e quelle
   dedicate non sono considerate: =apply= parte da una finestra sola.
-- =ponteggio-back= mette in coda, non nasconde: se tutte le tessere ci
-  stanno, quella resta visibile, ultima.
 - Claude Code dice quando chiede un permesso, non quando lo riceve. Una
   tessera resta «aspetta» finché lo strumento chiesto non ha finito, o
   il turno: dopo il tuo sì la spia è in ritardo di uno strumento. Se

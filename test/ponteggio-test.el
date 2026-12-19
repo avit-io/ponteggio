@@ -202,16 +202,9 @@
                       :selected "b")
   "Two tiles shown and one in reserve; one is on the second.")
 
-(ert-deftest ponteggio-plans-give-the-tiles-and-where-to-be ()
+(ert-deftest ponteggio-keep-gives-the-tiles-and-where-to-be ()
   (should (equal (ponteggio-pontata-keep ponteggio-test--snapshot)
-                 '(((tile "a" 80 (buffer)) (tile "b" 80 (buffer)) (tile "c" 80 (buffer))) . "b")))
-  (should (equal (funcall (ponteggio-pontata-first "c") ponteggio-test--snapshot)
-                 '(((tile "c" 80 (buffer)) (tile "a" 80 (buffer)) (tile "b" 80 (buffer))) . "c")))
-  (should (equal (funcall (ponteggio-pontata-last "a") ponteggio-test--snapshot)
-                 '(((tile "b" 80 (buffer)) (tile "c" 80 (buffer)) (tile "a" 80 (buffer))) . "b")))
-  ;; What is not a tile changes no order.
-  (should (equal (car (funcall (ponteggio-pontata-first "z") ponteggio-test--snapshot))
-                 (ponteggio-snapshot-tiles ponteggio-test--snapshot))))
+                 '(((tile "a" 80 (buffer)) (tile "b" 80 (buffer)) (tile "c" 80 (buffer))) . "b"))))
 
 (ert-deftest ponteggio-line-says-what-one-sees-and-what-waits ()
   (should (equal (ponteggio-snapshot-shown ponteggio-test--snapshot) '((tile "a" 80 (buffer)) (tile "b" 80 (buffer)))))
@@ -326,49 +319,40 @@ For the layouts of the generator, of the size of the frame."
                                                     (ponteggio-layout-leaf "p-a" 1 rows)))))
          (should (equal (ponteggio-pontata-read) before)))))))
 
-(ert-deftest ponteggio-commands-move-tiles-between-the-frame-and-the-reserve ()
-  "Three tiles where two fit: the commands, one after the other, on the frame."
+(ert-deftest ponteggio-commands-leave-the-windows-to-emacs ()
+  "Code on the left and a terminal on the right, split by hand: the commands keep it.
+Only arranging, when one asks, puts the tiles side by side."
   (skip-unless (ponteggio-test--frame))
-  (pcase-let* ((`(,columns ,_) (ponteggio-snapshot-size (ponteggio-pontata-read)))
-               (needs (/ (* 2 columns) 5))
-               (shown (lambda () (seq-map #'cadr (ponteggio-snapshot-shown (ponteggio-pontata-read)))))
-               (reserve (lambda () (seq-map #'cadr (ponteggio-snapshot-reserve (ponteggio-pontata-read)))))
-               (on (lambda () (ponteggio-snapshot-selected (ponteggio-pontata-read)))))
+  (let ((windows (lambda () (seq-map (lambda (window) (buffer-name (window-buffer window)))
+                                     (window-list nil 'no-minibuffer (frame-first-window))))))
     (ponteggio-test--on-frame
-     '("p-a" "p-b" "p-c")
+     '("p-a" "p-b" "p-c" "p-d")
      (lambda ()
-       ;; Each new tile is first, and one is on it; the third sends the oldest to the reserve.
-       (seq-do (lambda (name) (with-current-buffer name (ponteggio-add needs))) '("p-a" "p-b" "p-c"))
-       (should (equal (funcall shown) '("p-c" "p-b")))
-       (should (equal (funcall reserve) '("p-a")))
-       (should (equal (funcall on) "p-c"))
-       (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) "[p-c | p-b] p-a"))
-       ;; From the reserve to the first place.
-       (ponteggio-show "p-a")
-       (should (equal (funcall shown) '("p-a" "p-c")))
-       (should (equal (funcall reserve) '("p-b")))
-       (should (equal (funcall on) "p-a"))
-       ;; The one one is on goes last, and one is on the first that is left.
-       (ponteggio-back)
-       (should (equal (funcall shown) '("p-c" "p-b")))
-       (should (equal (funcall on) "p-c"))
-       (should (equal (funcall reserve) '("p-a")))
-       ;; Windows split by hand are read like the others, and arranged again: the tile that
-       ;; lost its window is before the one that was put behind.
-       (delete-other-windows)
-       (split-window nil nil 'below)
-       (should (equal (car (ponteggio-snapshot-layout (ponteggio-pontata-read))) 'stack))
-       (should (equal (funcall reserve) '("p-b" "p-a")))
+       (switch-to-buffer "p-a")
+       (set-window-buffer (split-window-right) "p-b")
+       ;; Tiles are made, and no window changes; the one no window shows waits aside.
+       (seq-do (lambda (name) (with-current-buffer name (ponteggio-add))) '("p-a" "p-b" "p-c"))
+       (should (equal (funcall windows) '("p-a" "p-b")))
+       (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) "[p-a | p-b] p-c"))
+       ;; To a tile no window shows: here, as Emacs goes to a buffer.
+       (ponteggio-show "p-c")
+       (should (equal (funcall windows) '("p-c" "p-b")))
+       (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-c"))
+       ;; To one a window shows: to that window, and the others stay.
+       (ponteggio-show "p-b")
+       (should (equal (funcall windows) '("p-c" "p-b")))
+       (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-b"))
+       ;; A buffer that is no tile keeps its window, and one that is no longer one too.
+       (set-window-buffer (frame-first-window) "p-d")
+       (with-current-buffer "p-b" (ponteggio-remove))
+       (should (equal (funcall windows) '("p-d" "p-b")))
+       ;; Arranging is asked: the tiles side by side, the last one went to first, and the
+       ;; windows of the others go.
        (ponteggio-arrange)
        (should (equal (car (ponteggio-snapshot-layout (ponteggio-pontata-read))) 'row))
-       (should (equal (funcall shown) '("p-c" "p-b")))
-       (should (equal (funcall reserve) '("p-a")))
-       ;; A buffer that is no longer a tile leaves its place to the next.
-       (with-current-buffer "p-c" (ponteggio-remove))
-       (should (equal (funcall shown) '("p-b" "p-a")))
-       (should (equal (funcall reserve) nil))
+       (should (equal (funcall windows) '("p-c" "p-a")))
        ;; Without tiles nothing is arranged, and it is said.
-       (seq-do (lambda (name) (with-current-buffer name (ponteggio-remove))) '("p-a" "p-b"))
+       (seq-do (lambda (name) (with-current-buffer name (ponteggio-remove))) '("p-a" "p-c"))
        (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) ""))
        (should-error (ponteggio-arrange) :type 'user-error)))))
 
@@ -591,7 +575,8 @@ plan's and not the one the buffers happen to have."
                           nil))
            (should (equal (buffer-local-value 'ponteggio-tile-state (get-buffer name)) '(idle)))
            ;; From elsewhere one goes back to it; with another, there are two.
-           (with-current-buffer "p-a" (ponteggio-add))
+           (switch-to-buffer "p-a")
+           (ponteggio-add)
            (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-a"))
            (ponteggio-terminal directory)
            (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) name))
@@ -735,16 +720,8 @@ plan's and not the one the buffers happen to have."
                        :elsewhere (ponteggio-snapshot-elsewhere snapshot)))))
 
 (ert-deftest ponteggio-next-goes-to-who-waits ()
-  (let ((tiles (ponteggio-snapshot-tiles ponteggio-test--busy)))
+  (progn
     (should (equal (ponteggio-snapshot-waiting ponteggio-test--busy) '("c")))
-    ;; One that waits in the reserve is put first.
-    (should (equal (ponteggio-pontata-next ponteggio-test--busy)
-                   (cons (list (nth 2 tiles) (nth 0 tiles) (nth 1 tiles) (nth 3 tiles)) "c")))
-    ;; One that a window shows stays where it is, and one is on it.
-    (should (equal (ponteggio-pontata-next
-                    (ponteggio-test--with ponteggio-test--busy
-                                          :states '(("b" waiting nil) ("d" gone))))
-                   (cons tiles "b")))
     ;; From the one after the selected, and around: the selected is the last to be asked.
     (should (equal (ponteggio-snapshot-waiting
                     (ponteggio-test--with ponteggio-test--busy
@@ -752,44 +729,41 @@ plan's and not the one the buffers happen to have."
                                           :states '(("b" waiting nil) ("c" waiting nil)
                                                     ("d" waiting "Edit"))))
                    '("d" "b" "c")))
-    ;; Nobody waits: nothing moves.
-    (should (equal (ponteggio-pontata-next
+    ;; Nobody waits.
+    (should (equal (ponteggio-snapshot-waiting
                     (ponteggio-test--with ponteggio-test--busy :states '(("b" working))))
-                   (cons tiles "a")))))
+                   nil))))
 
 (ert-deftest ponteggio-next-moves-what-waits-and-leaves-the-windows ()
-  "On the frame: a tile that waits in the reserve comes first; one shown keeps its window."
+  "On the frame: one goes to who waits as to a buffer, and the other windows stay."
   (skip-unless (ponteggio-test--frame))
-  (pcase-let* ((`(,columns ,_) (ponteggio-snapshot-size (ponteggio-pontata-read)))
-               (needs (/ (* 2 columns) 5))
-               (shown (lambda () (seq-map #'cadr (ponteggio-snapshot-shown (ponteggio-pontata-read)))))
-               (wait (lambda (name state)
-                       (with-current-buffer name (setq-local ponteggio-tile-state state)))))
+  (let ((windows (lambda () (seq-map (lambda (window) (buffer-name (window-buffer window)))
+                                     (window-list nil 'no-minibuffer (frame-first-window)))))
+        (wait (lambda (name state)
+                (with-current-buffer name (setq-local ponteggio-tile-state state)))))
     (ponteggio-test--on-frame
      '("p-a" "p-b" "p-c")
      (lambda ()
-       (seq-do (lambda (name) (with-current-buffer name (ponteggio-add needs))) '("p-a" "p-b" "p-c"))
-       (should (equal (funcall shown) '("p-c" "p-b")))
+       (switch-to-buffer "p-a")
+       (set-window-buffer (split-window-right) "p-b")
+       (seq-do (lambda (name) (with-current-buffer name (ponteggio-add))) '("p-a" "p-b" "p-c"))
        ;; Nobody waits: it is said, and nothing moves.
+       (should (equal (ponteggio-next) "No tile waits for you"))
+       (should (equal (funcall windows) '("p-a" "p-b")))
+       ;; One that is shown waits: one goes to its window.
+       (funcall wait "p-b" (ponteggio-state-waiting "Bash"))
        (ponteggio-next)
-       (should (equal (funcall shown) '("p-c" "p-b")))
-       ;; The one in the reserve waits: it comes first, and one is on it.
-       (funcall wait "p-a" (ponteggio-state-waiting "Bash"))
-       (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) "[p-c | p-b] p-a!"))
-       (ponteggio-next)
-       (should (equal (funcall shown) '("p-a" "p-c")))
-       (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-a"))
-       ;; One that is shown waits: one goes there, and the windows are the ones they were.
-       (funcall wait "p-a" (ponteggio-state-working))
+       (should (equal (funcall windows) '("p-a" "p-b")))
+       (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-b"))
+       ;; One is on the only one that waits: it is said.
+       (should (equal (ponteggio-next) "Only this tile waits for you"))
+       ;; One that no window shows waits: it comes in the window one is on.
+       (funcall wait "p-b" (ponteggio-state-working))
        (funcall wait "p-c" (ponteggio-state-waiting nil))
-       (let ((windows (window-list nil 'no-minibuffer (frame-first-window))))
-         (ponteggio-next)
-         (should (equal (funcall shown) '("p-a" "p-c")))
-         (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-c"))
-         (should (equal (window-list nil 'no-minibuffer (frame-first-window)) windows))
-         ;; One is on the only one that waits: it is said, and nothing moves.
-         (should (equal (ponteggio-next) "Only this tile waits for you"))
-         (should (equal (window-list nil 'no-minibuffer (frame-first-window)) windows)))))))
+       (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) "[p-a | p-b*] p-c!"))
+       (ponteggio-next)
+       (should (equal (funcall windows) '("p-a" "p-c")))
+       (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-c"))))))
 
 ;;;; Spaces: a tab says which, and a pontata is of one
 
@@ -823,7 +797,8 @@ plan's and not the one the buffers happen to have."
          '("s-a" "s-b")
          (lambda ()
            ;; A tab that says no space shows the tiles that say none: as without tabs.
-           (with-current-buffer "s-a" (ponteggio-add))
+           (switch-to-buffer "s-a")
+           (ponteggio-add)
            (should (equal (ponteggio-space-current) nil))
            (should (equal (funcall tiles) '("s-a")))
            ;; A space is opened: a tab with the name of the project, on its directory.
@@ -860,17 +835,21 @@ plan's and not the one the buffers happen to have."
            (ponteggio-next)
            (should (equal (ponteggio-space-current) nil))
            (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "s-a"))
-           ;; The tab of a space is closed: its tiles are still its own, and are there again.
+           ;; The tab of a space is closed: its tiles are still its own, and are arranged
+           ;; again when one asks.
            (ponteggio-space one)
            (tab-bar-close-tab)
            (should (equal (length (tab-bar-tabs)) 1))
            (should (equal (ponteggio-space-current) nil))
            (ponteggio-space one)
+           (should (equal (funcall shown) nil))
+           (should (equal (funcall tiles) '("s-b")))
+           (ponteggio-arrange)
            (should (equal (funcall shown) '("s-b")))
            ;; A tile added in another space is of that one, and no longer of this.
            (ponteggio-space nil)
            (with-current-buffer "s-b" (ponteggio-add))
-           (should (equal (funcall tiles) '("s-b" "s-a")))
+           (should (equal (funcall tiles) '("s-a" "s-b")))
            (ponteggio-space one)
            (should (equal (funcall tiles) nil))))
       (ponteggio-space nil)

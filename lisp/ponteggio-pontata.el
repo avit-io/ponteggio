@@ -390,35 +390,6 @@ A plan gives (TILES . SELECTED): the tiles in their new order, and the name of
 the one to be on."
   (cons (ponteggio-snapshot-tiles snapshot) (ponteggio-snapshot-selected snapshot)))
 
-(defun ponteggio-pontata-first (name)
-  "The plan that puts the tile named NAME first, and one on it."
-  (lambda (snapshot)
-    (let ((tiles (ponteggio-snapshot-tiles snapshot)))
-      (cons (append (ponteggio-tile-named name tiles)
-                    (seq-difference tiles (ponteggio-tile-named name tiles)))
-            name))))
-
-(defun ponteggio-pontata-last (name)
-  "The plan that puts the tile named NAME last, and leaves one where one is.
-Last is in the reserve, unless all the tiles fit."
-  (lambda (snapshot)
-    (let ((tiles (ponteggio-snapshot-tiles snapshot)))
-      (cons (append (seq-difference tiles (ponteggio-tile-named name tiles))
-                    (ponteggio-tile-named name tiles))
-            (ponteggio-snapshot-selected snapshot)))))
-
-(defun ponteggio-pontata-next (snapshot)
-  "The plan that goes to the next tile that waits for you.
-The first of `ponteggio-snapshot-waiting'.  If a window shows it, the tiles stay
-in their order and one is on it; if it is in the reserve, it is put first.  If
-no tile waits, it is `ponteggio-pontata-keep'."
-  (pcase (ponteggio-snapshot-waiting snapshot)
-    (`(,name . ,_)
-     (if (ponteggio-tile-named name (ponteggio-snapshot-shown snapshot))
-         (cons (ponteggio-snapshot-tiles snapshot) name)
-       (funcall (ponteggio-pontata-first name) snapshot)))
-    (_ (ponteggio-pontata-keep snapshot))))
-
 ;;;; The effect
 
 (defun ponteggio-pontata--extent (layout side)
@@ -492,29 +463,35 @@ given, or nil if there are no tiles: then nothing changes."
                 layout))))
 
 ;;;; Commands
+;;
+;; They change no window but the one Emacs would: a tile is a buffer, and one goes to it as
+;; to a buffer.  Only `ponteggio-arrange' arranges the frame, when one asks.
+
+(defun ponteggio-go (buffer)
+  "Be on BUFFER as Emacs goes to a buffer: where a window shows it, or here.
+`display-buffer-alist' says otherwise if one wants."
+  (pop-to-buffer buffer '((display-buffer-reuse-window display-buffer-same-window))))
 
 ;;;###autoload
 (defun ponteggio-add (&optional columns)
-  "Make the current buffer a tile, and put it first.
-It is of the space of the tab one is on, whatever space it was of.
-It needs COLUMNS columns at least: interactively the prefix argument, and
-without it `ponteggio-columns'.  The tiles that no longer fit go to the
-reserve, the last ones first."
+  "Make the current buffer a tile, of the space of the tab one is on.
+It needs COLUMNS columns at least when the tiles are arranged: interactively
+the prefix argument, and without it `ponteggio-columns'.  No window changes."
   (interactive "P")
-  (pcase-let ((`(tile ,name ,needs . ,_)
+  (pcase-let ((`(tile ,_ ,needs . ,_)
                (ponteggio-tile (buffer-name)
                                (if columns (prefix-numeric-value columns) ponteggio-columns))))
     (setq-local ponteggio-tile-columns needs)
     (setq-local ponteggio-tile-space (ponteggio-space-current))
-    (ponteggio-pontata-command (ponteggio-pontata-first name))))
+    (force-mode-line-update t)))
 
 ;;;###autoload
 (defun ponteggio-remove ()
-  "Make the current buffer no longer a tile, and arrange the others."
+  "Make the current buffer no longer a tile.  No window changes."
   (interactive)
   (kill-local-variable 'ponteggio-tile-columns)
   (kill-local-variable 'ponteggio-tile-space)
-  (ponteggio-pontata-command #'ponteggio-pontata-keep))
+  (force-mode-line-update t))
 
 (defun ponteggio--names-table (names)
   "A completion table of NAMES, names of buffers, which keeps them in their order.
@@ -529,8 +506,8 @@ whoever acts on what is completed."
 
 ;;;###autoload
 (defun ponteggio-show (name)
-  "Put the tile named NAME first, and be on it.
-Interactively it asks which: the ones in reserve come first."
+  "Go to the tile named NAME, as `ponteggio-go' does.
+Interactively it asks which: the ones no window shows come first."
   (interactive
    (let* ((snapshot (ponteggio-pontata-read))
           (names (seq-map #'cadr (append (ponteggio-snapshot-reserve snapshot)
@@ -540,18 +517,13 @@ Interactively it asks which: the ones in reserve come first."
      (list (completing-read (format-prompt "Tile" (car names))
                             (ponteggio--names-table names)
                             nil t nil nil (car names)))))
-  (ponteggio-pontata-command (ponteggio-pontata-first name)))
-
-;;;###autoload
-(defun ponteggio-back ()
-  "Put the tile one is on last: in the reserve, unless all the tiles fit."
-  (interactive)
-  (ponteggio-pontata-command (ponteggio-pontata-last (buffer-name))))
+  (ponteggio-go name))
 
 ;;;###autoload
 (defun ponteggio-arrange ()
-  "Arrange the tiles again, in the order they are in.
-For when the frame has changed size, or the windows were split by hand."
+  "Arrange the tiles side by side, the ones shown first, in their order.
+The windows that show no tile give their place; the tiles that do not fit wait
+in the reserve."
   (interactive)
   (unless (ponteggio-pontata-command #'ponteggio-pontata-keep)
     (user-error "No tiles: `ponteggio-add' makes the current buffer one")))
@@ -559,29 +531,28 @@ For when the frame has changed size, or the windows were split by hand."
 ;;;###autoload
 (defun ponteggio-next ()
   "Go to the next tile that waits for you, and say so if none does.
-A tile in the reserve is put first; one that a window shows stays where it is.
-If none waits in the space one is in and one does in another, one goes to that
-space, and there to the tile: it is not brought here."
+One goes to it as `ponteggio-go' does.  If none waits in the space one is in and
+one does in another, one goes to that space, and there to the tile."
   (interactive)
   (let ((snapshot (ponteggio-pontata-read)))
     (pcase (ponteggio-snapshot-waiting snapshot)
       ('nil (pcase (ponteggio-snapshot-elsewhere snapshot)
               (`(,space . ,_)
                (ponteggio-space space)
-               (ponteggio-pontata-command #'ponteggio-pontata-next))
+               (when-let* ((name (car (ponteggio-snapshot-waiting (ponteggio-pontata-read)))))
+                 (ponteggio-go name)))
               (_ (message "No tile waits for you"))))
       ;; The only one that waits is the one one is on: nothing would move, so it is said.
       ((and `(,name) (guard (equal name (ponteggio-snapshot-selected snapshot))))
        (message "Only this tile waits for you"))
-      (_ (ponteggio-pontata-command #'ponteggio-pontata-next)))))
+      (`(,name . ,_) (ponteggio-go name)))))
 
 ;;;###autoload
 (defun ponteggio-space (root)
   "Go to the space of ROOT, the root of a project: its tab, in this frame.
-If no tab shows it, one is opened: it has the name of the project and shows its
-directory, or the tiles of the space if it has some already, as after its tab
-was closed.  With ROOT nil it is a tab that says no space.  Interactively it
-asks which project."
+If no tab shows it, one is opened on its directory, with the name of the
+project.  With ROOT nil it is a tab that says no space.  Interactively it asks
+which project."
   (interactive (list (project-prompt-project-dir)))
   (let* ((space (and root (file-name-as-directory (expand-file-name root))))
          (at (seq-position (seq-map #'ponteggio-space--of (tab-bar-tabs)) space)))
@@ -595,8 +566,7 @@ asks which project."
                        (if (eq (car tab) 'current-tab)
                            (append tab (list (cons 'ponteggio-space space)))
                          tab))
-                     (tab-bar-tabs)))
-           (ponteggio-pontata-command #'ponteggio-pontata-keep))
+                     (tab-bar-tabs))))
           (t (tab-bar-new-tab)))))
 
 (defvar-keymap ponteggio-command-map
@@ -606,7 +576,6 @@ asks which project."
   "a" #'ponteggio-add
   "r" #'ponteggio-remove
   "s" #'ponteggio-show
-  "b" #'ponteggio-back
   "=" #'ponteggio-arrange)
 
 (defconst ponteggio--line '(:eval (ponteggio-pontata-line (ponteggio-pontata-read)))

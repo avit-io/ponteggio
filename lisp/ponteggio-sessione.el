@@ -375,7 +375,7 @@ The buffer says what it is, as `ponteggio-pontata-read' reads it."
 
 ;;;###autoload
 (defun ponteggio-sessione (directory &optional agent)
-  "Open a session in DIRECTORY: AGENT without its terminal, as a tile, first.
+  "Open a session in DIRECTORY: AGENT without its terminal, as a tile; go to it.
 AGENT is a name of `ponteggio-agents', and `ponteggio-garzone-agent' when it is
 not said.  Interactively it asks where, and the project one is in is proposed;
 with a prefix argument it asks which agent too."
@@ -390,7 +390,8 @@ with a prefix argument it asks which agent too."
     (with-current-buffer
         (ponteggio-sessione-open name (ponteggio-what-sessione agent directory
                                                                (ponteggio-sessione--id)))
-      (ponteggio-add))))
+      (ponteggio-add)
+      (ponteggio-go (current-buffer)))))
 
 (keymap-set ponteggio-command-map "S" #'ponteggio-sessione)
 

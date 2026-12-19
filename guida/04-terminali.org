@@ -47,8 +47,8 @@ Che cosa non c'è:
 
 - Se Emacs muore, muore tutto, terminali compresi. Le sessioni degli
   agenti si riprendono (capitolo 6); i comandi lanciati in una shell no.
-- Numerare i pannelli e ruotarli: le tessere si portano in testa o in
-  coda.
+- Numerare i pannelli e ruotarli: c'è ciò che Emacs ha per le finestre
+  (=windmove=, =window-swap-states=).
 - Dentro un Emacs in un terminale, alcuni tasti non arrivano, o il
   terminale ospite se li tiene: dipende da quale usi.
 

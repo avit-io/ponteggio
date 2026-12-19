@@ -7,7 +7,7 @@ Un /garzone/ è un terminale dove lavora un agente: Claude Code, Qwen
 Code, o un altro. Ponteggio lo lancia e non lo sostituisce: l'agente è
 quello di sempre, entra con il tuo account, e il terminale è suo.
 
-| =C-c p g=     | apre un garzone in una cartella, come tessera, in testa |
+| =C-c p g=     | apre un garzone in una cartella, come tessera, e ci va |
 | =C-u C-c p g= | chiede anche quale agente                              |
 | =C-c p G=     | lo rilancia, quando è uscito                            |
 
@@ -25,9 +25,9 @@ finito) l'agente lo racconta a Emacs. Da lì viene il segno nella riga:
 #+end_example
 
 Quando un garzone comincia ad aspettarti, Emacs lo dice. =C-c p n= ti
-porta alla prossima tessera che aspetta: se è in riserva la porta in
-testa, se si vede ci va e lascia le finestre come sono, se è in un altro
-spazio va là.
+porta alla prossima tessera che aspetta: se una finestra la mostra va
+lì, se no la mostra in quella in cui sei; se è in un altro spazio va
+prima là. Le altre finestre restano come sono.
 
 Perché funzioni, Emacs dev'essere un server: =M-x server-start=, o un
 daemon. Gli hook glieli dà Ponteggio al lancio, con =--settings=: nei
