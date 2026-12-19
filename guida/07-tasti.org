@@ -22,6 +22,7 @@ Nel buffer di una sessione:
 | =RET=, =s= | =ponteggio-sessione-say= | dici qualcosa all'agente       |
 | =y=        | =ponteggio-sessione-yes= | dai il permesso che chiede     |
 | =n=        | =ponteggio-sessione-no=  | lo neghi                       |
+| =C-c C-c=  | =ponteggio-sessione-stop= | fermi il turno                |
 
 * Le opzioni
 

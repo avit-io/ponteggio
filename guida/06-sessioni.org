@@ -23,6 +23,7 @@ Nel buffer della sessione:
 | =RET=, =s= | dici qualcosa all'agente: una riga, nel minibuffer |
 | =y=        | gli dai il permesso che chiede, per questa volta    |
 | =n=        | glielo neghi                                        |
+| =C-c C-c=  | fermi il turno: ciò che chiedeva ha un no           |
 
 Ciò che si legge è fatto così:
 
@@ -101,7 +102,6 @@ progetto.
 
 * Che cosa non c'è
 
-- Un turno non si ferma, se non uccidendo il processo.
 - Ciò che dici è una riga sola.
 - Ciò che uno strumento riceve e dà si legge in una riga.
 - Un permesso vale una volta: niente «sempre».

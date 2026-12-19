@@ -3,7 +3,7 @@
 # line.  It begins a session, s-1, or takes it up again; another it does not know.  For every
 # prompt it tells one turn: it says what it will do, calls a tool, asks leave of its host and
 # waits for the answer; with leave the tool changes a.txt, without it it fails; and the turn
-# ends.  With "fail" among its arguments it ends at once, as an agent that cannot start.
+# ends.  If the turn is stopped while it waits, it ends as stopped.  With "fail" among its arguments it ends at once, as an agent that cannot start.
 #   sh test/sessione/agent.sh ...
 case " $* " in
   *" fail "*) echo "cannot start" >&2; exit 1 ;;
@@ -33,8 +33,14 @@ while read -r line; do
       say '{"jsonrpc":"2.0","method":"craft/whatever","id":99,"params":{}}'
       read -r answer
       say '{"jsonrpc":"2.0","id":100,"method":"session/request_permission","params":{"sessionId":"s-1","toolCall":{"toolCallId":"t-1","title":"Write"},"options":[{"optionId":"yes-1","name":"Yes","kind":"allow_once"},{"optionId":"all","name":"Always","kind":"allow_always"},{"optionId":"no-1","name":"No","kind":"reject_once"}]}}'
-      read -r answer
+      # The answer, and before it, if the turn is stopped, the notification that says so.
+      while read -r answer; do
+        case "$answer" in *'"id":100'*) break ;; esac
+      done
       case "$answer" in
+        *'"outcome":"cancelled"'*)
+          say '{"jsonrpc":"2.0","id":'"$id"',"result":{"stopReason":"cancelled"}}'
+          continue ;;
         *'"id":100'*'"optionId":"yes-1"'*)
           update '{"sessionUpdate":"tool_call_update","toolCallId":"t-1","status":"completed","content":[{"type":"content","content":{"type":"text","text":"written"}},{"type":"diff","path":"a.txt","oldText":null,"newText":"hi\n"}]}'
           update '{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"I wrote it."}}' ;;
