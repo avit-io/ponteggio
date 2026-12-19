@@ -14,9 +14,8 @@ Dopo il prefisso che hai scelto (qui =C-c p=), in =ponteggio-command-map=:
 | =n= | =ponteggio-next=           | la prossima tessera che ti aspetta, in qualunque spazio        |
 | =a= | =ponteggio-add=            | il buffer diventa una tessera; col prefisso, le sue colonne   |
 | =r= | =ponteggio-remove=         | il buffer non è più una tessera                               |
-| =s= | =ponteggio-show=           | porta in testa una tessera: prima quelle in riserva           |
-| =b= | =ponteggio-back=           | la tessera su cui sei va in coda                              |
-| === | =ponteggio-arrange=        | ridispone                                                     |
+| =s= | =ponteggio-show=           | va a una tessera: prima quelle che non si vedono              |
+| === | =ponteggio-arrange=        | dispone le tessere affiancate: l'unico che cambia le finestre |
 
 Nel buffer di una sessione:
 

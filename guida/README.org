@@ -61,11 +61,12 @@ La mattina Emacs è già acceso, come daemon: ti ci attacchi con
 =emacsclient -t -a ''=, e trovi tutto com'era ieri sera.
 
 1. =C-c p p=, il progetto =api=: il suo tab. Apri i file come sempre.
-2. =C-c p t=: il terminale di =api=, accanto al file. Dal file di test,
+2. =C-x 3=, poi =C-c p t= a destra: il terminale di =api=, accanto al
+   file. Dal file di test,
    sulla riga =make test=, =C-c p l=: il comando gira lì, e tu resti nel
    file.
-3. =C-u C-c p g=, =claude=: un agente nello stesso progetto, terza
-   tessera, in testa. Se non c'è posto, l'ultima in fila va in riserva.
+3. =C-u C-c p g=, =claude=: un agente nello stesso progetto, nella
+   finestra in cui sei. Dividi prima (=C-x 3=) se lo vuoi accanto.
 4. Mentre lui lavora, =C-c p p=, =web=: un altro tab, un altro progetto,
    il suo terminale, magari un altro agente.
 5. In basso compare =· api!=: l'agente di =api= ti aspetta. =C-c p n= ti

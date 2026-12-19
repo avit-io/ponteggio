@@ -8,7 +8,7 @@ cosa dica. Una /sessione/ è lo stesso agente lanciato senza terminale:
 racconta una riga alla volta, e il buffer è di Emacs. Ci cerchi (=C-s=),
 ti muovi, copi, come in ogni altro buffer.
 
-| =C-c p S=     | apre una sessione in una cartella, come tessera, in testa |
+| =C-c p S=     | apre una sessione in una cartella, come tessera, e ci va |
 | =C-u C-c p S= | chiede anche quale agente                                  |
 
 Oggi la sessione c'è per Claude Code.

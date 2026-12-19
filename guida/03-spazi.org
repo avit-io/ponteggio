@@ -7,14 +7,15 @@ Uno spazio è la radice di un progetto, e un tab lo mostra:
 
 | =C-c p p= | chiede un progetto e va al suo tab; se non c'è lo apre, sulla sua cartella |
 
-Ogni spazio ha le sue tessere: quelle che aggiungi lì. Disporre,
-richiamare, mettere in coda lavorano solo su quelle. Il tab prende il
+Ogni spazio ha le sue tessere: quelle che aggiungi lì. La riga, =C-c p s=
+e =C-c p == lavorano solo su quelle. Le finestre di ogni tab le tiene
+Emacs, come le hai lasciate. Il tab prende il
 nome del progetto; lo puoi rinominare (=C-x t r=) senza perdere niente,
 perché ciò che conta è la cartella.
 
 I tab sono quelli di Emacs: =C-x t o= per passare all'altro, =C-x t 0=
 per chiuderlo. Chiudere un tab non chiude niente: le tessere restano del
-loro spazio, e =C-c p p= le ritrova.
+loro spazio: =C-c p p= riapre il tab, e =C-c p == le ridispone.
 
 * Chi aspetta è di tutti gli spazi
 

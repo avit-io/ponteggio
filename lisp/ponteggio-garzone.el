@@ -385,7 +385,7 @@ be a server."
 
 ;;;###autoload
 (defun ponteggio-garzone (directory &optional agent)
-  "Open a garzone in DIRECTORY: a terminal with AGENT, as a tile, first.
+  "Open a garzone in DIRECTORY: a terminal with AGENT, as a tile, and go to it.
 AGENT is a name of `ponteggio-agents', and `ponteggio-garzone-agent' when it is
 not said.  Interactively it asks where, and the project one is in is proposed;
 with a prefix argument it asks which agent too."
@@ -398,7 +398,8 @@ with a prefix argument it asks which agent too."
          (agent (or agent ponteggio-garzone-agent))
          (name (format "%s: %s" agent (file-name-nondirectory (directory-file-name directory)))))
     (with-current-buffer (ponteggio-garzone-open name (ponteggio-what-garzone agent directory))
-      (ponteggio-add))))
+      (ponteggio-add)
+      (ponteggio-go (current-buffer)))))
 
 (defun ponteggio-terminal--here ()
   "The directory whose terminal one means: the project one is in, or where one is."
@@ -423,8 +424,7 @@ or where one is, and ANOTHER the prefix argument."
   (let ((directory (file-name-as-directory (expand-file-name directory)))
         (there (ponteggio-terminal--of directory)))
     (if (and there (not another))
-        (with-current-buffer there
-          (ponteggio-add ponteggio-tile-columns))
+        (ponteggio-go there)
       (ponteggio-garzone directory 'shell))))
 
 (defun ponteggio-terminal-input (text)
@@ -464,7 +464,7 @@ garzone."
 (defun ponteggio-garzone-again ()
   "Start again the agent of the tile one is on, when it has ended.
 Of a garzone: the same agent in the same directory, in a new terminal that
-takes the name and the columns of the old one, and is put first.  It is a new
+takes the name, the columns and the window of the old one.  It is a new
 session: what the agent remembers of the old one is its own affair.  Of a
 session: the agent takes it up again, in the buffer it was in."
   (interactive)
@@ -476,6 +476,7 @@ session: the agent takes it up again, in the buffer it was in."
            (name (buffer-name))
            (columns ponteggio-tile-columns))
        (with-current-buffer (ponteggio-garzone-open name what)
+         (ponteggio-go (current-buffer))
          (kill-buffer old)
          (rename-buffer name)
          (ponteggio-add columns))))
