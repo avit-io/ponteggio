@@ -1341,6 +1341,15 @@ agent asks it."
              (with-current-buffer name (ponteggio-sessione-no))
              (should (equal (funcall is '(idle)) t))
              (should (equal (funcall text) (concat given "\n~ the session has ended\n" denied)))
+             ;; The turn is stopped while it asks: what it asks is answered so, and it ends.
+             (with-current-buffer name
+               (should-error (ponteggio-sessione-stop) :type 'user-error)
+               (ponteggio-sessione-say "write a.txt"))
+             (should (equal (funcall is '(waiting "Write")) t))
+             (with-current-buffer name (ponteggio-sessione-stop))
+             (should (equal (funcall is '(idle)) t))
+             (should (equal (funcall text) (concat given "\n~ the session has ended\n" denied asked
+                                                   "  ! no\n" "  # you stopped the turn\n")))
              ;; The process ends while it asks: nothing is asked any more.
              (with-current-buffer name (ponteggio-sessione-say "write a.txt"))
              (should (equal (funcall is '(waiting "Write")) t))

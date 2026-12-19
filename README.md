@@ -145,7 +145,7 @@ li ospitano, con la libreria [`acp`](https://github.com/xenodium/acp.el); ciò c
 lo legge in una lingua sola, la stessa per ogni agente. Claude Code parla ACP con il suo adattatore,
 `claude-agent-acp`, che va installato; Qwen Code con `qwen --acp`. Il buffer è di Emacs, in sola
 lettura: ci si cerca e ci si muove come in ogni altro. `RET` (o `s`) dice qualcosa all'agente; `y` e `n` gli rispondono quando chiede un
-permesso.
+permesso; `C-c C-c` ferma il turno.
 
 ```
 > che cosa fa questo progetto?

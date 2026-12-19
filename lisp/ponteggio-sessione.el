@@ -29,8 +29,8 @@
 ;; (what only reads passes, what changes the world waits), when one is tired of answering.
 ;; shortcut: of what the agent asks its host only leave is read; another request is answered
 ;; that it is not known here, and the agent goes on without it.
-;; shortcut: a turn cannot be stopped but by killing the process, and one says a line read in
-;; the minibuffer; session/cancel and a place to write in the buffer when they are missed.
+;; shortcut: one says a line read in the minibuffer; a place to write in the buffer when it is
+;; missed.
 
 ;;; Code:
 
@@ -52,10 +52,10 @@
 ;; What happens in a session.  Ready: the session has begun, and ID is the one the agent gives
 ;; it.  Said: a message of yours.  Reply: text of the agent, as it comes, a piece at a time.
 ;; Use: it uses TOOL, and INPUT is what it gives it, as JSON.  Result: what a tool gave, TEXT,
-;; and whether it went well.  Note: what went wrong between Ponteggio and the agent.  Ask: it
-;; asks leave to use TOOL, and REQUEST is what it asks, the options among them; ID is what the
-;; answer says.  Answered: your answer to the request ID, yes or no.  Done: the turn has ended,
-;; well or not.  End: the process is no more.  Change: FILE was changed, and PATCH says how, a
+;; and whether it went well.  Note: what Ponteggio says of the session: what went wrong
+;; between it and the agent, or that you stopped the turn.  Ask: it asks leave to use TOOL,
+;; and REQUEST is what it asks, the options among them; ID is what the answer says.
+;; Answered: your answer to the request ID, yes or no.  Done: the turn has ended, well or not.  End: the process is no more.  Change: FILE was changed, and PATCH says how, a
 ;; unified diff.  Plan: what the agent means to do, ENTRIES, each (STATUS . WHAT).  Helper: the
 ;; agent sent a helper, ID, to do WHAT, and it works on its own.  Aside: EVENT happened to the
 ;; helper ID, not to the agent.  Helped: the helper ID is back, well or not, and TEXT is what it
@@ -413,16 +413,19 @@ turns, is not read twice."
 ;;;; The effect
 
 (defvar-keymap ponteggio-sessione-mode-map
-  :doc "The keys of a session: RET, or s, says something; y and n answer a request."
+  :doc "The keys of a session: RET, or s, says something; y and n answer a request;
+C-c C-c stops the turn."
   "RET" #'ponteggio-sessione-say
   "s" #'ponteggio-sessione-say
   "y" #'ponteggio-sessione-yes
-  "n" #'ponteggio-sessione-no)
+  "n" #'ponteggio-sessione-no
+  "C-c C-c" #'ponteggio-sessione-stop)
 
 (define-derived-mode ponteggio-sessione-mode special-mode "Sessione"
   "The mode of a session: what the agent and you have said, to read.
 One does not write in it: \\[ponteggio-sessione-say] says something, and
-\\[ponteggio-sessione-yes] or \\[ponteggio-sessione-no] answers when leave is asked."
+\\[ponteggio-sessione-yes] or \\[ponteggio-sessione-no] answers when leave is asked,
+and \\[ponteggio-sessione-stop] stops the turn."
   (setq-local truncate-lines nil)
   (setq-local word-wrap t))
 
@@ -457,7 +460,9 @@ The buffer says what it is, as `ponteggio-pontata-read' reads it."
          :request (acp-make-session-prompt-request
                    :session-id (nth 3 ponteggio-tile-what)
                    :prompt (vector `((type . "text") (text . ,text))))
-         :on-success (lambda (result) (funcall done (equal (alist-get 'stopReason result) "end_turn")))
+         ;; A turn you stopped has not failed: it has ended as you wanted.
+         :on-success (lambda (result)
+                       (funcall done (and (member (alist-get 'stopReason result) '("end_turn" "cancelled")) t)))
          :on-failure (lambda (error)
                        (ponteggio-sessione-event
                         buffer (ponteggio-told-note
@@ -478,6 +483,26 @@ The buffer says what it is, as `ponteggio-pontata-read' reads it."
                     (acp-make-session-request-permission-response :request-id id :cancelled t))))
      (ponteggio-sessione-event (current-buffer) (ponteggio-told-answered id yes)))
     (_ (user-error "Nothing is asked here"))))
+
+(defun ponteggio-sessione-stop ()
+  "Stop the turn of the agent of the session one is on.
+What it asks is answered that the turn is stopped; the agent ends the turn, and
+says so."
+  (interactive nil ponteggio-sessione-mode)
+  (let ((client (ponteggio-sessione--client))
+        (buffer (current-buffer)))
+    (unless (and client (memq (car ponteggio-tile-state) '(working waiting)))
+      (user-error "No turn to stop here"))
+    (acp-send-notification
+     :client client
+     :notification (acp-make-session-cancel-notification :session-id (nth 3 ponteggio-tile-what)))
+    (seq-do (pcase-lambda (`(ask ,id . ,_))
+              (acp-send-response
+               :client client
+               :response (acp-make-session-request-permission-response :request-id id :cancelled t))
+              (ponteggio-sessione-event buffer (ponteggio-told-answered id nil)))
+            (seq-filter (lambda (begun) (eq (car begun) 'ask)) ponteggio-sessione-pending))
+    (ponteggio-sessione-event buffer (ponteggio-told-note "you stopped the turn"))))
 
 (defun ponteggio-sessione-yes ()
   "Give the agent of the session one is on the leave it asks, for this once."

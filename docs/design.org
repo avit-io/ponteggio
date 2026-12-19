@@ -376,6 +376,10 @@ Le decisioni, una per problema.
   (=allow_once=, =reject_once=), non dall'id: gli id sono di ogni
   agente. Un'altra richiesta che l'agente fa all'editor riceve la
   risposta che non è conosciuta, e l'agente va avanti.
+- *Fermare un turno è dirlo all'agente.* =C-c C-c= manda
+  =session/cancel=, e risponde «fermato» a ciò che l'agente stava
+  chiedendo; l'agente chiude il turno da sé, e un turno fermato non è
+  un turno fallito. Il processo resta, e la sessione con lui.
 - *Che cosa ha bisogno di un permesso lo decide l'agente.* Con le sue
   regole, le tue impostazioni e la sua modalità: nella modalità «auto»,
   con cui Claude Code e Qwen Code partono se le impostazioni non dicono
@@ -589,8 +593,7 @@ una promessa.
   strumento: a un'altra richiesta nessuno risponde, e l'agente può
   restare ad aspettarla. Quanto aspetti una risposta non è stato
   guardato.
-- In una sessione un turno non si ferma, se non uccidendo il processo;
-  e ciò che si dice è una riga, letta nel minibuffer. Ciò che uno
+- In una sessione ciò che si dice è una riga, letta nel minibuffer. Ciò che uno
   strumento riceve e dà si legge in una riga sola.
 - Riprendere una sessione non ne rilegge la storia: nel buffer c'è ciò
   che si è letto lì, e un buffer ucciso l'ha perso. L'agente la ricorda.
