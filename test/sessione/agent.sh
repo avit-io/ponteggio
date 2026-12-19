@@ -18,7 +18,11 @@ while read -r line; do
     *'"method":"initialize"'*)
       say '{"jsonrpc":"2.0","id":'"$id"',"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true}}}' ;;
     *'"method":"session/new"'*)
-      say '{"jsonrpc":"2.0","id":'"$id"',"result":{"sessionId":"s-1"}}' ;;
+      say '{"jsonrpc":"2.0","id":'"$id"',"result":{"sessionId":"s-1","modes":{"currentModeId":"auto","availableModes":[{"id":"auto","name":"Auto"},{"id":"default","name":"Default"}]}}}' ;;
+    *'"method":"session/set_mode"'*'"modeId":"default"'*)
+      say '{"jsonrpc":"2.0","id":'"$id"',"result":{}}' ;;
+    *'"method":"session/set_mode"'*)
+      say '{"jsonrpc":"2.0","id":'"$id"',"error":{"code":-32602,"message":"No such mode"}}' ;;
     *'"method":"session/load"'*'"sessionId":"s-1"'*)
       # What was said before is told again: the host has already read it.
       update '{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":"before"}}'

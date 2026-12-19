@@ -1153,7 +1153,10 @@ tried together."
   (let ((after (lambda (events)
                  (seq-reduce #'ponteggio-sessione-after events (list (ponteggio-state-idle))))))
     (should (equal (funcall after '((said "x") (ask 1 "Write" nil) (ask 2 "Bash" nil)))
-                   '((waiting "Write") (ask 1 "Write" nil) (ask 2 "Bash" nil))))
+                   '((waiting "Write") (said "x") (ask 1 "Write" nil) (ask 2 "Bash" nil))))
+    ;; What you said is the turn: it is there until the turn ends.
+    (should (equal (funcall after '((said "x") (reply "y"))) '((working) (said "x"))))
+    (should (equal (funcall after '((said "x") (reply "y") (done t))) '((idle))))
     (should (equal (funcall after '((ask 1 "Write" nil) (ask 2 "Bash" nil) (reply "so")
                                     (answered 2 t)))
                    '((waiting "Write") (ask 1 "Write" nil))))
@@ -1345,6 +1348,17 @@ agent asks it."
              (should (equal (process-command (get-buffer-process name))
                             (list "sh" (expand-file-name "test/sessione/agent.sh"
                                                          ponteggio-test--root))))
+             ;; The agent gives its modes, and one is chosen; one it has not, it says so.
+             (with-current-buffer name
+               (should (equal (seq-map (lambda (mode) (alist-get 'id mode)) ponteggio-sessione-modes)
+                              '("auto" "default")))
+               (ponteggio-sessione-set-mode "none")
+               (ponteggio-sessione-set-mode "default"))
+             (should (equal (ponteggio-test--until
+                             (lambda () (and (string-search "# the mode is default" (funcall text)) t)))
+                            t))
+             (should (string-prefix-p "  # No such mode\n" (funcall text)))
+             (with-current-buffer name (let ((inhibit-read-only t)) (erase-buffer)))
              ;; One writes something, in a buffer of its own, and says it: it works, and
              ;; then it asks leave, and waits.  What cannot be said is not lost.
              (with-current-buffer name
@@ -1359,6 +1373,8 @@ agent asks it."
                (ponteggio-sessione-send))
              (should-not (get-buffer (format "*say: %s*" name)))
              (should (equal (funcall state) '(working)))
+             (with-current-buffer name
+               (should-error (ponteggio-sessione-say "more") :type 'user-error))
              (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) (format "[%s*]" name)))
              (should (equal (funcall is '(waiting "Write")) t))
              (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) (format "[%s!]" name)))
@@ -1558,6 +1574,7 @@ ARGUMENTS) calls TOOL and gives the text it answers.  The script is ended after.
                (should (equal (funcall call "goal-reached" '((number . "2")))
                               "Goal 2 is reached: the docs say so"))
                (should (string-search "No goal 3" (funcall call "goal-reached" '((number . "3")))))
+               (should (string-search "No goal 2.0" (funcall call "goal-reached" '((number . 2.0)))))
                (should (equal (funcall call "goals" nil)
                               "1 [ ] the tests pass\n2 [x] the docs say so"))))
           (mcp-server-lib-unregister-server "ponteggio-test-goals")))))

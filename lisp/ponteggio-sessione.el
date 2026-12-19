@@ -22,15 +22,14 @@
 ;; tile keeps it, so that what the tile is says how to take it up again.
 ;;
 ;; Leave is asked in the tile.  What the agent may not do by its own rules it asks, and the
-;; request is an event like the others: the session waits for you, the line says so, and y or
-;; n is the answer.  What needs leave is the agent's to say, by its rules, its settings and its
-;; mode: Ponteggio asks you what it is asked, and decides nothing.
-;; shortcut: an answer is yes or no, for that one use; "always", and rules of Ponteggio's own
-;; (what only reads passes, what changes the world waits), when one is tired of answering.
+;; request is an event like the others: the session waits for you, the line says so, and y,
+;; a or n is the answer.  What needs leave is the agent's to say, by its rules, its settings and
+;; its mode, which one can choose among those it gives: Ponteggio asks you what it is asked, and
+;; decides nothing.
+;; shortcut: no rules of Ponteggio's own (what only reads passes, what changes the world waits);
+;; when the agent's modes and its "always" are not enough.
 ;; shortcut: of what the agent asks its host only leave is read; another request is answered
 ;; that it is not known here, and the agent goes on without it.
-;; shortcut: one says a line read in the minibuffer; a place to write in the buffer when it is
-;; missed.
 
 ;;; Code:
 
@@ -185,9 +184,10 @@ what is."
 (defun ponteggio-sessione-after (session event)
   "SESSION after EVENT: both are (STATE . PENDING).
 STATE is the state of the tile, and PENDING what has begun and not ended, in
-the order it came: the requests for leave, and the helpers at work.  A request
-or a helper joins them; an answer, or a helper back, takes its own away.  The
-end of the turn takes the requests, and the end of the process takes all.
+the order it came: the turn, what you said, the requests for leave, and the
+helpers at work.  What you said, a request or a helper joins them; an answer, or
+a helper back, takes its own away.  The end of the turn takes the turn and the
+requests, and the end of the process takes all.
 While something is asked the session waits, for the first; while a helper
 works, it works, even if the turn has ended; otherwise the state is what
 `ponteggio-sessione-step' says."
@@ -196,7 +196,7 @@ works, it works, even if the turn has ended; otherwise the state is what
                        (seq-remove (lambda (begun) (equal (seq-take begun 2) (list tag id)))
                                    pending)))
                (left (pcase event
-                       ((or `(ask . ,_) `(helper . ,_)) (append pending (list event)))
+                       ((or `(said . ,_) `(ask . ,_) `(helper . ,_)) (append pending (list event)))
                        (`(answered ,id ,_) (funcall gone 'ask id))
                        (`(helped ,id . ,_) (funcall gone 'helper id))
                        (`(done ,_) (seq-filter (lambda (begun) (eq (car begun) 'helper)) pending))
@@ -360,7 +360,10 @@ Nil for a tile that is no session, or whose agent does not say."
 ;;;; The way in
 
 (defvar-local ponteggio-sessione-pending nil
-  "What has begun in this session and not ended: requests and helpers, in order.")
+  "What has begun in this session and not ended: the turn, requests and helpers.")
+
+(defvar-local ponteggio-sessione-modes nil
+  "The modes the agent gives this session, as it gives them: each has its id.")
 
 (defvar-local ponteggio-sessione-last nil
   "The event shown last in this session, which the next one is shown after.")
@@ -389,7 +392,8 @@ end stays at the end.  When it begins to wait, it is said."
           (setq-local ponteggio-tile-state after)
           (setq-local ponteggio-sessione-pending asks)
           (when (and (eq (car after) 'waiting) (not (eq (car before) 'waiting)))
-            (message "%s waits for you: y, a, or n" (buffer-name buffer))))
+            (message "%s waits for you: %s" (buffer-name buffer)
+                     (string-trim (ponteggio-sessione--shown (assq 'ask asks))))))
         (pcase event
           (`(ready ,id)
            (pcase-let ((`(sessione ,agent ,folder ,_) ponteggio-tile-what))
@@ -457,6 +461,11 @@ turns, is not read twice."
                  (begun
                   (lambda (result)
                     (let ((process (map-elt client :process)))
+                      (when (buffer-live-p buffer)
+                        (with-current-buffer buffer
+                          (setq-local ponteggio-sessione-modes
+                                      (append (alist-get 'availableModes (alist-get 'modes result))
+                                              nil))))
                       (ponteggio-sessione--listen client buffer)
                       (when process (process-put process 'ponteggio-ready t))
                       (ponteggio-sessione-event
@@ -498,23 +507,23 @@ turns, is not read twice."
 
 (defvar-keymap ponteggio-sessione-mode-map
   :doc "The keys of a session: RET writes something to say, s says a line; y, a and n
-answer a request;
-d shows the changes of the turn; o sets a goal; C-c C-c stops the turn."
+answer a request; m chooses the mode of the agent; d shows the changes of the
+turn; o sets a goal; C-c C-c stops the turn."
   "RET" #'ponteggio-sessione-write
   "s" #'ponteggio-sessione-say
   "y" #'ponteggio-sessione-yes
   "n" #'ponteggio-sessione-no
   "a" #'ponteggio-sessione-always
+  "m" #'ponteggio-sessione-set-mode
   "d" #'ponteggio-sessione-review
   "o" #'ponteggio-sessione-goal
   "C-c C-c" #'ponteggio-sessione-stop)
 
 (define-derived-mode ponteggio-sessione-mode special-mode "Sessione"
   "The mode of a session: what the agent and you have said, to read.
-One does not write in it: \\[ponteggio-sessione-write] writes what to say in a buffer
-of its own, \\[ponteggio-sessione-say] says a line, and
-\\[ponteggio-sessione-yes] or \\[ponteggio-sessione-no] answers when leave is asked,
-and \\[ponteggio-sessione-stop] stops the turn."
+One does not write in it: its keys are commands.
+
+\\{ponteggio-sessione-mode-map}"
   (setq-local truncate-lines nil)
   (setq-local word-wrap t))
 
@@ -588,6 +597,9 @@ If it cannot be said, it stays, so that nothing written is lost."
       (user-error "No agent runs here: `ponteggio-garzone-again' starts it again"))
      ((not client) (user-error "The session has not begun yet"))
      ((string-blank-p text) (user-error "Nothing to say"))
+     ;; A turn at a time: what one said in a turn would end it twice.
+     ((assq 'said ponteggio-sessione-pending)
+      (user-error "The agent is in a turn: wait for it, or C-c C-c stops it"))
      (t
       (let ((done (lambda (ok) (ponteggio-sessione-event buffer (ponteggio-told-done ok)))))
         (acp-send-request
@@ -690,8 +702,8 @@ reached, with the tools it is given: goals and goal-reached."
 MCP Parameters:
   number - the number of the goal, as goals gives it"
            (let* ((goals (buffer-local-value 'ponteggio-sessione-goals buffer))
-                  (at (1- (if (stringp number) (string-to-number number) number))))
-             (pcase (and (<= 0 at) (nth at goals))
+                  (n (if (stringp number) (string-to-number number) number)))
+             (pcase (and (natnump n) (> n 0) (nth (1- n) goals))
                ('nil (mcp-server-lib-tool-throw
                       (format "No goal %s: the tool goals gives those there are" number)))
                (`(,text . ,_)
@@ -726,6 +738,30 @@ says so."
               (ponteggio-sessione-event buffer (ponteggio-told-answered id nil)))
             (seq-filter (lambda (begun) (eq (car begun) 'ask)) ponteggio-sessione-pending))
     (ponteggio-sessione-event buffer (ponteggio-told-note "you stopped the turn"))))
+
+(defun ponteggio-sessione-set-mode (id)
+  "Put the agent of the session one is on in its mode ID, one of those it gives.
+The mode says what the agent does without asking leave: in some it asks for all
+that changes the world, in others for nothing."
+  (interactive
+   (list (completing-read "Mode: "
+                          (seq-map (lambda (mode) (alist-get 'id mode))
+                                   (or ponteggio-sessione-modes
+                                       (user-error "The agent gives no modes here")))
+                          nil t))
+   ponteggio-sessione-mode)
+  (let ((client (or (ponteggio-sessione--client) (user-error "The session has not begun yet")))
+        (buffer (current-buffer)))
+    (acp-send-request
+     :client client
+     :request (acp-make-session-set-mode-request :session-id (nth 3 ponteggio-tile-what)
+                                                 :mode-id id)
+     :on-success (lambda (_)
+                   (ponteggio-sessione-event buffer (ponteggio-told-note (format "the mode is %s" id))))
+     :on-failure (lambda (error)
+                   (ponteggio-sessione-event
+                    buffer (ponteggio-told-note
+                            (ponteggio-sessione--text (alist-get 'message error))))))))
 
 (defun ponteggio-sessione-yes ()
   "Give the agent of the session one is on the leave it asks, for this once."
