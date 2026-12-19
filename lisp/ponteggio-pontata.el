@@ -30,7 +30,11 @@
 ;; `bury-buffer' puts one behind the others.
 ;; So what a command arranges is what the next one reads, and windows split by hand are read
 ;; like the others.
-;; ponytail: one pontata for the whole Emacs; one for each tab when a tile says whose it is.
+;; A tile is of a space, and a tab says which space it shows: the root of a project, or none.
+;; A pontata is the tiles of the space of the tab one is on.  Both are said where Emacs keeps
+;; them, on the buffer and on the tab, and a tab that says no space shows the tiles that say
+;; none: without tabs everything is as it was.  Who waits is of all the spaces: the line names
+;; the others where someone does, and `ponteggio-next' goes there.
 ;; ponytail: a tile asks for columns only, and `ponteggio-pontata-arrange' makes one row; rows
 ;; and stacks when a frame is tall enough to want them.
 ;; ponytail: nothing is arranged again by itself, when a frame changes size or a tile is killed;
@@ -43,6 +47,9 @@
 (require 'subr-x)
 (require 'sinopia-law)
 (require 'sinopia-sum)
+(require 'tab-bar)
+
+(declare-function project-prompt-project-dir "project")
 
 (defgroup ponteggio nil
   "Tiles on a frame, and who works in them."
@@ -234,13 +241,19 @@ Who opens the buffer sets it, as `ponteggio-garzone-open' does.")
   "The state of who works in the buffer, a `ponteggio-state'; nil if nobody does.
 It changes in `ponteggio-garzone-event', and only there.")
 
+(defvar-local ponteggio-tile-space nil
+  "The space the tile is of: the root of a project, a directory, or nil for none.
+`ponteggio-add' sets it, to the space of the tab one is on.")
+
 ;; What a buffer is does not change with its mode.
+(put 'ponteggio-tile-space 'permanent-local t)
 (put 'ponteggio-tile-columns 'permanent-local t)
 (put 'ponteggio-tile-what 'permanent-local t)
 (put 'ponteggio-tile-state 'permanent-local t)
 
 (cl-defstruct (ponteggio-snapshot
-               (:constructor ponteggio-snapshot (&key size layout tiles selected states))
+               (:constructor ponteggio-snapshot
+                             (&key size layout tiles selected states space elsewhere))
                (:copier nil))
   "What a command may know of the frame, as a value.
 SIZE is (COLUMNS ROWS), what the windows have together.  LAYOUT is how they are.
@@ -248,12 +261,28 @@ TILES are the tiles there are: first those shown, from the left and from the
 top, then the others, as `buffer-list' has them for the frame: the one seen
 last first, and last the ones that were put behind.  SELECTED is the name of
 the buffer one is on.  STATES has (NAME . STATE) for the tiles where someone
-works."
+works.  SPACE is the space of the tab one is on, and the tiles are the ones of
+that space.  ELSEWHERE are the other spaces where a tile waits for you."
   (size nil :read-only t)
   (layout nil :read-only t)
   (tiles nil :read-only t)
   (selected nil :read-only t)
-  (states nil :read-only t))
+  (states nil :read-only t)
+  (space nil :read-only t)
+  (elsewhere nil :read-only t))
+
+(defun ponteggio-space-name (space)
+  "The name of SPACE, as a tab and the line say it: of a root, its last part.
+The space that is none is \"-\"."
+  (if space (file-name-nondirectory (directory-file-name space)) "-"))
+
+(defun ponteggio-space--of (tab)
+  "The space that TAB says, a tab of the tab bar; nil if it says none."
+  (alist-get 'ponteggio-space (cdr tab)))
+
+(defun ponteggio-space-current ()
+  "The space of the tab one is on, in the selected frame; nil if it says none."
+  (ponteggio-space--of (seq-find (lambda (tab) (eq (car tab) 'current-tab)) (tab-bar-tabs))))
 
 (defun ponteggio-pontata--layout (tree)
   "The layout of TREE: a window, or a combination as `window-tree' gives it."
@@ -271,10 +300,13 @@ works."
 This is where the windows and the tiles are read, and only here."
   (let* ((root (frame-root-window))
          (layout (ponteggio-pontata--layout (car (window-tree))))
-         (buffers (seq-filter (lambda (buffer) (buffer-local-value 'ponteggio-tile-columns buffer))
-                              (seq-uniq (append (seq-map #'get-buffer
-                                                         (ponteggio-layout-leaves layout))
-                                                (buffer-list (selected-frame)))))))
+         (space (ponteggio-space-current))
+         (here (lambda (buffer) (equal (buffer-local-value 'ponteggio-tile-space buffer) space)))
+         (all (seq-filter (lambda (buffer) (buffer-local-value 'ponteggio-tile-columns buffer))
+                          (seq-uniq (append (seq-map #'get-buffer
+                                                     (ponteggio-layout-leaves layout))
+                                            (buffer-list (selected-frame))))))
+         (buffers (seq-filter here all)))
     (ponteggio-snapshot
      :size (list (window-total-width root) (window-total-height root))
      :layout layout
@@ -283,6 +315,13 @@ This is where the windows and the tiles are read, and only here."
                                        (buffer-local-value 'ponteggio-tile-columns buffer)
                                        (buffer-local-value 'ponteggio-tile-what buffer)))
                      buffers)
+     :space space
+     :elsewhere (seq-uniq
+                 (seq-map (lambda (buffer) (buffer-local-value 'ponteggio-tile-space buffer))
+                          (seq-filter (lambda (buffer)
+                                        (eq (car (buffer-local-value 'ponteggio-tile-state buffer))
+                                            'waiting))
+                                      (seq-remove here all))))
      :selected (buffer-name (window-buffer (selected-window)))
      :states (seq-keep (lambda (buffer)
                          (let ((state (buffer-local-value 'ponteggio-tile-state buffer)))
@@ -318,19 +357,30 @@ going to the first, again and again, goes to them all."
 (defun ponteggio-pontata-line (snapshot)
   "SNAPSHOT in a line: the tiles one sees in brackets, then the reserve.
 As in \"[api* | web] docs!, tests\": each name with the mark of its state, as
-`ponteggio-state-mark' gives it.  Without tiles it is the empty string."
+`ponteggio-state-mark' gives it.  Then the other spaces where someone waits, as
+in \"[api] · web!\".  Without tiles and with nobody waiting elsewhere it is the
+empty string."
   (let ((names (lambda (tiles separator)
                  (mapconcat (pcase-lambda (`(tile ,name . ,_))
                               (concat name
                                       (ponteggio-state-mark
                                        (ponteggio-snapshot-state snapshot name))))
                             tiles separator)))
-        (reserve (ponteggio-snapshot-reserve snapshot)))
-    (if (ponteggio-snapshot-tiles snapshot)
-        (concat "[" (funcall names (ponteggio-snapshot-shown snapshot) " | ") "]"
-                (if reserve " " "")
-                (funcall names reserve ", "))
-      "")))
+        (reserve (ponteggio-snapshot-reserve snapshot))
+        (elsewhere (ponteggio-snapshot-elsewhere snapshot)))
+    (string-join
+     (append (and (ponteggio-snapshot-tiles snapshot)
+                  (list (concat "[" (funcall names (ponteggio-snapshot-shown snapshot) " | ") "]"
+                                (if reserve " " "")
+                                (funcall names reserve ", "))))
+             (and elsewhere
+                  (list (concat "· "
+                                (mapconcat (lambda (space)
+                                             (concat (ponteggio-space-name space)
+                                                     (ponteggio-state-mark
+                                                      (ponteggio-state-waiting nil))))
+                                           elsewhere " ")))))
+     " ")))
 
 ;;;; Plans
 
@@ -446,6 +496,7 @@ given, or nil if there are no tiles: then nothing changes."
 ;;;###autoload
 (defun ponteggio-add (&optional columns)
   "Make the current buffer a tile, and put it first.
+It is of the space of the tab one is on, whatever space it was of.
 It needs COLUMNS columns at least: interactively the prefix argument, and
 without it `ponteggio-columns'.  The tiles that no longer fit go to the
 reserve, the last ones first."
@@ -454,6 +505,7 @@ reserve, the last ones first."
                (ponteggio-tile (buffer-name)
                                (if columns (prefix-numeric-value columns) ponteggio-columns))))
     (setq-local ponteggio-tile-columns needs)
+    (setq-local ponteggio-tile-space (ponteggio-space-current))
     (ponteggio-pontata-command (ponteggio-pontata-first name))))
 
 ;;;###autoload
@@ -461,6 +513,7 @@ reserve, the last ones first."
   "Make the current buffer no longer a tile, and arrange the others."
   (interactive)
   (kill-local-variable 'ponteggio-tile-columns)
+  (kill-local-variable 'ponteggio-tile-space)
   (ponteggio-pontata-command #'ponteggio-pontata-keep))
 
 (defun ponteggio--names-table (names)
@@ -506,18 +559,49 @@ For when the frame has changed size, or the windows were split by hand."
 ;;;###autoload
 (defun ponteggio-next ()
   "Go to the next tile that waits for you, and say so if none does.
-A tile in the reserve is put first; one that a window shows stays where it is."
+A tile in the reserve is put first; one that a window shows stays where it is.
+If none waits in the space one is in and one does in another, one goes to that
+space, and there to the tile: it is not brought here."
   (interactive)
   (let ((snapshot (ponteggio-pontata-read)))
     (pcase (ponteggio-snapshot-waiting snapshot)
-      ('nil (message "No tile waits for you"))
+      ('nil (pcase (ponteggio-snapshot-elsewhere snapshot)
+              (`(,space . ,_)
+               (ponteggio-space space)
+               (ponteggio-pontata-command #'ponteggio-pontata-next))
+              (_ (message "No tile waits for you"))))
       ;; The only one that waits is the one one is on: nothing would move, so it is said.
       ((and `(,name) (guard (equal name (ponteggio-snapshot-selected snapshot))))
        (message "Only this tile waits for you"))
       (_ (ponteggio-pontata-command #'ponteggio-pontata-next)))))
 
+;;;###autoload
+(defun ponteggio-space (root)
+  "Go to the space of ROOT, the root of a project: its tab, in this frame.
+If no tab shows it, one is opened: it has the name of the project and shows its
+directory, or the tiles of the space if it has some already, as after its tab
+was closed.  With ROOT nil it is a tab that says no space.  Interactively it
+asks which project."
+  (interactive (list (project-prompt-project-dir)))
+  (let* ((space (and root (file-name-as-directory (expand-file-name root))))
+         (at (seq-position (seq-map #'ponteggio-space--of (tab-bar-tabs)) space)))
+    (cond (at (tab-bar-select-tab (1+ at)))
+          (space
+           (let ((tab-bar-new-tab-choice space))
+             (tab-bar-new-tab))
+           (tab-bar-rename-tab (ponteggio-space-name space))
+           (tab-bar-tabs-set
+            (seq-map (lambda (tab)
+                       (if (eq (car tab) 'current-tab)
+                           (append tab (list (cons 'ponteggio-space space)))
+                         tab))
+                     (tab-bar-tabs)))
+           (ponteggio-pontata-command #'ponteggio-pontata-keep))
+          (t (tab-bar-new-tab)))))
+
 (defvar-keymap ponteggio-command-map
   :doc "The commands of Ponteggio, to bind to a prefix."
+  "p" #'ponteggio-space
   "n" #'ponteggio-next
   "a" #'ponteggio-add
   "r" #'ponteggio-remove

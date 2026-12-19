@@ -692,7 +692,9 @@ plan's and not the one the buffers happen to have."
                        :layout (ponteggio-snapshot-layout snapshot)
                        :tiles (ponteggio-snapshot-tiles snapshot)
                        :selected (ponteggio-snapshot-selected snapshot)
-                       :states (ponteggio-snapshot-states snapshot)))))
+                       :states (ponteggio-snapshot-states snapshot)
+                       :space (ponteggio-snapshot-space snapshot)
+                       :elsewhere (ponteggio-snapshot-elsewhere snapshot)))))
 
 (ert-deftest ponteggio-next-goes-to-who-waits ()
   (let ((tiles (ponteggio-snapshot-tiles ponteggio-test--busy)))
@@ -750,6 +752,98 @@ plan's and not the one the buffers happen to have."
          ;; One is on the only one that waits: it is said, and nothing moves.
          (should (equal (ponteggio-next) "Only this tile waits for you"))
          (should (equal (window-list nil 'no-minibuffer (frame-first-window)) windows)))))))
+
+;;;; Spaces: a tab says which, and a pontata is of one
+
+(ert-deftest ponteggio-space-has-the-name-of-its-project ()
+  (should (equal (ponteggio-space-name "/work/api/") "api"))
+  (should (equal (ponteggio-space-name "/work/api") "api"))
+  (should (equal (ponteggio-space-name nil) "-")))
+
+(ert-deftest ponteggio-line-names-the-spaces-where-someone-waits ()
+  (let ((here (ponteggio-pontata-line ponteggio-test--busy)))
+    (should (equal (ponteggio-pontata-line
+                    (ponteggio-test--with ponteggio-test--busy :elsewhere '("/work/web/" nil)))
+                   (concat here " · web! -!")))
+    ;; No tile here, and someone waits elsewhere: that is said all the same.
+    (should (equal (ponteggio-pontata-line
+                    (ponteggio-test--with ponteggio-test--busy :tiles nil :states nil
+                                          :elsewhere '("/work/web/")))
+                   "· web!"))))
+
+(ert-deftest ponteggio-space-is-a-tab-and-its-tiles ()
+  "On the frame: each space has its tiles, and who waits is of all the spaces."
+  (skip-unless (ponteggio-test--frame))
+  (let* ((one (file-name-as-directory (make-temp-file "one" t)))
+         (tiles (lambda () (seq-map #'cadr (ponteggio-snapshot-tiles (ponteggio-pontata-read)))))
+         (shown (lambda () (seq-map #'cadr (ponteggio-snapshot-shown (ponteggio-pontata-read)))))
+         (state (lambda (name state)
+                  (with-current-buffer name (setq-local ponteggio-tile-state state))))
+         (tab (lambda () (seq-find (lambda (tab) (eq (car tab) 'current-tab)) (tab-bar-tabs)))))
+    (unwind-protect
+        (ponteggio-test--on-frame
+         '("s-a" "s-b")
+         (lambda ()
+           ;; A tab that says no space shows the tiles that say none: as without tabs.
+           (with-current-buffer "s-a" (ponteggio-add))
+           (should (equal (ponteggio-space-current) nil))
+           (should (equal (funcall tiles) '("s-a")))
+           ;; A space is opened: a tab with the name of the project, on its directory.
+           (ponteggio-space (directory-file-name one))
+           (should (equal (ponteggio-space-current) one))
+           (should (equal (alist-get 'name (cdr (funcall tab))) (ponteggio-space-name one)))
+           (should (equal (file-name-as-directory (expand-file-name default-directory)) one))
+           (should (equal (funcall tiles) nil))
+           ;; A tile is of the space where it is added, and each space reads its own.
+           (with-current-buffer "s-b" (ponteggio-add))
+           (should (equal (buffer-local-value 'ponteggio-tile-space (get-buffer "s-b")) one))
+           (should (equal (funcall tiles) '("s-b")))
+           (ponteggio-space nil)
+           (should (equal (ponteggio-space-current) nil))
+           (should (equal (funcall tiles) '("s-a")))
+           ;; Going to a space that has a tab opens no other.
+           (ponteggio-space one)
+           (should (equal (funcall tiles) '("s-b")))
+           (should (equal (length (tab-bar-tabs)) 2))
+           ;; A tile waits in another space: the line names the space, and next goes there.
+           (ponteggio-space nil)
+           (funcall state "s-b" (ponteggio-state-waiting "Bash"))
+           (should (equal (ponteggio-snapshot-elsewhere (ponteggio-pontata-read)) (list one)))
+           (should (equal (ponteggio-pontata-line (ponteggio-pontata-read))
+                          (format "[s-a] · %s!" (ponteggio-space-name one))))
+           (ponteggio-next)
+           (should (equal (ponteggio-space-current) one))
+           (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "s-b"))
+           (should (equal (funcall tiles) '("s-b")))
+           ;; And so from a space to the tiles that say none.
+           (funcall state "s-b" (ponteggio-state-working))
+           (funcall state "s-a" (ponteggio-state-waiting nil))
+           (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) "[s-b*] · -!"))
+           (ponteggio-next)
+           (should (equal (ponteggio-space-current) nil))
+           (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "s-a"))
+           ;; The tab of a space is closed: its tiles are still its own, and are there again.
+           (ponteggio-space one)
+           (tab-bar-close-tab)
+           (should (equal (length (tab-bar-tabs)) 1))
+           (should (equal (ponteggio-space-current) nil))
+           (ponteggio-space one)
+           (should (equal (funcall shown) '("s-b")))
+           ;; A tile added in another space is of that one, and no longer of this.
+           (ponteggio-space nil)
+           (with-current-buffer "s-b" (ponteggio-add))
+           (should (equal (funcall tiles) '("s-b" "s-a")))
+           (ponteggio-space one)
+           (should (equal (funcall tiles) nil))))
+      (ponteggio-space nil)
+      (tab-bar-close-other-tabs)
+      (tab-bar-mode -1)
+      (seq-do #'kill-buffer
+              (seq-filter (lambda (buffer)
+                            (equal (expand-file-name (buffer-local-value 'default-directory buffer))
+                                   one))
+                          (buffer-list)))
+      (delete-directory one t))))
 
 ;;;; The garzone, from the hook to the line: with a server, and emacsclient
 
