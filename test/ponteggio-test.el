@@ -1370,6 +1370,75 @@ agent asks it."
                   :type 'user-error)
     (should (equal (get-buffer "nobody") nil))))
 
+;;;; The tools an agent is given
+
+(ert-deftest ponteggio-strumenti-know-a-project-by-name-or-root ()
+  (let ((roots '("/work/api/" "~/web/")))
+    (should (equal (ponteggio-strumenti-root "api" roots) "/work/api/"))
+    (should (equal (ponteggio-strumenti-root "/work/api" roots) "/work/api/"))
+    (should (equal (ponteggio-strumenti-root "~/web" roots) "~/web/"))
+    (should (equal (ponteggio-strumenti-root "work/api" roots) nil))
+    (should (equal (ponteggio-strumenti-root "nobody" roots) nil))))
+
+(ert-deftest ponteggio-strumenti-want-emacs-to-be-a-server ()
+  (let ((server-process nil))
+    (should (equal (ponteggio-strumenti-servers) []))))
+
+(ert-deftest ponteggio-strumenti-are-served-as-an-agent-calls-them ()
+  "The script the agent runs, with what a session gives it: the projects, a space."
+  (skip-unless (ponteggio-test--frame))
+  (let* ((root (file-name-as-directory (make-temp-file "proj" t)))
+         (name (ponteggio-space-name root))
+         (project--list (list (list root))))
+    (should
+     (ponteggio-test--with-server
+      (lambda ()
+        (pcase-let* ((`[((name . "ponteggio") (command . ,command) (args . ,args)
+                         (env . [((name . "PATH") (value . ,path))]))]
+                      (ponteggio-strumenti-servers))
+                     (output "")
+                     (process-environment (cons (concat "PATH=" path) process-environment))
+                     (script (make-process
+                              :name "mcp" :connection-type 'pipe :noquery t
+                              :command (append (list "bash" command) args nil)
+                              :filter (lambda (_ chunk) (setq output (concat output chunk)))))
+                     (call (lambda (id method params)
+                             (process-send-string
+                              script (concat (json-serialize `((jsonrpc . "2.0") (id . ,id)
+                                                               (method . ,method)
+                                                               (params . ,params)))
+                                             "\n"))
+                             (ponteggio-test--until
+                              (lambda () (string-search (format "\"id\":%d" id) output)))
+                             (alist-get 'result
+                                        (json-parse-string (car (last (split-string output "\n" t)))
+                                                           :object-type 'alist))))
+                     (text (lambda (result)
+                             (alist-get 'text (aref (alist-get 'content result) 0)))))
+          (unwind-protect
+              (progn
+                (should (alist-get 'serverInfo
+                                   (funcall call 1 "initialize"
+                                            '((protocolVersion . "2025-06-18")
+                                              (capabilities) (clientInfo (name . "t") (version . "0"))))))
+                (should (equal (seq-map (lambda (tool) (alist-get 'name tool))
+                                        (alist-get 'tools (funcall call 2 "tools/list" '())))
+                               '("spaces" "open-space")))
+                (should (equal (funcall text (funcall call 3 "tools/call" '((name . "spaces"))))
+                               (format "%s %s" name root)))
+                (should (equal (funcall text (funcall call 4 "tools/call"
+                                                     `((name . "open-space")
+                                                       (arguments (project . ,name)))))
+                               (format "The space of %s is open" name)))
+                (should (equal (ponteggio-space-current) root))
+                (should (string-search "No project nobody"
+                                       (funcall text (funcall call 5 "tools/call"
+                                                              '((name . "open-space")
+                                                                (arguments (project . "nobody"))))))))
+            (delete-process script)
+            (when (equal (ponteggio-space-current) root) (tab-bar-close-tab))
+            (delete-directory root t))))))))
+
 ;;;; The good parts
 
 (ert-deftest ponteggio-keeps-to-the-good-parts ()

@@ -76,6 +76,29 @@ stesso buffer: ciò che avevi letto resta, e l'agente ricorda la
 conversazione. Se uccidi il buffer il testo è perso; l'agente la
 ricorda ancora.
 
+* Gli strumenti: l'agente che apre gli spazi
+
+Un agente in una sessione può lavorare su Ponteggio stesso. Lo saluti,
+guarda le issue che hai aperte, ti chiede su quale lavorare, e apre lui
+lo spazio del progetto. Non è una funzione di Ponteggio: è un messaggio
+all'agente, o le istruzioni che ha già (=CLAUDE.md=, una skill), e si
+personalizza scrivendo, non programmando. Le issue le legge da sé.
+
+Da Ponteggio gli servono solo degli strumenti, e ogni sessione li riceve
+quando comincia, in MCP:
+
+| =spaces=     | i progetti su cui puoi lavorare, quelli che Emacs conosce |
+| =open-space= | apre lo spazio di un progetto, il suo tab, e ci va        |
+
+Serve che Emacs sia un server, come per i garzoni: gli strumenti
+passano per =emacsclient=. Se non lo è, la sessione lavora senza.
+Usarli è una richiesta come le altre: se l'agente chiede il permesso,
+lo chiede nella tessera.
+
+Per spostarsi fra gli spazi: =C-x t RET= va al tab che scegli per nome,
+=C-x t o= e =C-x t O= al dopo e al prima, =C-c p p= allo spazio di un
+progetto.
+
 * Che cosa non c'è
 
 - Un turno non si ferma, se non uccidendo il processo.
