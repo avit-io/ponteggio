@@ -392,10 +392,12 @@ end stays at the end.  When it begins to wait, it is said."
         (sinopia-edit-apply
          (sinopia-edit (point-max) (point-max)
                        (let ((text (ponteggio-sessione-show event ponteggio-sessione-last)))
-                         ;; A change keeps its patch on its line: the review reads it there.
+                         ;; A change keeps its patch on its line, and what you say is marked:
+                         ;; the review reads there the changes, and where a turn begins.
                          (pcase event
                            ((or `(change ,_ ,patch) `(aside ,_ (change ,_ ,patch)))
                             (propertize text 'ponteggio-change patch))
+                           (`(said ,_) (propertize text 'ponteggio-said t))
                            (_ text)))))
         (setq-local ponteggio-sessione-last event)
         (setq-local ponteggio-sessione-goals (ponteggio-sessione-goals ponteggio-sessione-goals event))
@@ -573,7 +575,10 @@ Of its last turn, from the last thing one said; with ALL, of the whole session."
   (with-current-buffer buffer
     (save-excursion
       (goto-char (point-max))
-      (let ((start (if (and (not all) (re-search-backward "^> " nil t)) (point) (point-min))))
+      ;; By the mark, not by a line that begins with "> ": a reply can quote so.
+      (let ((start (or (and (not all)
+                            (previous-single-property-change (point) 'ponteggio-said))
+                       (point-min))))
         (named-let collect ((at start) (found nil))
           (if (>= at (point-max))
               (reverse found)
