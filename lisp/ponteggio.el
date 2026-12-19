@@ -11,6 +11,7 @@
 ;; - `ponteggio-pontata': tiles on a frame, read, arranged and applied
 ;; - `ponteggio-garzone': who works in a tile, its events and its state
 ;; - `ponteggio-sessione': an agent without its terminal, and what one reads of it
+;; - `ponteggio-strumenti': what an agent can do with Ponteggio, the tools it is given
 ;;
 ;; The commands are `ponteggio-add', `ponteggio-remove', `ponteggio-show' and
 ;; `ponteggio-arrange' for the tiles, `ponteggio-garzone' to open one with an agent in it,
@@ -23,6 +24,7 @@
 (require 'ponteggio-pontata)
 (require 'ponteggio-garzone)
 (require 'ponteggio-sessione)
+(require 'ponteggio-strumenti)
 
 (provide 'ponteggio)
 ;;; ponteggio.el ends here

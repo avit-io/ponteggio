@@ -1,6 +1,6 @@
 ;;; ponteggio-sessione.el --- A session in a tile: events instead of a terminal  -*- lexical-binding: t; -*-
 
-;; Package-Requires: ((emacs "30.1") (sinopia "0.1.0") (acp "0.18"))
+;; Package-Requires: ((emacs "30.1") (sinopia "0.1.0") (acp "0.18") (mcp-server-lib "0.4"))
 
 ;;; Commentary:
 ;; A garzone is a terminal: what one sees there is drawn by the agent, and Emacs does not know
@@ -43,6 +43,7 @@
 (require 'sinopia-edit)
 (require 'ponteggio-pontata)
 (require 'ponteggio-garzone)
+(require 'ponteggio-strumenti)
 
 (declare-function project-root "project")
 
@@ -387,8 +388,9 @@ turns, is not read twice."
          (acp-send-request
           :client client
           :request (if id
-                       (acp-make-session-load-request :session-id id :cwd folder :mcp-servers [])
-                     (acp-make-session-new-request :cwd folder :mcp-servers []))
+                       (acp-make-session-load-request :session-id id :cwd folder
+                                                     :mcp-servers (ponteggio-strumenti-servers))
+                     (acp-make-session-new-request :cwd folder :mcp-servers (ponteggio-strumenti-servers)))
           :on-success begun
           :on-failure failed)))
       (let* ((process (map-elt client :process))

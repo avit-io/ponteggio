@@ -405,6 +405,15 @@ Le decisioni, una per problema.
   lì. Le modifiche sono di ACP, come testo vecchio e testo nuovo; il
   diff qui è un blocco solo, dalla prima riga.
 
+- *Gli strumenti: ciò che un agente può fare con Ponteggio.* Un agente
+  che guarda le issue, chiede su quale lavorare e apre lo spazio non è
+  una funzione: è un messaggio all'agente. Ponteggio gli dà strumenti
+  (=ponteggio-strumenti=): =spaces= e =open-space=. Li serve in MCP con
+  =mcp-server-lib=, attraverso =emacsclient=, cioè il server di Emacs che
+  un garzone vuole già, e ogni sessione li riceve con =session/new=.
+  Pochi e generici: altri (le tessere, aprire una sessione o un
+  terminale) quando un agente ne ha bisogno.
+
 Le leggi: quelle della scheda degli eventi; la risposta a pezzi; e da
 capo a fondo una controfigura (=test/sessione/agent.sh=) che parla ACP:
 comincia e riprende una sessione, racconta, chiede un permesso, fa una

@@ -15,7 +15,7 @@
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; overlays = [ self.overlays.default ]; };
       # The Emacs of the checks and of the shell: with what Ponteggio needs that is not Sinopia.
-      emacs = pkgs.emacs-nox.pkgs.withPackages (epkgs: [ epkgs.acp ]);
+      emacs = pkgs.emacs-nox.pkgs.withPackages (epkgs: [ epkgs.acp epkgs.mcp-server-lib ]);
 
       # The site: the guide (guida/), a page a chapter, with Org's own HTML export, in the colours
       # of Ocra (make site). It needs only Emacs.
@@ -42,8 +42,9 @@
             pname = "ponteggio";
             version = "0.1.0";
             src = ./lisp;
-            # acp: the Agent Client Protocol, in which a session speaks to its agent.
-            packageRequires = [ efinal.sinopia efinal.acp ];
+            # acp: the Agent Client Protocol, in which a session speaks to its agent; mcp-server-lib:
+            # the tools it is given, over MCP.
+            packageRequires = [ efinal.sinopia efinal.acp efinal.mcp-server-lib ];
           };
         });
       });
