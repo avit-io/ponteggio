@@ -605,6 +605,44 @@ plan's and not the one the buffers happen to have."
               (funcall ours))
       (delete-directory directory t))))
 
+(ert-deftest ponteggio-send-types-in-the-terminal-of-the-project ()
+  "What is sent is run by the shell of the terminal, a line after the other."
+  (should (equal (ponteggio-terminal-input "make test") "make test\r"))
+  (should (equal (ponteggio-terminal-input "one\ntwo\n\n") "one\rtwo\r"))
+  (should (equal (ponteggio-terminal-input "") "\r"))
+  (let* ((directory (file-name-as-directory (make-temp-file "work" t)))
+         (default-directory directory)
+         (server-process nil)
+         (ponteggio-agents
+          (list (cons 'shell (ponteggio-agent '("sh") #'ponteggio-agent-plain-launch nil))))
+         (written (lambda (file)
+                    (ponteggio-test--until
+                     (lambda () (file-exists-p (expand-file-name file directory)))))))
+    (unwind-protect
+        (progn
+          ;; No terminal: nothing is sent, and it is said.
+          (should-error (ponteggio-send "echo no") :type 'user-error)
+          (let ((terminal (ponteggio-garzone-open
+                           "send-tile" (ponteggio-what-garzone 'shell directory))))
+            ;; Lines, to the terminal of where one is.
+            (ponteggio-send "echo one > out-1\necho two > out-2\n")
+            (should (equal (funcall written "out-1") t))
+            (should (equal (funcall written "out-2") t))
+            ;; The line one is on, as the command reads it; and to a garzone one names.
+            (with-temp-buffer
+              (insert "echo zero > out-0\necho three > out-3")
+              (call-interactively #'ponteggio-send))
+            (should (equal (funcall written "out-3") t))
+            (should (equal (file-exists-p (expand-file-name "out-0" directory)) nil))
+            (let ((default-directory temporary-file-directory))
+              (ponteggio-send "echo four > out-4" (buffer-name terminal)))
+            (should (equal (funcall written "out-4") t))))
+      (when-let* ((buffer (get-buffer "send-tile")))
+        (when-let* ((process (get-buffer-process buffer)))
+          (set-process-query-on-exit-flag process nil))
+        (kill-buffer buffer))
+      (delete-directory directory t))))
+
 (ert-deftest ponteggio-garzone-opens-in-vterm ()
   "With the package vterm, a garzone is a vterm that stays when who works there has ended."
   (skip-unless (locate-library "vterm"))

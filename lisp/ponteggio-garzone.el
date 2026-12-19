@@ -400,25 +400,65 @@ with a prefix argument it asks which agent too."
     (with-current-buffer (ponteggio-garzone-open name (ponteggio-what-garzone agent directory))
       (ponteggio-add))))
 
+(defun ponteggio-terminal--here ()
+  "The directory whose terminal one means: the project one is in, or where one is."
+  (if-let* ((project (project-current))) (project-root project) default-directory))
+
+(defun ponteggio-terminal--of (directory)
+  "The buffer of the terminal of DIRECTORY that runs, or nil if there is none."
+  (let ((what (ponteggio-what-garzone 'shell
+                                      (file-name-as-directory (expand-file-name directory)))))
+    (seq-find (lambda (buffer)
+                (and (equal (buffer-local-value 'ponteggio-tile-what buffer) what)
+                     (get-buffer-process buffer)))
+              (buffer-list))))
+
 ;;;###autoload
 (defun ponteggio-terminal (directory &optional another)
   "Go to the terminal of DIRECTORY: a tile with a shell, and no agent.
 If there is none it is opened, as the garzone of the agent `shell'.  With
 ANOTHER, one more is opened.  Interactively DIRECTORY is the project one is in,
 or where one is, and ANOTHER the prefix argument."
-  (interactive
-   (list (if-let* ((project (project-current))) (project-root project) default-directory)
-         current-prefix-arg))
-  (let* ((directory (file-name-as-directory (expand-file-name directory)))
-         (what (ponteggio-what-garzone 'shell directory))
-         (there (seq-find (lambda (buffer)
-                            (and (equal (buffer-local-value 'ponteggio-tile-what buffer) what)
-                                 (get-buffer-process buffer)))
-                          (buffer-list))))
+  (interactive (list (ponteggio-terminal--here) current-prefix-arg))
+  (let ((directory (file-name-as-directory (expand-file-name directory)))
+        (there (ponteggio-terminal--of directory)))
     (if (and there (not another))
         (with-current-buffer there
           (ponteggio-add ponteggio-tile-columns))
       (ponteggio-garzone directory 'shell))))
+
+(defun ponteggio-terminal-input (text)
+  "TEXT as a terminal takes it typed: each of its lines, and a return after each.
+A return is what the key sends, and what a program that reads keys waits for."
+  (concat (string-replace "\n" "\r" (string-trim-right text "\n+")) "\r"))
+
+;;;###autoload
+(defun ponteggio-send (text &optional buffer)
+  "Send TEXT to the terminal of the project one is in, as if typed there.
+One stays where one is.  With BUFFER, to the garzone in that buffer, whoever
+works there: a line sent to an agent is a message for it.  Interactively TEXT
+is the region, or the line one is on, and with a prefix argument it asks which
+garzone."
+  (interactive
+   (list (if (use-region-p)
+             (buffer-substring-no-properties (region-beginning) (region-end))
+           (buffer-substring-no-properties (line-beginning-position) (line-end-position)))
+         (and current-prefix-arg
+              (completing-read
+               "Send to: "
+               (seq-map #'buffer-name
+                        (seq-filter (lambda (buffer)
+                                      (and (eq (car (buffer-local-value 'ponteggio-tile-what
+                                                                        buffer))
+                                               'garzone)
+                                           (get-buffer-process buffer)))
+                                    (buffer-list)))
+               nil t))))
+  (let* ((target (if buffer (get-buffer buffer) (ponteggio-terminal--of (ponteggio-terminal--here))))
+         (process (and target (get-buffer-process target))))
+    (unless process
+      (user-error "No terminal runs here: `ponteggio-terminal' opens it"))
+    (process-send-string process (ponteggio-terminal-input text))))
 
 ;;;###autoload
 (defun ponteggio-garzone-again ()
@@ -443,6 +483,7 @@ session: the agent takes it up again, in the buffer it was in."
 
 (keymap-set ponteggio-command-map "g" #'ponteggio-garzone)
 (keymap-set ponteggio-command-map "t" #'ponteggio-terminal)
+(keymap-set ponteggio-command-map "l" #'ponteggio-send)
 (keymap-set ponteggio-command-map "G" #'ponteggio-garzone-again)
 
 (provide 'ponteggio-garzone)
