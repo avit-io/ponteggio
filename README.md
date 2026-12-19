@@ -144,7 +144,8 @@ agente, o uno di questi con altri argomenti, è un'altra voce:
 li ospitano, con la libreria [`acp`](https://github.com/xenodium/acp.el); ciò che l'agente racconta
 lo legge in una lingua sola, la stessa per ogni agente. Claude Code parla ACP con il suo adattatore,
 `claude-agent-acp`, che va installato; Qwen Code con `qwen --acp`. Il buffer è di Emacs, in sola
-lettura: ci si cerca e ci si muove come in ogni altro. `RET` (o `s`) dice qualcosa all'agente; `y`, `a` e `n` gli rispondono quando chiede
+lettura: ci si cerca e ci si muove come in ogni altro. `RET` apre sotto la sessione un buffer in cui scrivere, quante righe si vuole,
+e `C-c C-c` lo dice all'agente (`C-c C-k` lo lascia; `s` dice una riga dal minibuffer); `y`, `a` e `n` gli rispondono quando chiede
 un permesso; `d` mostra le modifiche del turno come un diff (con `C-u`, di tutta la sessione);
 `C-c C-c` ferma il turno.
 

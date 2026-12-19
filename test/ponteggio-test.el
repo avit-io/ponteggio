@@ -1345,11 +1345,19 @@ agent asks it."
              (should (equal (process-command (get-buffer-process name))
                             (list "sh" (expand-file-name "test/sessione/agent.sh"
                                                          ponteggio-test--root))))
-             ;; One says something: it works, and then it asks leave, and waits.
+             ;; One writes something, in a buffer of its own, and says it: it works, and
+             ;; then it asks leave, and waits.  What cannot be said is not lost.
              (with-current-buffer name
-               (should-error (ponteggio-sessione-say "  ") :type 'user-error)
                (should-error (ponteggio-sessione-yes) :type 'user-error)
-               (ponteggio-sessione-say "write a.txt"))
+               (ponteggio-sessione-write))
+             (with-current-buffer (format "*say: %s*" name)
+               (insert "  \n ")
+               (should-error (ponteggio-sessione-send) :type 'user-error)
+               (should (equal (buffer-string) "  \n "))
+               (erase-buffer)
+               (insert "write a.txt\n")
+               (ponteggio-sessione-send))
+             (should-not (get-buffer (format "*say: %s*" name)))
              (should (equal (funcall state) '(working)))
              (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) (format "[%s*]" name)))
              (should (equal (funcall is '(waiting "Write")) t))

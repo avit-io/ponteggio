@@ -19,7 +19,10 @@ Dopo il prefisso che hai scelto (qui =C-c p=), in =ponteggio-command-map=:
 
 Nel buffer di una sessione:
 
-| =RET=, =s= | =ponteggio-sessione-say= | dici qualcosa all'agente       |
+| =RET=      | =ponteggio-sessione-write= | scrivi all'agente, in un buffer |
+| =s=        | =ponteggio-sessione-say= | gli dici una riga              |
+| =C-c C-c=  | =ponteggio-sessione-send= | nel buffer: lo dici           |
+| =C-c C-k=  | =ponteggio-sessione-leave= | nel buffer: lo lasci         |
 | =y=        | =ponteggio-sessione-yes= | dai il permesso che chiede     |
 | =a=        | =ponteggio-sessione-always= | lo dai sempre, se è offerto |
 | =n=        | =ponteggio-sessione-no=  | lo neghi                       |
