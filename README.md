@@ -144,8 +144,8 @@ agente, o uno di questi con altri argomenti, è un'altra voce:
 li ospitano, con la libreria [`acp`](https://github.com/xenodium/acp.el); ciò che l'agente racconta
 lo legge in una lingua sola, la stessa per ogni agente. Claude Code parla ACP con il suo adattatore,
 `claude-agent-acp`, che va installato; Qwen Code con `qwen --acp`. Il buffer è di Emacs, in sola
-lettura: ci si cerca e ci si muove come in ogni altro. `RET` (o `s`) dice qualcosa all'agente; `y` e `n` gli rispondono quando chiede un
-permesso; `d` mostra le modifiche del turno come un diff (con `C-u`, di tutta la sessione);
+lettura: ci si cerca e ci si muove come in ogni altro. `RET` (o `s`) dice qualcosa all'agente; `y`, `a` e `n` gli rispondono quando chiede
+un permesso; `d` mostra le modifiche del turno come un diff (con `C-u`, di tutta la sessione);
 `C-c C-c` ferma il turno.
 
 ```
@@ -165,7 +165,9 @@ Dispone tessere su un frame di Emacs.
 ```
 
 Quando l'agente ha bisogno di un permesso lo chiede lì: la tessera passa a `!`, Emacs lo dice,
-`C-c p n` ti ci porta, e `y` o `n` rispondono, per quella volta. Che cosa ha bisogno di un
+`C-c p n` ti ci porta, e `y` o `n` rispondono, per quella volta. Se l'agente offre «sempre»
+la riga lo dice (`y, a for always, or n`), e `a` lo sceglie: per quanto e per che cosa valga lo
+decide l'agente. Claude Code non lo offre per ogni comando. Che cosa ha bisogno di un
 permesso lo decide l'agente, con le sue regole, le tue impostazioni e la sua modalità: Ponteggio
 chiede a te ciò che gli viene chiesto. Nella modalità «auto», con cui Claude Code e Qwen Code
 partono se le tue impostazioni non dicono altro, non chiedono niente.
@@ -238,7 +240,7 @@ Senza Nix bastano le due `lisp/` nel `load-path`.
 | 1     | la pontata: tessere, disposizione, riserva             | qui              |
 | 2     | il garzone e la spia: chi lavora e chi aspetta, dagli hook | qui          |
 | 3     | la sessione: eventi invece di un terminale             | qui              |
-| 4     | rispondere ai permessi dalla tessera; fermare un turno; rivederne le modifiche | qui, per le sessioni |
+| 4     | rispondere ai permessi dalla tessera, anche «sempre»; fermare un turno; rivederne le modifiche | qui, per le sessioni |
 | 4     | i permessi come effetti di Sinopia; la revisione su un worktree | disegnato |
 | –     | gli strumenti e gli obiettivi: l'agente che lavora su Ponteggio | qui, per le sessioni |
 | 5     | il ciclo in casa                                       | solo con chiave API |

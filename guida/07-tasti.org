@@ -21,6 +21,7 @@ Nel buffer di una sessione:
 
 | =RET=, =s= | =ponteggio-sessione-say= | dici qualcosa all'agente       |
 | =y=        | =ponteggio-sessione-yes= | dai il permesso che chiede     |
+| =a=        | =ponteggio-sessione-always= | lo dai sempre, se è offerto |
 | =n=        | =ponteggio-sessione-no=  | lo neghi                       |
 | =d=        | =ponteggio-sessione-review= | le modifiche del turno, diff |
 | =o=        | =ponteggio-sessione-goal=   | un obiettivo della sessione  |
