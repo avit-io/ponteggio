@@ -224,6 +224,8 @@ ponteggio-agent-claude-launch, -qwen-launch : i due lanci
 ponteggio-garzone-open     : nome × What → buffer  ; dove un agente parte
 ponteggio-garzone-again    : → effetto             ; lo stesso What, in un terminale nuovo
 ponteggio-garzone-term     : nome × argomenti → buffer   ; il terminale di Emacs
+ponteggio-terminal-input   : testo → String        ; come lo prende un terminale: pura
+ponteggio-send             : testo × [buffer] → effetto   ; scritto nel terminale
 #+end_example
 
 Claude Code racconta: a certi eventi esegue un comando tuo, un [[https://code.claude.com/docs/en/hooks][hook]], e
@@ -536,6 +538,10 @@ una promessa.
   è quella di =vterm=, provata con la controfigura in un Emacs che lo
   ha; nelle prove di ogni giorno è saltata, perché =vterm= non è fra ciò
   da cui Ponteggio dipende. =eat= non è stato provato.
+- Ciò che si manda a un terminale sono righe, ognuna col suo invio: a
+  una shell sono comandi, uno dopo l'altro; a un agente nel suo
+  terminale più righe sono più messaggi, non uno solo. Se il terminale
+  del progetto non c'è, =ponteggio-send= lo dice e non lo apre.
 - Una shell che esce non lo racconta: la sua tessera resta ferma, senza
   =~=. =ponteggio-garzone-again= la rilancia lo stesso, perché guarda il
   processo.
@@ -575,8 +581,6 @@ una promessa.
 
 - Salvare e riaprire una pontata: i valori ci sono già.
 - Chi cede il posto per primo: un buffer prima di un garzone che aspetta.
-- Al posto di tmux, ciò che manca: mandare una riga, o la regione, al
-  terminale del progetto.
 - Righe e pile in =arrange=, quando una tessera chiede anche righe.
 - Spostare una tessera accanto a un'altra, se ci sta: la legge c'è già,
   è «a ciascuna il suo».

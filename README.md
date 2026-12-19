@@ -58,6 +58,7 @@ terminale, dove gli altri tasti vanno a chi ci lavora.
 |-----------|---------------------|-----------------------------------------------------------------------|
 | `C-c p p` | `ponteggio-space` | va allo spazio di un progetto, un tab con le sue tessere, e lo apre se non c'è |
 | `C-c p t` | `ponteggio-terminal` | va al terminale del progetto, una shell come tessera, e lo apre se non c'è; col prefisso, un altro |
+| `C-c p l` | `ponteggio-send` | manda la riga, o la regione, al terminale del progetto; col prefisso chiede a quale garzone |
 | `C-c p g` | `ponteggio-garzone` | apre un terminale con l'agente in una cartella, come tessera, in testa; col prefisso chiede quale agente |
 | `C-c p S` | `ponteggio-sessione` | apre una sessione: l'agente senza terminale, in un buffer che si legge |
 | `C-c p G` | `ponteggio-garzone-again` | rilancia l'agente della tessera, quando è uscito; una sessione riprende |
@@ -99,8 +100,11 @@ tab, o lo apre sulla sua cartella. Ogni spazio ha le sue tessere: quelle che agg
 mostra quelle dello spazio in cui sei, e nomina gli altri dove qualcuno aspetta (`[api] · web!`);
 `C-c p n` ti porta là. Senza tab niente cambia: c'è una pontata sola.
 
-Ciò che ancora manca per farne a meno del tutto è mandare una riga al terminale. Se Emacs muore,
-muore tutto.
+`C-c p l` manda al terminale del progetto la riga su cui sei, o la regione, come se la scrivessi
+lì, e tu resti dove sei. Col prefisso chiede a quale garzone: una riga mandata a un agente è un
+messaggio per lui.
+
+Se Emacs muore, muore tutto.
 
 ## Con Claude Code
 
