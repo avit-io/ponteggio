@@ -82,9 +82,10 @@ file non ha spazio, e vive dove Emacs lo mette. Il collegamento con un
 agente è solo la cartella: l'agente cambia i file della sua, e tu li
 apri come sempre.
 
-*L'attenzione si legge dai tre fatti*: chi ti aspetta, in quale spazio,
-e un tasto per andarci. La riga dice quanti e dove; =ponteggio-next= va
-al prossimo, in qualunque spazio; il messaggio e una notifica sono chi
+*L'attenzione si legge dai tre fatti*: chi lavora, chi ha finito, chi
+ti aspetta, in quale spazio, e un tasto per andarci. Il colpo d'occhio
+è la riga e l'elenco, qui sotto; =ponteggio-next= va al prossimo che ti
+aspetta, in qualunque spazio; il messaggio e una notifica sono chi
 ascolta.
 
 E tre regole su come Ponteggio tocca Emacs:
@@ -108,6 +109,76 @@ E tre regole su come Ponteggio tocca Emacs:
   flake ai buffer di una cartella li dà envrc, nella configurazione di
   chi lo usa. Le finestre non hanno memoria: una disposizione è una
   ricetta che si rilancia.
+
+** Il colpo d'occhio: la riga e l'elenco
+
+È l'idea da cui Ponteggio è partito: con più agenti aperti, sapere senza
+andarci chi lavora, chi ha finito e chi ti aspetta. Nella prima versione
+lo davano le tessere; le tessere se ne sono andate perché tenevano lo
+stato nelle finestre, e con loro se n'era andato anche il colpo
+d'occhio. Torna così, fatto solo di testo e di un buffer: Ponteggio non
+apre finestre e non tocca tab per mostrarlo.
+
+*** La riga
+
+Una riga di testo che dice sempre come stanno tutti gli agenti,
+raggruppati per spazio:
+
+#+begin_example
+api: claude* qwen!  ·  web: claude~
+#+end_example
+
+- ogni spazio ha il suo nome (l'ultima parte della cartella) e i suoi
+  agenti, nell'ordine in cui li hai visti l'ultima volta;
+- ogni agente ha il nome del suo agente e il segno del suo stato: =*=
+  lavora, =!= ti aspetta, =~= se n'è andato, niente se è fermo;
+- chi ti aspetta ha la faccia dell'attesa (=ponteggio-waiting=), così
+  si vede anche in una riga lunga;
+- senza agenti la riga è vuota.
+
+Ponteggio la scrive in =global-mode-string=, dove i modi minori mettono
+ciò che vale per tutto Emacs, come l'ora di =display-time-mode=. Dove si
+vede non lo decide Ponteggio. Di serie è nella mode line di ogni
+finestra, e in una finestra stretta si taglia. Chi la vuole una volta
+sola, in alto, come la barra di tmux, mette =tab-bar-format-global= in
+=tab-bar-format= e tiene la barra dei tab sempre visibile: è
+configurazione di Emacs, e intonaco la fa così.
+
+Quando gli agenti sono tanti la riga si accorcia: prima chi ti aspetta,
+poi chi lavora; gli altri li dice l'elenco. Come si accorci, e da quale
+lunghezza, è da decidere con l'uso.
+
+*** L'elenco
+
+Un buffer, =*Ponteggio*=, come quello di =list-buffers=: una riga per
+agente.
+
+#+begin_example
+ Spazio  Agente        Stato       Chiede
+ api     claude: api   ! aspetta   Bash: rm -rf build/
+ api     qwen: api     * lavora
+ web     claude: web   ~ finito
+#+end_example
+
+- =RET= va all'agente della riga, come =ponteggio-show=;
+- =g= aggiorna; si aggiorna anche da solo quando uno stato cambia, se è
+  visibile;
+- =q= lo chiude, e torni dov'eri.
+
+È una parentesi, come Magit: lo apri con un tasto di =C-c p=, guardi,
+vai o chiudi. Dove compare lo decide =display-buffer=, come per ogni
+buffer. Serve quando la riga non basta: per vedere /che cosa/ chiede chi
+aspetta senza andarci, o quando gli agenti sono troppi per una riga. È
+fatto con =tabulated-list-mode=, che Emacs ha già.
+
+*** Che cosa non è
+
+- Non è una vista che Ponteggio tiene in piedi: la riga legge i buffer
+  e basta, l'elenco si chiude.
+- Non apre tab e non dispone finestre. Gli agenti di uno spazio li apri
+  tu, dove ti servono, con =C-c p s= o dall'elenco.
+- Non distingue garzoni e sessioni: per il colpo d'occhio un agente è un
+  agente, in un terminale o in un buffer di testo.
 
 ** Come si usa
 
@@ -207,9 +278,14 @@ Il codice di oggi non è ancora questo. Per arrivarci:
   sono come chi chiama: stesso agente, stessa modalità; =tell= non
   scrive nei terminali.
 
-- *La riga è dell'attenzione.* (fatto) Dice quanti ti aspettano e in
-  quali spazi (=!2 api web=), e niente se nessuno aspetta: chi lavora lo
-  dice nella sua mode line.
+- *La riga è dell'attenzione.* (fatto, da allargare) Oggi dice quanti
+  ti aspettano e in quali spazi (=!2 api web=), e niente se nessuno
+  aspetta. Deve dire tutti gli agenti e il loro stato, per spazio: è il
+  colpo d'occhio, qui sopra.
+- *L'elenco.* (da fare) =*Ponteggio*=, in =tabulated-list-mode=, e un
+  tasto di =C-c p= per aprirlo.
+- *La riga in alto, in intonaco.* (da fare, fuori da Ponteggio)
+  =tab-bar-format-global= nella barra dei tab.
 
 Ogni punto è un cambiamento a sé, con le sue leggi, e si fa uno alla
 volta: un commit per punto, così si vede quale crea attrito. E per ognuno vale la prova di sempre: chi usa Emacs in
