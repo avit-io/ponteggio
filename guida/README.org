@@ -47,6 +47,7 @@ Un capitolo per cosa, nell'ordine in cui di solito si comincia:
 5. [[file:05-agenti.org][Gli agenti]]: un agente in un terminale, chi ti aspetta, chiuderlo e rilanciarlo.
 6. [[file:06-sessioni.org][Le sessioni]]: un agente senza terminale, i permessi dal buffer.
 7. [[file:07-tasti.org][Tasti e opzioni]]: tutto in una pagina, per quando lo sai già.
+8. [[file:08-ricette.org][Ricette per le viste]]: modi di disporre i buffer, da copiare e cambiare.
 
 Se vieni da tmux, comincia dal secondo: è lì che le cose funzionano
 diversamente.

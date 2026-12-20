@@ -1,0 +1,62 @@
+#+title: Ricette per le viste
+#+subtitle: Modi di disporre i buffer, descritti e non prescritti
+
+Ponteggio produce buffer, e come disporli è di Emacs. Questo capitolo
+raccoglie alcuni modi di farlo: ricette da copiare nel tuo Emacs, da
+leggere e da cambiare. Ponteggio non le conosce e non ne dipende.
+
+Una ricetta non è un modello protetto. Fa gesti che potresti fare a
+mano, li fa una volta, e poi lo schermo è di nuovo tuo e di Emacs: se
+chiudi una finestra o cambi un buffer, niente se ne accorge. Non c'è
+niente da difendere perché non c'è niente da tenere: la rilanci, e la
+disposizione torna.
+
+* Lavoro su questo progetto
+
+Un comando per quando ti metti a lavorare su un progetto: il suo tab,
+un suo file a sinistra, il suo agente a destra.
+
+1. Va al tab col nome del progetto, o lo apre (=C-x t RET=).
+2. Se il progetto non ha un agente, ne fa partire uno (=C-c p g=).
+3. Lascia una finestra sola (=C-x 1=), con il file del progetto usato per
+   ultimo, o la sua cartella se non ne hai aperti (=C-x b=).
+4. Divide a destra (=C-x 3=) e lì mostra l'agente.
+
+Sono i quattro gesti scritti uno dopo l'altro:
+
+#+begin_src emacs-lisp
+(defun my-lavoro-su (root)
+  "Lavoro sul progetto in ROOT: il suo tab, un suo file a sinistra, il suo agente a destra.
+Sono gesti che faresti a mano.  Se la disposizione si rompe, la rilanci."
+  (interactive (list (project-prompt-project-dir)))
+  (let* ((project (project-current nil root))
+         (agent (lambda ()
+                  (seq-find (lambda (buffer) (buffer-local-value 'ponteggio-buffer-what buffer))
+                            (project-buffers project)))))
+    ;; Il tab col nome del progetto: ci va, o lo apre.
+    (tab-bar-switch-to-tab (project-name project))
+    ;; Se il progetto non ha un agente, ne parte uno.
+    (unless (funcall agent)
+      (ponteggio-garzone (project-root project)))
+    ;; Un file del progetto, l'ultimo usato, o la sua cartella; accanto, l'agente.
+    (delete-other-windows)
+    (switch-to-buffer (or (seq-find #'buffer-file-name (project-buffers project))
+                          (dired-noselect (project-root project))))
+    (set-window-buffer (split-window-right) (funcall agent))))
+
+(keymap-global-set "C-c w" #'my-lavoro-su)
+#+end_src
+
+=C-c w=, e il progetto: sei al lavoro. Se poi la disposizione si
+rompe (un =C-x 1=, un buffer al posto di un altro), =C-c w= e lo stesso
+progetto la rimettono com'era. Un secondo agente non parte: quello che
+c'è viene riusato.
+
+Quello che usa è di Emacs (=tab-bar=, =project.el=, le finestre), più
+una cosa sola di Ponteggio: sapere quali buffer sono agenti.
+
+Per cambiarla: un agente sotto invece che accanto è =split-window-below=;
+senza tab basta togliere la riga di =tab-bar-switch-to-tab=; l'agente di
+un altro tipo è un argomento di =ponteggio-garzone=.
+
+Il capitolo prima: [[file:07-tasti.org][tasti e opzioni]].

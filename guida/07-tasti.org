@@ -61,4 +61,6 @@ Dentro un terminale vterm (capitolo 4):
 | =!= | aspetta te    |
 | =~= | se n'è andato |
 
+Il capitolo dopo: [[file:08-ricette.org][ricette per le viste]].
+
 Torna all'[[file:README.org][inizio]].
