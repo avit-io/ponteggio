@@ -450,12 +450,13 @@ header says, and its text, to which what the event shows is added."
            (setq-local ponteggio-sessione-modes modes))
          ;; What it was opened to be told, it is told as soon as it can hear, and in the mode
          ;; it was opened to be in: if it cannot be, it is not told.
-         (when-let* ((first ponteggio-sessione-first))
+         (let ((first ponteggio-sessione-first))
            (setq-local ponteggio-sessione-first nil)
            (ponteggio-sessione--in-mode buffer ponteggio-sessione-first-mode
                                         (lambda ()
-                                          (with-current-buffer buffer
-                                            (ponteggio-sessione-say first))))))
+                                          (when first
+                                            (with-current-buffer buffer
+                                              (ponteggio-sessione-say first)))))))
         (`(mode ,id) (setq-local ponteggio-sessione-current-mode id)))
       (setq-local ponteggio-sessione-goals (ponteggio-sessione-goals ponteggio-sessione-goals event))
       (setq-local header-line-format (ponteggio-sessione-goals-line ponteggio-sessione-goals))

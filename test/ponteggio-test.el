@@ -1449,6 +1449,26 @@ ARGUMENTS) calls TOOL and gives the text it answers.  The script is ended after.
                                             0)))))
       (delete-process script))))
 
+(ert-deftest ponteggio-sessione-opened-in-a-mode-is-in-it ()
+  "A session opened in a mode is in that mode, told something first or not."
+  (let* ((root (file-name-as-directory (make-temp-file "proj" t)))
+         (ponteggio-agents
+          (list (cons 'stand-in
+                      (ponteggio-agent
+                       '("true") #'ponteggio-agent-plain-launch nil
+                       (ponteggio-session
+                        (list "sh" (expand-file-name "test/sessione/agent.sh" ponteggio-test--root))
+                        '(ready mode said reply use result note ask answered done end change))))))
+         (buffer (ponteggio-sessione-start root 'stand-in nil "default")))
+    (unwind-protect
+        (should (equal (ponteggio-test--until
+                        (lambda () (equal (buffer-local-value 'ponteggio-sessione-current-mode buffer)
+                                          "default")))
+                       t))
+      (set-process-query-on-exit-flag (get-buffer-process buffer) nil)
+      (kill-buffer buffer)
+      (delete-directory root t))))
+
 (ert-deftest ponteggio-strumenti-are-served-as-an-agent-calls-them ()
   "The script the agent runs, with what a session gives it: one's own gestures, and no more.
 The projects; an agent opened in one and told what to do, shown nowhere, which
