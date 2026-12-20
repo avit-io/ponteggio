@@ -27,7 +27,7 @@ ordine, la più recente prima.
 
 * Disporle
 
-| =C-c p == | le tessere affiancate: prima quelle che si vedono, nel loro ordine, poi la riserva |
+| =C-c p == | le tessere affiancate: prima quelle che si vedono, nel loro ordine, poi la riserva; e il buffer in cui sei, tessera o no |
 
 Si vedono dalla prima, finché ci stanno; ciò che avanza si divide fra
 loro, e le altre restano in riserva. In 200 colonne due tessere da 80 ne
