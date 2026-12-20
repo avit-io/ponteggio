@@ -1,48 +1,64 @@
 #+title: Tasti e opzioni
 #+subtitle: Tutto in una pagina
 
-* I tasti
+* I tasti di Ponteggio
 
 Dopo il prefisso che hai scelto (qui =C-c p=), in =ponteggio-command-map=:
 
-| =p= | =ponteggio-space=          | lo spazio di un progetto: il suo tab, o lo apre              |
-| =t= | =ponteggio-terminal=       | il terminale del progetto; col prefisso, un altro            |
-| =l= | =ponteggio-send=           | la riga o la regione al terminale; col prefisso, a quale      |
-| =g= | =ponteggio-garzone=        | un agente in un terminale; col prefisso, quale agente         |
-| =S= | =ponteggio-sessione=       | un agente senza terminale; col prefisso, quale agente         |
-| =G= | =ponteggio-garzone-again=  | rilancia l'agente uscito; una sessione la riprende            |
-| =n= | =ponteggio-next=           | la prossima tessera che ti aspetta, in qualunque spazio        |
-| =a= | =ponteggio-add=            | il buffer diventa una tessera; col prefisso, le sue colonne   |
-| =r= | =ponteggio-remove=         | il buffer non è più una tessera                               |
-| =s= | =ponteggio-show=           | va a una tessera: prima quelle che non si vedono              |
-| === | =ponteggio-arrange=        | dispone le tessere affiancate: l'unico che cambia le finestre |
+| =p= | =ponteggio-space=          | lo spazio di un progetto: il suo tab, o lo apre        |
+| =t= | =ponteggio-terminal=       | il terminale del progetto; col prefisso, un altro      |
+| =l= | =ponteggio-send=           | la riga o la regione al terminale; col prefisso, a quale |
+| =g= | =ponteggio-garzone=        | un agente in un terminale, accanto; col prefisso, quale agente |
+| =S= | =ponteggio-sessione=       | un agente senza terminale, accanto; col prefisso, quale agente |
+| =G= | =ponteggio-garzone-again=  | rilancia l'agente uscito; una sessione la riprende     |
+| =n= | =ponteggio-next=           | il prossimo agente che ti aspetta, in qualunque spazio |
+| =s= | =ponteggio-show=           | va a un agente dello spazio: prima quelli che non si vedono |
+
+Nessuno di questi dispone le finestre: ciò che apre compare accanto, ciò
+a cui va compare dove Emacs mostra un buffer.
 
 Nel buffer di una sessione:
 
-| =RET=      | =ponteggio-sessione-write= | scrivi all'agente, in un buffer |
-| =s=        | =ponteggio-sessione-say= | gli dici una riga              |
-| =C-c C-c=  | =ponteggio-sessione-send= | nel buffer: lo dici           |
-| =C-c C-k=  | =ponteggio-sessione-leave= | nel buffer: lo lasci         |
-| =y=        | =ponteggio-sessione-yes= | dai il permesso che chiede     |
-| =a=        | =ponteggio-sessione-always= | lo dai sempre, se è offerto |
-| =n=        | =ponteggio-sessione-no=  | lo neghi                       |
-| =d=        | =ponteggio-sessione-review= | le modifiche del turno, diff |
-| =m=        | =ponteggio-sessione-set-mode= | la modalità dell'agente  |
-| =o=        | =ponteggio-sessione-goal=   | un obiettivo della sessione  |
-| =C-c C-c=  | =ponteggio-sessione-stop= | fermi il turno                |
+| =RET=      | =ponteggio-sessione-write=    | scrivi all'agente, in un buffer |
+| =s=        | =ponteggio-sessione-say=      | gli dici una riga              |
+| =C-c C-c=  | =ponteggio-sessione-send=     | nel buffer: lo dici            |
+| =C-c C-k=  | =ponteggio-sessione-leave=    | nel buffer: lo lasci           |
+| =y=        | =ponteggio-sessione-yes=      | dai il permesso che chiede     |
+| =a=        | =ponteggio-sessione-always=   | lo dai sempre, se è offerto    |
+| =n=        | =ponteggio-sessione-no=       | lo neghi                       |
+| =d=        | =ponteggio-sessione-review=   | le modifiche del turno, diff   |
+| =m=        | =ponteggio-sessione-set-mode= | la modalità dell'agente        |
+| =o=        | =ponteggio-sessione-goal=     | un obiettivo della sessione    |
+| =C-c C-c=  | =ponteggio-sessione-stop=     | fermi il turno                 |
+
+* I tasti di Emacs che servono
+
+Buffer, finestre e tab (capitolo 2):
+
+| =C-x b=       | va a un buffer                  | =C-x k=       | chiude un buffer                 |
+| =C-x 3=       | divide a destra                 | =C-x 2=       | divide sotto                     |
+| =C-x o=       | finestra successiva             | =C-x 0=       | chiude questa finestra           |
+| =C-x 1=       | resta solo questa finestra      | =C-x +=       | finestre larghe uguali           |
+| =C-x t b=     | un buffer in un tab nuovo: lo zoom | =C-x t 0=  | chiude il tab                    |
+| =C-x t o=     | tab successivo                  | =C-x t RET=   | un tab per nome                  |
+
+Dentro un terminale vterm (capitolo 4):
+
+| =C-c C-t= | copy mode: entra, esce        | =RET= (nel copy mode) | copia ed esce   |
+| =C-c C-c= | manda =C-c= al programma      | =C-y=                 | incolla         |
 
 * Le opzioni
 
-| =ponteggio-columns=             | 80                        | le colonne che una tessera chiede, se non le dici      |
 | =ponteggio-agents=              | =claude=, =qwen=, =shell= | gli agenti: un nome e come si lancia                    |
 | =ponteggio-garzone-agent=       | =claude=                  | quale parte se non lo chiedi                            |
 | =ponteggio-garzone-terminal=    | =ponteggio-garzone-term=  | il terminale; =ponteggio-garzone-vterm= con vterm        |
 | =ponteggio-garzone-environment= | niente                    | che cosa togliere o mettere nell'ambiente di un agente |
+| =display-buffer-alist=          | di Emacs                  | dove compare un buffer, anche un agente (capitolo 2)    |
 
 * I segni nella riga
 
-| =*= | lavora      |
-| =!= | aspetta te  |
+| =*= | lavora        |
+| =!= | aspetta te    |
 | =~= | se n'è andato |
 
 Torna all'[[file:README.org][inizio]].

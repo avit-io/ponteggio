@@ -51,4 +51,4 @@ nix shell --impure --expr 'let p = builtins.getFlake "github:avit-io/ponteggio";
 
 Poi le righe qui sopra, con =M-:= o in =*scratch*=.
 
-Il capitolo dopo: [[file:02-tessere.org][le tessere]].
+Il capitolo dopo: [[file:02-finestre.org][buffer, finestre e tab]].

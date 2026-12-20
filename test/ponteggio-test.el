@@ -1,10 +1,10 @@
 ;;; ponteggio-test.el --- The laws of Ponteggio, as tests  -*- lexical-binding: t; -*-
 
 ;;; Commentary:
-;; The laws of arranging, of the layouts, of the events and of the state are checked on values,
-;; without a frame and without an agent.  The laws
-;; of the effect want a frame that can be split: `ponteggio-test--frame' gives the one of the
-;; batch a size, and on a frame that is too small those tests are skipped, not passed.
+;; The laws of the events and of the state are checked on values, without a frame and without
+;; an agent.  The tests of the commands want a frame that can be split: `ponteggio-test--frame'
+;; gives the one of the batch a size, and on a frame that is too small those tests are skipped,
+;; not passed.
 ;;   emacs --batch -Q -L lisp -L ../sinopia/lisp -l ../sinopia/tools/good-parts.el \
 ;;     -l test/ponteggio-test.el -f ert-run-tests-batch-and-exit
 
@@ -22,215 +22,7 @@
   (expand-file-name ".." (file-name-directory (or load-file-name buffer-file-name)))
   "The repository: this file is in its test/.")
 
-;;;; Tiles and layouts: values
-
-(ert-deftest ponteggio-tile-is-a-list-and-refuses-what-is-not-one ()
-  (should (equal (ponteggio-tile "a" 80) '(tile "a" 80 (buffer))))
-  (should (equal (ponteggio-tile "a" 80 (ponteggio-what-garzone 'claude "/work/api/"))
-                 '(tile "a" 80 (garzone claude "/work/api/"))))
-  (should-error (ponteggio-tile "a" 0) :type 'wrong-type-argument)
-  (should-error (ponteggio-tile 'a 80) :type 'wrong-type-argument)
-  (should-error (ponteggio-tile "a" 80 '(terminal)) :type 'wrong-type-argument))
-
-
-(defconst ponteggio-test--wall
-  '(row ((leaf "a" 100 50)
-         (stack ((leaf "b" 60 20) (leaf "c" 60 30)))))
-  "A layout of 160 by 50: a tile, and two one over the other.")
-
-(ert-deftest ponteggio-layout-examples ()
-  (should (equal (ponteggio-layout-size ponteggio-test--wall) '(160 50)))
-  (should (equal (ponteggio-layout-leaves ponteggio-test--wall) '("a" "b" "c")))
-  (should (equal (ponteggio-layout-denote ponteggio-test--wall)
-                 '(("a" 0 0 100 50) ("b" 100 0 160 20) ("c" 100 20 160 50))))
-  (should (equal (ponteggio-layout-denote '(leaf "a" 10 4) 3 1) '(("a" 3 1 13 5)))))
-
-(ert-deftest ponteggio-layout-sound-is-the-form-of-window-tree ()
-  (should (ponteggio-layout-sound-p ponteggio-test--wall))
-  (should (ponteggio-layout-sound-p '(leaf "a" 1 1)))
-  ;; No cells, one child, a row in a row, children of different heights, something else.
-  (should-not (ponteggio-layout-sound-p '(leaf "a" 0 4)))
-  (should-not (ponteggio-layout-sound-p '(row ((leaf "a" 10 4)))))
-  (should-not (ponteggio-layout-sound-p
-               '(row ((leaf "a" 10 4) (row ((leaf "b" 10 4) (leaf "c" 10 4)))))))
-  (should-not (ponteggio-layout-sound-p '(row ((leaf "a" 10 4) (leaf "b" 10 5)))))
-  (should-not (ponteggio-layout-sound-p '(stack ((leaf "a" 10 4) (leaf "b" 11 4)))))
-  (should-not (ponteggio-layout-sound-p nil))
-  (should-not (ponteggio-layout-sound-p '(leaf "a" 10))))
-
-(defun ponteggio-test--gen-wall ()
-  "A generator of sound layouts, of sizes a frame may have."
-  (sinopia-gen-bind
-   (sinopia-gen-tuple (list (sinopia-gen-nat) (sinopia-gen-nat)))
-   (pcase-lambda (`(,columns ,rows))
-     (ponteggio-gen-layout (+ 10 (* 9 columns)) (+ 4 (* 3 rows))))))
-
-(defun ponteggio-test--apart-p (one other)
-  "Whether the places ONE and OTHER, each (NAME LEFT TOP RIGHT BOTTOM), share no cell."
-  (pcase-let ((`(,_ ,left1 ,top1 ,right1 ,bottom1) one)
-              (`(,_ ,left2 ,top2 ,right2 ,bottom2) other))
-    (or (<= right1 left2) (<= right2 left1) (<= bottom1 top2) (<= bottom2 top1))))
-
-(defconst ponteggio-test-layout-laws
-  (list
-   (sinopia-law 'ponteggio-gen-layout-is-sound
-                "What the generator of layouts gives is sound, and its leaves have their own names."
-                (list (ponteggio-test--gen-wall))
-                (lambda (layout)
-                  (and (ponteggio-layout-sound-p layout)
-                       (equal (ponteggio-layout-leaves layout)
-                              (seq-uniq (ponteggio-layout-leaves layout))))))
-   (sinopia-law 'ponteggio-layout-denote-tiles-the-frame
-                "The places of the leaves are in the layout, share no cell, and leave none out."
-                (list (ponteggio-test--gen-wall))
-                (lambda (layout)
-                  (pcase-let ((`(,columns ,rows) (ponteggio-layout-size layout))
-                              (places (ponteggio-layout-denote layout)))
-                    (and (equal (seq-map #'car places) (ponteggio-layout-leaves layout))
-                         (seq-every-p (pcase-lambda (`(,_ ,left ,top ,right ,bottom))
-                                        (and (<= 0 left) (< left right) (<= right columns)
-                                             (<= 0 top) (< top bottom) (<= bottom rows)))
-                                      places)
-                         (= (* columns rows)
-                            (apply #'+ (seq-map (pcase-lambda (`(,_ ,left ,top ,right ,bottom))
-                                                  (* (- right left) (- bottom top)))
-                                                places)))
-                         (seq-every-p (lambda (one)
-                                        (seq-every-p (lambda (other)
-                                                       (or (eq one other)
-                                                           (ponteggio-test--apart-p one other)))
-                                                     places))
-                                      places))))))
-  "The laws of the layouts: of their generator, and of what they mean.")
-
-(seq-do #'sinopia-law-ert ponteggio-test-layout-laws)
-
-;;;; Arranging: a size and tiles in, a layout and a reserve out
-
-(defun ponteggio-test--widths (layout)
-  "The columns of the leaves of LAYOUT, in their order; none if LAYOUT is nil."
-  (and layout
-       (seq-map (pcase-lambda (`(,_ ,left ,_ ,right ,_)) (- right left))
-                (ponteggio-layout-denote layout))))
-
-(defun ponteggio-test--needs (tiles)
-  "The columns that TILES need, in their order."
-  (seq-map (pcase-lambda (`(tile ,_ ,needs . ,_)) needs) tiles))
-
-(defconst ponteggio-test-arrange-laws
-  (list
-   (sinopia-law 'ponteggio-arrange-keeps-the-order
-                "The leaves and then the reserve are the tiles, in their order."
-                (list (ponteggio-gen-size) (ponteggio-gen-tiles))
-                (lambda (size tiles)
-                  (pcase-let ((`(,layout . ,reserve) (ponteggio-pontata-arrange size tiles)))
-                    (and (equal reserve (last tiles (length reserve)))
-                         (equal (append (and layout (ponteggio-layout-leaves layout))
-                                        (seq-map #'cadr reserve))
-                                (seq-map #'cadr tiles))))))
-   (sinopia-law 'ponteggio-arrange-fills-the-frame
-                "With tiles the layout is sound and of the size of the frame; without, there is none."
-                (list (ponteggio-gen-size) (ponteggio-gen-tiles))
-                (lambda (size tiles)
-                  (pcase-let ((`(,layout . ,reserve) (ponteggio-pontata-arrange size tiles)))
-                    (if tiles
-                        (and (ponteggio-layout-sound-p layout)
-                             (equal (ponteggio-layout-size layout) size))
-                      (and (null layout) (null reserve))))))
-   (sinopia-law 'ponteggio-arrange-gives-each-its-columns
-                "Tiles side by side each have the columns they need."
-                (list (ponteggio-gen-size) (ponteggio-gen-tiles))
-                (lambda (size tiles)
-                  (let ((widths (ponteggio-test--widths (car (ponteggio-pontata-arrange size tiles)))))
-                    (or (null (cdr widths))
-                        (seq-every-p #'identity
-                                     (seq-mapn #'>= widths (ponteggio-test--needs tiles)))))))
-   (sinopia-law 'ponteggio-arrange-shares-what-is-left
-                "What is left over is shared: no tile has two columns more of it than another."
-                (list (ponteggio-gen-size) (ponteggio-gen-tiles))
-                (lambda (size tiles)
-                  (let* ((widths (ponteggio-test--widths (car (ponteggio-pontata-arrange size tiles))))
-                         (spare (seq-mapn #'- widths (ponteggio-test--needs tiles))))
-                    (or (null (cdr widths))
-                        (<= (- (seq-max spare) (seq-min spare)) 1)))))
-   (sinopia-law 'ponteggio-arrange-hides-only-what-does-not-fit
-                "The first tile of the reserve would not fit beside the ones shown."
-                (list (ponteggio-gen-size) (ponteggio-gen-tiles))
-                (lambda (size tiles)
-                  (pcase-let* ((`(,_ . ,reserve) (ponteggio-pontata-arrange size tiles))
-                               (shown (butlast tiles (length reserve))))
-                    (or (null reserve)
-                        (> (apply #'+ (ponteggio-test--needs (append shown (list (car reserve)))))
-                           (car size))))))
-   (sinopia-law 'ponteggio-arrange-shows-no-less-in-a-wider-frame
-                "A wider frame does not hide a tile that a narrower one showed."
-                (list (ponteggio-gen-size) (sinopia-gen-nat) (ponteggio-gen-tiles))
-                (pcase-lambda (`(,columns ,rows) more tiles)
-                  (>= (length (cdr (ponteggio-pontata-arrange (list columns rows) tiles)))
-                      (length (cdr (ponteggio-pontata-arrange (list (+ columns (* 7 more)) rows)
-                                                              tiles)))))))
-  "The laws of `ponteggio-pontata-arrange'.")
-
-(seq-do #'sinopia-law-ert ponteggio-test-arrange-laws)
-
-(ert-deftest ponteggio-arrange-examples ()
-  (let ((tiles (list (ponteggio-tile "a" 80) (ponteggio-tile "b" 80) (ponteggio-tile "c" 80))))
-    ;; Two fit in 200 columns, and share the 40 that are left; the third waits.
-    (should (equal (ponteggio-pontata-arrange '(200 50) tiles)
-                   '((row ((leaf "a" 100 50) (leaf "b" 100 50))) (tile "c" 80 (buffer)))))
-    ;; An odd column goes to the first.
-    (should (equal (ponteggio-pontata-arrange '(161 50) tiles)
-                   '((row ((leaf "a" 81 50) (leaf "b" 80 50))) (tile "c" 80 (buffer)))))
-    ;; A tile alone has the frame, also one that is too narrow for it.
-    (should (equal (ponteggio-pontata-arrange '(60 20) tiles)
-                   '((leaf "a" 60 20) (tile "b" 80 (buffer)) (tile "c" 80 (buffer)))))
-    (should (equal (ponteggio-pontata-arrange '(240 50) tiles)
-                   '((row ((leaf "a" 80 50) (leaf "b" 80 50) (leaf "c" 80 50))))))
-    (should (equal (ponteggio-pontata-arrange '(200 50) nil) '(nil)))))
-
-;;;; Plans and the line: on a snapshot that no frame gave
-
-(defconst ponteggio-test--snapshot
-  (ponteggio-snapshot :size '(200 50)
-                      :layout '(row ((leaf "a" 100 50) (leaf "b" 100 50)))
-                      :tiles '((tile "a" 80 (buffer)) (tile "b" 80 (buffer)) (tile "c" 80 (buffer)))
-                      :selected "b")
-  "Two tiles shown and one in reserve; one is on the second.")
-
-(ert-deftest ponteggio-keep-gives-the-tiles-and-where-to-be ()
-  (should (equal (ponteggio-pontata-keep ponteggio-test--snapshot)
-                 '(((tile "a" 80 (buffer)) (tile "b" 80 (buffer)) (tile "c" 80 (buffer))) . "b"))))
-
-(ert-deftest ponteggio-keep-here-arranges-the-buffer-one-is-on-too ()
-  "Where its window is, among the tiles; and as it is if it is a tile, or none are."
-  (let ((ponteggio-columns 80)
-        (file (lambda (layout) (ponteggio-snapshot :layout layout :selected "f"
-                                                   :tiles '((tile "a" 80 (buffer)) (tile "b" 80 (buffer)))))))
-    (should (equal (ponteggio-pontata-keep-here (funcall file '(row ((leaf "a" 100 50) (leaf "f" 100 50)))))
-                   '(((tile "a" 80 (buffer)) (tile "f" 80 (buffer)) (tile "b" 80 (buffer))) . "f")))
-    (should (equal (ponteggio-pontata-keep-here (funcall file '(leaf "f" 200 50)))
-                   '(((tile "f" 80 (buffer)) (tile "a" 80 (buffer)) (tile "b" 80 (buffer))) . "f")))
-    (should (equal (ponteggio-pontata-keep-here ponteggio-test--snapshot)
-                   (ponteggio-pontata-keep ponteggio-test--snapshot)))
-    (should (equal (ponteggio-pontata-keep-here (ponteggio-snapshot :layout '(leaf "f" 200 50) :selected "f"))
-                   '(nil . "f")))))
-
-(ert-deftest ponteggio-line-says-what-one-sees-and-what-waits ()
-  (should (equal (ponteggio-snapshot-shown ponteggio-test--snapshot) '((tile "a" 80 (buffer)) (tile "b" 80 (buffer)))))
-  (should (equal (ponteggio-snapshot-reserve ponteggio-test--snapshot) '((tile "c" 80 (buffer)))))
-  (should (equal (ponteggio-pontata-line ponteggio-test--snapshot) "[a | b] c"))
-  (should (equal (ponteggio-pontata-line
-                  (ponteggio-snapshot :layout '(leaf "a" 200 50)
-                                      :tiles '((tile "a" 80 (buffer)) (tile "b" 80 (buffer)) (tile "c" 80 (buffer)))))
-                 "[a] b, c"))
-  (should (equal (ponteggio-pontata-line
-                  (ponteggio-snapshot :layout '(leaf "a" 200 50) :tiles '((tile "a" 80 (buffer)))))
-                 "[a]"))
-  (should (equal (ponteggio-pontata-line
-                  (ponteggio-snapshot :layout '(leaf "*scratch*" 200 50) :tiles nil))
-                 "")))
-
-;;;; The effect: the windows of a frame
+;;;; The commands
 
 (defconst ponteggio-test--frame-size '(160 48)
   "The size the tests ask of the frame of a batch: columns and lines.")
@@ -242,8 +34,8 @@ frame someone is looking at is left as it is; if it is too small, the tests of
 the effect are skipped."
   (when noninteractive
     (apply #'set-frame-size (selected-frame) ponteggio-test--frame-size))
-  (pcase-let ((`(,columns ,rows) (ponteggio-snapshot-size (ponteggio-pontata-read))))
-    (and (>= columns 80) (>= rows 24))))
+  (and (>= (window-total-width (frame-root-window)) 80)
+       (>= (window-total-height (frame-root-window)) 24)))
 
 (defun ponteggio-test--on-frame (names thunk)
   "Call THUNK on a frame of one window, with a buffer for each of NAMES.
@@ -256,115 +48,69 @@ The windows are put back as they were, and the buffers are killed."
       (set-window-configuration before)
       (seq-do #'kill-buffer buffers))))
 
-(defun ponteggio-test--places ()
-  "Where the windows of the frame are, as `ponteggio-layout-denote' says it.
-The places are counted from the first cell of the windows, not of the frame."
-  (pcase-let ((`(,left0 ,top0 . ,_) (window-edges (frame-root-window))))
-    (seq-map (lambda (window)
-               (pcase-let ((`(,left ,top ,right ,bottom) (window-edges window)))
-                 (list (buffer-name (window-buffer window))
-                       (- left left0) (- top top0) (- right left0) (- bottom top0))))
-             (window-list nil 'no-minibuffer (frame-first-window)))))
+(defun ponteggio-test--windows ()
+  "The names of the buffers the windows show, from the top left."
+  (seq-map (lambda (window) (buffer-name (window-buffer window)))
+           (window-list nil 'no-minibuffer (frame-first-window))))
 
-(defun ponteggio-test--gen-on-frame ()
-  "A generator of sound layouts of the size of the frame."
-  (apply #'ponteggio-gen-layout (ponteggio-snapshot-size (ponteggio-pontata-read))))
+(defun ponteggio-test--agent (name &optional state)
+  "Make the buffer NAME an agent of the space one is in, with STATE."
+  (with-current-buffer name
+    (setq-local ponteggio-buffer-what (ponteggio-what-garzone 'shell default-directory))
+    (setq-local ponteggio-buffer-state state)
+    (ponteggio-pontata-join)))
 
-(ert-deftest ponteggio-apply-is-faithful ()
-  "The windows are where the layout means, and read again they are the layout.
-For the layouts of the generator, of the size of the frame."
+(defconst ponteggio-test--busy
+  (ponteggio-snapshot :agents '("b" "c" "d")
+                      :shown '("a" "b")
+                      :selected "a"
+                      :states '(("b" working) ("c" waiting "Bash") ("d" gone)))
+  "A file and three agents: one works and is shown, one waits and one is gone, hidden.")
+
+(defun ponteggio-test--with (snapshot &rest changes)
+  "SNAPSHOT with CHANGES, keywords and values as in its constructor."
+  (apply #'ponteggio-snapshot
+         (append changes
+                 (list :agents (ponteggio-snapshot-agents snapshot)
+                       :shown (ponteggio-snapshot-shown snapshot)
+                       :selected (ponteggio-snapshot-selected snapshot)
+                       :states (ponteggio-snapshot-states snapshot)
+                       :space (ponteggio-snapshot-space snapshot)
+                       :elsewhere (ponteggio-snapshot-elsewhere snapshot)))))
+
+(ert-deftest ponteggio-line-has-the-mark-of-each-state ()
+  "The agents one sees in brackets, then the others; a buffer that is no agent is not there."
+  (should (equal (ponteggio-pontata-line ponteggio-test--busy) "[b*] c!, d~"))
+  (should (equal (ponteggio-pontata-line (ponteggio-test--with ponteggio-test--busy :shown '("a")))
+                 "b*, c!, d~"))
+  (should (equal (seq-map #'ponteggio-state-mark '((idle) (working) (waiting nil) (gone) nil))
+                 '("" "*" "!" "~" "")))
+  (should (equal (get-text-property 0 'face (ponteggio-state-mark '(waiting "Bash")))
+                 'ponteggio-waiting)))
+
+(ert-deftest ponteggio-windows-are-yours ()
+  "Nothing of Ponteggio is in a window: split, close, C-x 1, and nothing is lost.
+What one opens is shown beside, and what one was looking at stays."
   (skip-unless (ponteggio-test--frame))
-  (let ((law (sinopia-law
-              'ponteggio-apply-is-faithful
-              "The windows are where the layout means, and read again they are the layout."
-              (list (ponteggio-test--gen-on-frame))
-              (lambda (layout)
-                (ponteggio-test--on-frame
-                 (ponteggio-layout-leaves layout)
-                 (lambda ()
-                   (ponteggio-pontata-apply layout)
-                   (and (equal (ponteggio-snapshot-layout (ponteggio-pontata-read)) layout)
-                        (equal (ponteggio-test--places) (ponteggio-layout-denote layout)))))))))
-    (should (equal (sinopia-law-check law) nil))))
-
-(ert-deftest ponteggio-apply-is-on-the-leaf-it-is-told ()
-  (skip-unless (ponteggio-test--frame))
-  (pcase-let ((`(,columns ,rows) (ponteggio-snapshot-size (ponteggio-pontata-read))))
-    (let ((layout (ponteggio-layout-row (list (ponteggio-layout-leaf "p-a" 60 rows)
-                                              (ponteggio-layout-leaf "p-b" (- columns 60) rows)))))
-      (ponteggio-test--on-frame
-       '("p-a" "p-b")
-       (lambda ()
-         (ponteggio-pontata-apply layout "p-b")
-         (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-b"))
-         ;; Without a name, or with one that no leaf has, one is on the first.
-         (ponteggio-pontata-apply layout "p-z")
-         (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-a")))))))
-
-(ert-deftest ponteggio-apply-is-all-or-nothing ()
-  "A layout that cannot be shown changes nothing, also when it fails halfway."
-  (skip-unless (ponteggio-test--frame))
-  (pcase-let ((`(,columns ,rows) (ponteggio-snapshot-size (ponteggio-pontata-read))))
-    (ponteggio-test--on-frame
-     '("p-a" "p-b")
-     (lambda ()
-       (ponteggio-pontata-apply (ponteggio-layout-row
-                                 (list (ponteggio-layout-leaf "p-a" 60 rows)
-                                       (ponteggio-layout-leaf "p-b" (- columns 60) rows))))
-       (let ((before (ponteggio-pontata-read)))
-         ;; Not of the size of the frame; a leaf that names no buffer; not a layout.
-         (seq-do (lambda (layout)
-                   (should (equal (should-error (ponteggio-pontata-apply layout)
-                                                :type 'wrong-type-argument)
-                                  (list 'wrong-type-argument 'ponteggio-layout layout)))
-                   (should (equal (ponteggio-pontata-read) before)))
-                 (list (ponteggio-layout-leaf "p-a" (1+ columns) rows)
-                       (ponteggio-layout-leaf "p-nobody" columns rows)
-                       '(row ((leaf "p-a" 10 4)))))
-         ;; Sound and of the size, but Emacs has no window of one column: it fails while
-         ;; splitting, and the windows are put back.
-         (should-error (ponteggio-pontata-apply
-                        (ponteggio-layout-row (list (ponteggio-layout-leaf "p-b" (1- columns) rows)
-                                                    (ponteggio-layout-leaf "p-a" 1 rows)))))
-         (should (equal (ponteggio-pontata-read) before)))))))
-
-(ert-deftest ponteggio-commands-leave-the-windows-to-emacs ()
-  "Code on the left and a terminal on the right, split by hand: the commands keep it.
-Only arranging, when one asks, puts the tiles side by side."
-  (skip-unless (ponteggio-test--frame))
-  (let ((windows (lambda () (seq-map (lambda (window) (buffer-name (window-buffer window)))
-                                     (window-list nil 'no-minibuffer (frame-first-window))))))
-    (ponteggio-test--on-frame
-     '("p-a" "p-b" "p-c" "p-d")
-     (lambda ()
-       (switch-to-buffer "p-a")
-       (set-window-buffer (split-window-right) "p-b")
-       ;; Tiles are made, and no window changes; the one no window shows waits aside.
-       (seq-do (lambda (name) (with-current-buffer name (ponteggio-add))) '("p-a" "p-b" "p-c"))
-       (should (equal (funcall windows) '("p-a" "p-b")))
-       (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) "[p-a | p-b] p-c"))
-       ;; To a tile no window shows: here, as Emacs goes to a buffer.
-       (ponteggio-show "p-c")
-       (should (equal (funcall windows) '("p-c" "p-b")))
-       (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-c"))
-       ;; To one a window shows: to that window, and the others stay.
-       (ponteggio-show "p-b")
-       (should (equal (funcall windows) '("p-c" "p-b")))
-       (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-b"))
-       ;; A buffer that is no tile keeps its window, and one that is no longer one too.
-       (set-window-buffer (frame-first-window) "p-d")
-       (with-current-buffer "p-b" (ponteggio-remove))
-       (should (equal (funcall windows) '("p-d" "p-b")))
-       ;; Arranging is asked: the buffer one is on, no tile, and the tiles side by side,
-       ;; the last one went to first; the windows of the others go, and who does not fit waits.
-       (ponteggio-arrange)
-       (should (equal (car (ponteggio-snapshot-layout (ponteggio-pontata-read))) 'row))
-       (should (equal (funcall windows) '("p-b" "p-c")))
-       (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-b"))
-       ;; Without tiles nothing is arranged, and it is said.
-       (seq-do (lambda (name) (with-current-buffer name (ponteggio-remove))) '("p-a" "p-c"))
-       (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) ""))
-       (should-error (ponteggio-arrange) :type 'user-error)))))
+  (ponteggio-test--on-frame
+   '("file" "agent")
+   (lambda ()
+     (switch-to-buffer "file")
+     (ponteggio-test--agent "agent" (ponteggio-state-idle))
+     (ponteggio-go-beside (get-buffer "agent"))
+     (should (equal (ponteggio-test--windows) '("file" "agent")))
+     (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "agent"))
+     (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) "[agent]"))
+     ;; C-x 1: the agent is hidden, not gone, and comes back as a buffer does.
+     (switch-to-buffer "file")
+     (delete-other-windows)
+     (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) "agent"))
+     (ponteggio-show "agent")
+     (should (equal (ponteggio-test--windows) '("agent")))
+     ;; A window split by hand is Emacs's, and the commands leave it.
+     (set-window-buffer (split-window-right) "file")
+     (ponteggio-show "agent")
+     (should (equal (ponteggio-test--windows) '("agent" "file"))))))
 
 (ert-deftest ponteggio-names-are-completed-in-their-order ()
   "What `ponteggio-show' asks with: the names as they are given, and as buffers."
@@ -389,35 +135,6 @@ Only arranging, when one asks, puts the tiles side by side."
           (should-not (member ponteggio--line global-mode-string)))
       (ponteggio-mode -1)
       (setq global-mode-string before))))
-
-(ert-deftest ponteggio-command-keeps-what-the-plan-gave ()
-  "After a command the frame shows what arranging says, and the tiles read are the plan's.
-For the tiles of the generator, each wide enough for a window.  The buffers are
-made in one order and the plan gives the other, so that the order read is the
-plan's and not the one the buffers happen to have."
-  (skip-unless (ponteggio-test--frame))
-  (let ((law (sinopia-law
-              'ponteggio-command-keeps-what-the-plan-gave
-              "After a command the tiles read are the ones the plan gave, in its order."
-              (list (ponteggio-gen-tiles))
-              (lambda (generated)
-                (let ((tiles (seq-map (pcase-lambda (`(tile ,name ,needs . ,_))
-                                        (ponteggio-tile name (+ window-min-width needs)))
-                                      (reverse generated))))
-                  (ponteggio-test--on-frame
-                   (seq-map #'cadr generated)
-                   (lambda ()
-                     (seq-do (pcase-lambda (`(tile ,name ,needs . ,_))
-                               (with-current-buffer name (setq-local ponteggio-tile-columns needs)))
-                             tiles)
-                     (let* ((size (ponteggio-snapshot-size (ponteggio-pontata-read)))
-                            (layout (ponteggio-pontata-command (lambda (_) (cons tiles nil))))
-                            (after (ponteggio-pontata-read)))
-                       (or (null tiles)
-                           (and (equal layout (car (ponteggio-pontata-arrange size tiles)))
-                                (equal (ponteggio-snapshot-layout after) layout)
-                                (equal (ponteggio-snapshot-tiles after) tiles)))))))))))
-    (should (equal (sinopia-law-check law) nil))))
 
 ;;;; The garzone: events, and the state after them
 
@@ -545,7 +262,7 @@ plan's and not the one the buffers happen to have."
   (should (equal (car (ponteggio-garzone--agent (ponteggio-what-garzone ponteggio-garzone-agent "/w/")))
                  'agent))
   (should (equal (ponteggio-garzone--agent (ponteggio-what-garzone 'nobody "/w/")) nil))
-  (should (equal (ponteggio-garzone--agent (ponteggio-what-buffer)) nil))
+  (should (equal (ponteggio-garzone--agent nil) nil))
   ;; The agent that is not there: a shell, started as it is, that tells nothing.
   (should (equal (alist-get 'shell ponteggio-agents)
                  (list 'agent (list shell-file-name) #'ponteggio-agent-plain-launch nil nil)))
@@ -564,7 +281,7 @@ plan's and not the one the buffers happen to have."
       (should (equal (funcall found) '("EMACS_SOCKET_NAME=/run/e/main"))))))
 
 (ert-deftest ponteggio-terminal-is-the-garzone-of-nobody ()
-  "A terminal is opened without a server, as a tile; one goes back to it, or opens another."
+  "A terminal is opened without a server, beside; one goes back to it, or opens another."
   (skip-unless (ponteggio-test--frame))
   (let* ((directory (file-name-as-directory (make-temp-file "work" t)))
          (server-process nil)
@@ -580,13 +297,12 @@ plan's and not the one the buffers happen to have."
            (switch-to-buffer "p-a")
            (ponteggio-terminal directory)
            ;; A new one is beside: what one was looking at is still there.
-           (should (equal (seq-map (lambda (window) (buffer-name (window-buffer window))) (window-list))
-                          (list name "p-a")))
+           (should (equal (ponteggio-test--windows) (list "p-a" name)))
            (delete-other-windows)
-           (should (equal (ponteggio-snapshot-tiles (ponteggio-pontata-read))
-                          (list (ponteggio-tile name ponteggio-columns
-                                                (ponteggio-what-garzone 'shell directory)))))
-           (should (equal (buffer-local-value 'ponteggio-tile-state (get-buffer name)) '(idle)))
+           (should (equal (ponteggio-snapshot-agents (ponteggio-pontata-read)) (list name)))
+           (should (equal (buffer-local-value 'ponteggio-buffer-what (get-buffer name))
+                          (ponteggio-what-garzone 'shell directory)))
+           (should (equal (buffer-local-value 'ponteggio-buffer-state (get-buffer name)) '(idle)))
            (should (equal (and (process-live-p (get-buffer-process name)) t) t))
            ;; It has no mark in the line, and what is handed for it is read by nobody.
            (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) (format "[%s]" name)))
@@ -594,10 +310,9 @@ plan's and not the one the buffers happen to have."
                            (buffer-local-value 'ponteggio-garzone-token (get-buffer name))
                            (ponteggio-test--payload '(permission "Bash")))
                           nil))
-           (should (equal (buffer-local-value 'ponteggio-tile-state (get-buffer name)) '(idle)))
+           (should (equal (buffer-local-value 'ponteggio-buffer-state (get-buffer name)) '(idle)))
            ;; From elsewhere one goes back to it; with another, there are two.
            (switch-to-buffer "p-a")
-           (ponteggio-add)
            (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-a"))
            (ponteggio-terminal directory)
            (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) name))
@@ -682,111 +397,76 @@ plan's and not the one the buffers happen to have."
 (ert-deftest ponteggio-garzone-event-is-where-the-state-changes ()
   (with-temp-buffer
     (setq-local ponteggio-garzone-token "token-1")
-    (setq-local ponteggio-tile-what (ponteggio-what-garzone 'claude "/w/"))
+    (setq-local ponteggio-buffer-what (ponteggio-what-garzone 'claude "/w/"))
     (let ((tell (lambda (token event)
                   (should (equal (ponteggio-garzone-event token (ponteggio-test--payload event))
                                  nil))
-                  ponteggio-tile-state)))
+                  ponteggio-buffer-state)))
       (should (equal (funcall tell "token-1" '(prompt)) '(working)))
       (should (equal (funcall tell "token-1" '(permission "Bash")) '(waiting "Bash")))
       ;; Of a garzone that is not there, and what is not an event: nothing changes.
       (should (equal (funcall tell "token-2" '(stop)) '(waiting "Bash")))
       (should (equal (ponteggio-garzone-event "token-1" "not base64, not JSON") nil))
       (should (equal (ponteggio-garzone-event "token-1" (base64-encode-string "{}" t)) nil))
-      (should (equal ponteggio-tile-state '(waiting "Bash")))
+      (should (equal ponteggio-buffer-state '(waiting "Bash")))
       (should (equal (funcall tell "token-1" '(stop)) '(idle)))
       ;; What a buffer is and how it is doing are of the buffer, whatever its mode becomes.
-      (setq-local ponteggio-tile-columns 80)
+      (setq-local ponteggio-buffer-space "/w/")
       (text-mode)
-      (should (equal (list ponteggio-tile-columns ponteggio-tile-what ponteggio-tile-state)
-                     '(80 (garzone claude "/w/") (idle))))
+      (should (equal (list ponteggio-buffer-space ponteggio-buffer-what ponteggio-buffer-state)
+                     '("/w/" (garzone claude "/w/") (idle))))
       (should (equal (funcall tell "token-1" '(prompt)) '(working)))
       ;; A garzone of an agent that is not known, or that tells nothing: nobody reads what
       ;; is handed for it.
-      (setq-local ponteggio-tile-what (ponteggio-what-garzone 'nobody "/w/"))
+      (setq-local ponteggio-buffer-what (ponteggio-what-garzone 'nobody "/w/"))
       (should (equal (funcall tell "token-1" '(stop)) '(working)))
-      (setq-local ponteggio-tile-what (ponteggio-what-garzone 'shell "/w/"))
+      (setq-local ponteggio-buffer-what (ponteggio-what-garzone 'shell "/w/"))
       (should (equal (funcall tell "token-1" '(stop)) '(working))))))
 
 ;;;; The spia: the state in the line, and the next that waits
 
-(defconst ponteggio-test--busy
-  (ponteggio-snapshot :size '(200 50)
-                      :layout '(row ((leaf "a" 100 50) (leaf "b" 100 50)))
-                      :tiles '((tile "a" 80 (buffer))
-                               (tile "b" 80 (garzone ("claude") "/w/b/"))
-                               (tile "c" 80 (garzone ("claude") "/w/c/"))
-                               (tile "d" 80 (garzone ("claude") "/w/d/")))
-                      :selected "a"
-                      :states '(("b" working) ("c" waiting "Bash") ("d" gone)))
-  "A buffer and three garzoni: one works and is shown, one waits and one is gone, in reserve.")
-
-(ert-deftest ponteggio-line-has-the-mark-of-each-state ()
-  (should (equal (ponteggio-pontata-line ponteggio-test--busy) "[a | b*] c!, d~"))
-  (should (equal (seq-map #'ponteggio-state-mark '((idle) (working) (waiting nil) (gone) nil))
-                 '("" "*" "!" "~" "")))
-  (should (equal (get-text-property 0 'face (ponteggio-state-mark '(waiting "Bash")))
-                 'ponteggio-waiting)))
-
-(defun ponteggio-test--with (snapshot &rest changes)
-  "SNAPSHOT with CHANGES, keywords and values as in its constructor."
-  (apply #'ponteggio-snapshot
-         (append changes
-                 (list :size (ponteggio-snapshot-size snapshot)
-                       :layout (ponteggio-snapshot-layout snapshot)
-                       :tiles (ponteggio-snapshot-tiles snapshot)
-                       :selected (ponteggio-snapshot-selected snapshot)
-                       :states (ponteggio-snapshot-states snapshot)
-                       :space (ponteggio-snapshot-space snapshot)
-                       :elsewhere (ponteggio-snapshot-elsewhere snapshot)))))
-
 (ert-deftest ponteggio-next-goes-to-who-waits ()
-  (progn
-    (should (equal (ponteggio-snapshot-waiting ponteggio-test--busy) '("c")))
-    ;; From the one after the selected, and around: the selected is the last to be asked.
-    (should (equal (ponteggio-snapshot-waiting
-                    (ponteggio-test--with ponteggio-test--busy
-                                          :selected "c"
-                                          :states '(("b" waiting nil) ("c" waiting nil)
-                                                    ("d" waiting "Edit"))))
-                   '("d" "b" "c")))
-    ;; Nobody waits.
-    (should (equal (ponteggio-snapshot-waiting
-                    (ponteggio-test--with ponteggio-test--busy :states '(("b" working))))
-                   nil))))
+  (should (equal (ponteggio-snapshot-waiting ponteggio-test--busy) '("c")))
+  ;; From the one after the selected, and around: the selected is the last to be asked.
+  (should (equal (ponteggio-snapshot-waiting
+                  (ponteggio-test--with ponteggio-test--busy
+                                        :selected "c"
+                                        :states '(("b" waiting nil) ("c" waiting nil)
+                                                  ("d" waiting "Edit"))))
+                 '("d" "b" "c")))
+  ;; Nobody waits.
+  (should (equal (ponteggio-snapshot-waiting
+                  (ponteggio-test--with ponteggio-test--busy :states '(("b" working))))
+                 nil)))
 
 (ert-deftest ponteggio-next-moves-what-waits-and-leaves-the-windows ()
   "On the frame: one goes to who waits as to a buffer, and the other windows stay."
   (skip-unless (ponteggio-test--frame))
-  (let ((windows (lambda () (seq-map (lambda (window) (buffer-name (window-buffer window)))
-                                     (window-list nil 'no-minibuffer (frame-first-window)))))
-        (wait (lambda (name state)
-                (with-current-buffer name (setq-local ponteggio-tile-state state)))))
-    (ponteggio-test--on-frame
-     '("p-a" "p-b" "p-c")
-     (lambda ()
-       (switch-to-buffer "p-a")
-       (set-window-buffer (split-window-right) "p-b")
-       (seq-do (lambda (name) (with-current-buffer name (ponteggio-add))) '("p-a" "p-b" "p-c"))
-       ;; Nobody waits: it is said, and nothing moves.
-       (should (equal (ponteggio-next) "No tile waits for you"))
-       (should (equal (funcall windows) '("p-a" "p-b")))
-       ;; One that is shown waits: one goes to its window.
-       (funcall wait "p-b" (ponteggio-state-waiting "Bash"))
-       (ponteggio-next)
-       (should (equal (funcall windows) '("p-a" "p-b")))
-       (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-b"))
-       ;; One is on the only one that waits: it is said.
-       (should (equal (ponteggio-next) "Only this tile waits for you"))
-       ;; One that no window shows waits: it comes in the window one is on.
-       (funcall wait "p-b" (ponteggio-state-working))
-       (funcall wait "p-c" (ponteggio-state-waiting nil))
-       (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) "[p-a | p-b*] p-c!"))
-       (ponteggio-next)
-       (should (equal (funcall windows) '("p-a" "p-c")))
-       (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-c"))))))
+  (ponteggio-test--on-frame
+   '("p-a" "p-b" "p-c")
+   (lambda ()
+     (switch-to-buffer "p-a")
+     (set-window-buffer (split-window-right) "p-b")
+     (seq-do (lambda (name) (ponteggio-test--agent name (ponteggio-state-idle))) '("p-b" "p-c"))
+     ;; Nobody waits: it is said, and nothing moves.
+     (should (equal (ponteggio-next) "Nobody waits for you"))
+     (should (equal (ponteggio-test--windows) '("p-a" "p-b")))
+     ;; One that is shown waits: one goes to its window.
+     (ponteggio-test--agent "p-b" (ponteggio-state-waiting "Bash"))
+     (ponteggio-next)
+     (should (equal (ponteggio-test--windows) '("p-a" "p-b")))
+     (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-b"))
+     ;; One is on the only one that waits: it is said.
+     (should (equal (ponteggio-next) "Only this one waits for you"))
+     ;; One that no window shows waits: it comes in the window one is on.
+     (ponteggio-test--agent "p-b" (ponteggio-state-working))
+     (ponteggio-test--agent "p-c" (ponteggio-state-waiting nil))
+     (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) "[p-b*] p-c!"))
+     (ponteggio-next)
+     (should (equal (ponteggio-test--windows) '("p-a" "p-c")))
+     (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-c")))))
 
-;;;; Spaces: a tab says which, and a pontata is of one
+;;;; Spaces: a tab says which, and the agents are of one
 
 (ert-deftest ponteggio-space-has-the-name-of-its-project ()
   (should (equal (ponteggio-space-name "/work/api/") "api"))
@@ -798,81 +478,66 @@ plan's and not the one the buffers happen to have."
     (should (equal (ponteggio-pontata-line
                     (ponteggio-test--with ponteggio-test--busy :elsewhere '("/work/web/" nil)))
                    (concat here " · web! -!")))
-    ;; No tile here, and someone waits elsewhere: that is said all the same.
+    ;; No agent here, and someone waits elsewhere: that is said all the same.
     (should (equal (ponteggio-pontata-line
-                    (ponteggio-test--with ponteggio-test--busy :tiles nil :states nil
+                    (ponteggio-test--with ponteggio-test--busy :agents nil :states nil
                                           :elsewhere '("/work/web/")))
                    "· web!"))))
 
-(ert-deftest ponteggio-space-is-a-tab-and-its-tiles ()
-  "On the frame: each space has its tiles, and who waits is of all the spaces."
+(ert-deftest ponteggio-space-is-a-tab-and-its-agents ()
+  "On the frame: each space has its agents, and who waits is of all the spaces."
   (skip-unless (ponteggio-test--frame))
   (let* ((one (file-name-as-directory (make-temp-file "one" t)))
-         (tiles (lambda () (seq-map #'cadr (ponteggio-snapshot-tiles (ponteggio-pontata-read)))))
-         (shown (lambda () (seq-map #'cadr (ponteggio-snapshot-shown (ponteggio-pontata-read)))))
-         (state (lambda (name state)
-                  (with-current-buffer name (setq-local ponteggio-tile-state state))))
+         (agents (lambda () (ponteggio-snapshot-agents (ponteggio-pontata-read))))
          (tab (lambda () (seq-find (lambda (tab) (eq (car tab) 'current-tab)) (tab-bar-tabs)))))
     (unwind-protect
         (ponteggio-test--on-frame
          '("s-a" "s-b")
          (lambda ()
-           ;; A tab that says no space shows the tiles that say none: as without tabs.
+           ;; A tab that says no space shows the agents that say none: as without tabs.
            (switch-to-buffer "s-a")
-           (ponteggio-add)
+           (ponteggio-test--agent "s-a" (ponteggio-state-idle))
            (should (equal (ponteggio-space-current) nil))
-           (should (equal (funcall tiles) '("s-a")))
+           (should (equal (funcall agents) '("s-a")))
            ;; A space is opened: a tab with the name of the project, on its directory.
            (ponteggio-space (directory-file-name one))
            (should (equal (ponteggio-space-current) one))
            (should (equal (alist-get 'name (cdr (funcall tab))) (ponteggio-space-name one)))
            (should (equal (file-name-as-directory (expand-file-name default-directory)) one))
-           (should (equal (funcall tiles) nil))
-           ;; A tile is of the space where it is added, and each space reads its own.
-           (with-current-buffer "s-b" (ponteggio-add))
-           (should (equal (buffer-local-value 'ponteggio-tile-space (get-buffer "s-b")) one))
-           (should (equal (funcall tiles) '("s-b")))
+           (should (equal (funcall agents) nil))
+           ;; An agent is of the space where it is opened, and each space reads its own.
+           (ponteggio-test--agent "s-b" (ponteggio-state-idle))
+           (should (equal (buffer-local-value 'ponteggio-buffer-space (get-buffer "s-b")) one))
+           (should (equal (funcall agents) '("s-b")))
            (ponteggio-space nil)
-           (should (equal (ponteggio-space-current) nil))
-           (should (equal (funcall tiles) '("s-a")))
+           (should (equal (funcall agents) '("s-a")))
            ;; Going to a space that has a tab opens no other.
            (ponteggio-space one)
-           (should (equal (funcall tiles) '("s-b")))
+           (should (equal (funcall agents) '("s-b")))
            (should (equal (length (tab-bar-tabs)) 2))
-           ;; A tile waits in another space: the line names the space, and next goes there.
+           ;; One waits in another space: the line names the space, and next goes there.
            (ponteggio-space nil)
-           (funcall state "s-b" (ponteggio-state-waiting "Bash"))
+           (ponteggio-test--agent "s-b" (ponteggio-state-waiting "Bash"))
+           (with-current-buffer "s-b" (ponteggio-pontata-join one))
            (should (equal (ponteggio-snapshot-elsewhere (ponteggio-pontata-read)) (list one)))
            (should (equal (ponteggio-pontata-line (ponteggio-pontata-read))
                           (format "[s-a] · %s!" (ponteggio-space-name one))))
            (ponteggio-next)
            (should (equal (ponteggio-space-current) one))
            (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "s-b"))
-           (should (equal (funcall tiles) '("s-b")))
-           ;; And so from a space to the tiles that say none.
-           (funcall state "s-b" (ponteggio-state-working))
-           (funcall state "s-a" (ponteggio-state-waiting nil))
+           ;; And so from a space to the agents that say none.
+           (with-current-buffer "s-b" (setq-local ponteggio-buffer-state (ponteggio-state-working)))
+           (with-current-buffer "s-a" (setq-local ponteggio-buffer-state (ponteggio-state-waiting nil)))
            (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) "[s-b*] · -!"))
            (ponteggio-next)
            (should (equal (ponteggio-space-current) nil))
            (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "s-a"))
-           ;; The tab of a space is closed: its tiles are still its own, and are arranged
-           ;; again when one asks.
+           ;; The tab of a space is closed: its agents are still its own.
            (ponteggio-space one)
            (tab-bar-close-tab)
-           (should (equal (length (tab-bar-tabs)) 1))
            (should (equal (ponteggio-space-current) nil))
            (ponteggio-space one)
-           (should (equal (funcall shown) nil))
-           (should (equal (funcall tiles) '("s-b")))
-           (ponteggio-arrange)
-           (should (equal (funcall shown) '("s-b")))
-           ;; A tile added in another space is of that one, and no longer of this.
-           (ponteggio-space nil)
-           (with-current-buffer "s-b" (ponteggio-add))
-           (should (equal (funcall tiles) '("s-a" "s-b")))
-           (ponteggio-space one)
-           (should (equal (funcall tiles) nil))))
+           (should (equal (funcall agents) '("s-b")))))
       (ponteggio-space nil)
       (tab-bar-close-other-tabs)
       (tab-bar-mode -1)
@@ -910,15 +575,15 @@ The answer is nil, without calling THUNK, if there is no emacsclient to reach it
            (delete-directory directory t)))))
 
 (ert-deftest ponteggio-hook-hands-the-event-to-emacs ()
-  "The command of the hooks, run as Claude Code runs it: the state of the tile changes."
+  "The command of the hooks, run as Claude Code runs it: the state of the garzone changes."
   (skip-unless (file-executable-p (ponteggio-garzone--client)))
   (ponteggio-test--with-server
    (lambda ()
      (with-temp-buffer
        (setq-local ponteggio-garzone-token "token-1")
-       (setq-local ponteggio-tile-what (ponteggio-what-garzone 'claude "/w/"))
+       (setq-local ponteggio-buffer-what (ponteggio-what-garzone 'claude "/w/"))
        (let ((tell (lambda (environment json)
-                     ;; The event is in a file, not written to the hook: outside a tile the hook
+                     ;; The event is in a file, not written to the hook: outside a garzone the hook
                      ;; ends without reading, and Emacs, writing to one that has ended, calls
                      ;; it failed.
                      (let* ((process-environment environment)
@@ -938,17 +603,17 @@ The answer is nil, without calling THUNK, if there is no emacsclient to reach it
                                  "{\"hook_event_name\": \"PermissionRequest\", \"tool_name\": \"Bash\",
   \"tool_input\": {\"command\": \"echo 'it is \\\"quoted\\\"' && true\"}}")
                         0))
-         (should (equal ponteggio-tile-state '(waiting "Bash")))
-         ;; Outside a tile the hook does nothing, and ends well; and so if nobody answers.
+         (should (equal ponteggio-buffer-state '(waiting "Bash")))
+         ;; Outside a garzone the hook does nothing, and ends well; and so if nobody answers.
          (should (equal (funcall tell process-environment "{\"hook_event_name\": \"Stop\"}") 0))
          (should (equal (funcall tell (cons "EMACS_SOCKET_NAME=/nowhere/at/all"
                                             (ponteggio-garzone--environment "token-1" default-directory))
                                  "{\"hook_event_name\": \"Stop\"}")
                         0))
-         (should (equal ponteggio-tile-state '(waiting "Bash"))))))))
+         (should (equal ponteggio-buffer-state '(waiting "Bash"))))))))
 
 (ert-deftest ponteggio-garzone-tells-from-its-terminal ()
-  "A garzone is opened as a tile, and a stand-in for Claude Code tells a turn from there.
+  "A garzone is opened beside, and a stand-in for Claude Code tells a turn from there.
 The stand-in is test/garzone/agent.el: it runs the hooks it is given as Claude
 Code does.  So the environment, the settings, the command and the way in are
 tried together."
@@ -962,7 +627,7 @@ tried together."
                        #'ponteggio-agent-claude-launch ponteggio-event-codec))))
          (ponteggio-garzone-agent 'stand-in)
          (name (format "stand-in: %s" (file-name-nondirectory (directory-file-name directory))))
-         (state (lambda () (buffer-local-value 'ponteggio-tile-state (get-buffer name))))
+         (state (lambda () (buffer-local-value 'ponteggio-buffer-state (get-buffer name))))
          (answer (lambda () (process-send-string (get-buffer-process name) "\n"))))
     (unwind-protect
         (should
@@ -972,11 +637,10 @@ tried together."
              nil
              (lambda ()
                (ponteggio-garzone directory)
-               ;; What is read of a tile just opened is what it was opened with.
-               (should (equal (ponteggio-snapshot-tiles (ponteggio-pontata-read))
-                              (list (ponteggio-tile name ponteggio-columns
-                                                    (ponteggio-what-garzone ponteggio-garzone-agent
-                                                                            directory)))))
+               ;; What is read of a garzone just opened is what it was opened with.
+               (should (equal (ponteggio-snapshot-agents (ponteggio-pontata-read)) (list name)))
+               (should (equal (buffer-local-value 'ponteggio-buffer-what (get-buffer name))
+                              (ponteggio-what-garzone ponteggio-garzone-agent directory)))
                (should (equal (funcall state) '(idle)))
                ;; A message: it works, then it asks leave, and waits.
                (funcall answer)
@@ -996,14 +660,13 @@ tried together."
                               t))
                (should (equal (ponteggio-pontata-line (ponteggio-pontata-read))
                               (format "[%s~]" name)))
-               ;; It is started again: the same tile, a new terminal, and it tells again.
+               ;; It is started again: the same name, a new terminal, and it tells again.
                (should (equal (ponteggio-test--until (lambda () (not (get-buffer-process name))))
                               t))
                (with-current-buffer name (ponteggio-garzone-again))
-               (should (equal (ponteggio-snapshot-tiles (ponteggio-pontata-read))
-                              (list (ponteggio-tile name ponteggio-columns
-                                                    (ponteggio-what-garzone ponteggio-garzone-agent
-                                                                            directory)))))
+               (should (equal (ponteggio-snapshot-agents (ponteggio-pontata-read)) (list name)))
+               (should (equal (buffer-local-value 'ponteggio-buffer-what (get-buffer name))
+                              (ponteggio-what-garzone ponteggio-garzone-agent directory)))
                (should (equal (funcall state) '(idle)))
                (funcall answer)
                (should (equal (ponteggio-test--until
@@ -1445,7 +1108,7 @@ Nil if the lines the patch says were there are not."
 ;;;; The session, from the agent to the buffer
 
 (ert-deftest ponteggio-sessione-tells-in-its-buffer ()
-  "A session is opened as a tile, and a stand-in agent tells a turn in it.
+  "A session is opened beside, and a stand-in agent tells a turn in it.
 The stand-in is test/sessione/agent.sh: it speaks ACP, and asks leave as an
 agent asks it."
   (skip-unless (ponteggio-test--frame))
@@ -1463,8 +1126,8 @@ agent asks it."
          (ponteggio-agents (funcall stand-in))
          (ponteggio-garzone-agent 'stand-in)
          (name (format "stand-in: %s" (file-name-nondirectory (directory-file-name directory))))
-         (state (lambda () (buffer-local-value 'ponteggio-tile-state (get-buffer name))))
-         (id (lambda () (nth 3 (buffer-local-value 'ponteggio-tile-what (get-buffer name)))))
+         (state (lambda () (buffer-local-value 'ponteggio-buffer-state (get-buffer name))))
+         (id (lambda () (nth 3 (buffer-local-value 'ponteggio-buffer-what (get-buffer name)))))
          (text (lambda () (with-current-buffer name (buffer-string))))
          (is (lambda (wanted) (ponteggio-test--until (lambda () (equal (funcall state) wanted)))))
          (ready (lambda () (ponteggio-test--until
@@ -1480,11 +1143,12 @@ agent asks it."
          nil
          (lambda ()
            (ponteggio-sessione directory)
-           ;; What is read of a tile just opened is what it was opened with, and it has no id:
-           ;; the agent gives it one when the session begins.
-           (pcase-let ((`((tile ,tile ,_ (sessione ,agent ,folder ,nothing)))
-                        (ponteggio-snapshot-tiles (ponteggio-pontata-read))))
-             (should (equal (list tile agent folder nothing) (list name 'stand-in directory nil)))
+           ;; What is read of a session just opened is what it was opened with, and it has
+           ;; no id: the agent gives it one when the session begins.
+           (pcase-let ((`(,opened) (ponteggio-snapshot-agents (ponteggio-pontata-read)))
+                       (`(sessione ,agent ,folder ,nothing)
+                        (buffer-local-value 'ponteggio-buffer-what (get-buffer name))))
+             (should (equal (list opened agent folder nothing) (list name 'stand-in directory nil)))
              (should (equal (funcall state) '(idle)))
              (should (equal (and (funcall ready) t) t))
              (should (equal (funcall id) "s-1"))
@@ -1698,7 +1362,7 @@ ARGUMENTS) calls TOOL and gives the text it answers.  The script is ended after.
     (should (equal (ponteggio-sessione-goals-line nil) nil)))
   (with-temp-buffer
     (ponteggio-sessione-mode)
-    (setq-local ponteggio-tile-what (ponteggio-what-sessione 'claude "/w/" nil))
+    (setq-local ponteggio-buffer-what (ponteggio-what-sessione 'claude "/w/" nil))
     (setq-local ponteggio-sessione-key "ponteggio-test-goals")
     (should-error (ponteggio-sessione-goal " ") :type 'user-error)
     (ponteggio-sessione-goal "the tests pass")

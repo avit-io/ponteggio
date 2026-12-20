@@ -1,10 +1,10 @@
-;;; ponteggio-garzone.el --- Who works in a tile: its events, its state  -*- lexical-binding: t; -*-
+;;; ponteggio-garzone.el --- An agent in a terminal: its events, its state  -*- lexical-binding: t; -*-
 
 ;; Package-Requires: ((emacs "30.1") (sinopia "0.1.0"))
 
 ;;; Commentary:
 ;; A garzone is the boy of the workshop: here an agent that writes code, Claude Code, in a
-;; terminal of Emacs that is a tile.  Ponteggio runs it and does not take its place: the agent
+;; terminal of Emacs.  Ponteggio runs it and does not take its place: the agent
 ;; is the program as it is published, it signs in by itself, and it is the one that calls the
 ;; model.  What Ponteggio wants of it is to know how it is doing, so as to say who waits for
 ;; you.
@@ -18,17 +18,17 @@
 ;; reads it into an event, a sum.  The state of a garzone is a sum too, `ponteggio-state', and
 ;; `ponteggio-garzone-step' is the state after an event: pure, and all there is to know about
 ;; how a garzone goes from working to waiting.  `ponteggio-garzone-event' is the only place
-;; where the state of a tile changes.
+;; where the state of a garzone changes.
 ;;
 ;; Emacs has to be a server, for emacsclient to reach it: `server-start', or emacs --daemon.
-;; shortcut: Claude Code tells when it asks leave, not when leave is given: a tile waits until
+;; shortcut: Claude Code tells when it asks leave, not when leave is given: it waits until
 ;; the tool it asked for has finished, or the turn has.
 ;;
 ;; Which agent it is, is a value: `ponteggio-agent', its command, how it is started so that it
 ;; tells, and the codec that reads what it tells.  Those are the handles; the events, the state
-;; and the tile are the same for all.  Claude Code and Qwen Code are the two that are here.
+;; and the buffer are the same for all.  Claude Code and Qwen Code are the two that are here.
 ;; The agent may not be there.  A shell is the agent that tells nothing and is given nothing:
-;; a garzone of it is a terminal in a directory, a tile like the others, that never waits.  So
+;; a garzone of it is a terminal in a directory, like the others, that never waits.  So
 ;; working without agents is working with that one, and nothing else changes.
 ;;
 ;; The way back, from Emacs to the agent, is not a garzone's: its terminal is what one types
@@ -168,7 +168,7 @@ The session that ends: it is gone.  Any other notification changes nothing."
 ;;;; The way in
 
 (defvar-local ponteggio-garzone-token nil
-  "What a garzone says to be known: a string that only the buffer of its tile has.")
+  "What a garzone says to be known: a string that only its buffer has.")
 (put 'ponteggio-garzone-token 'permanent-local t)
 
 (defun ponteggio-garzone--read (codec payload)
@@ -185,25 +185,25 @@ The session that ends: it is gone.  Any other notification changes nothing."
 (defun ponteggio-garzone--told (buffer payload)
   "What the garzone in BUFFER tells with PAYLOAD, read by its codec: a result.
 An agent without a codec tells nothing: nobody reads what is handed for it."
-  (pcase (ponteggio-garzone--agent (buffer-local-value 'ponteggio-tile-what buffer))
+  (pcase (ponteggio-garzone--agent (buffer-local-value 'ponteggio-buffer-what buffer))
     (`(agent ,_ ,_ ,(and codec (guard codec)) ,_) (ponteggio-garzone--read codec payload))
     (_ (sinopia-err "No codec reads what this agent tells"))))
 
 (defun ponteggio-garzone--advance (buffer event)
   "Move the garzone in BUFFER by EVENT; when it begins to wait, it is said."
-  (let* ((before (buffer-local-value 'ponteggio-tile-state buffer))
+  (let* ((before (buffer-local-value 'ponteggio-buffer-state buffer))
          (after (ponteggio-garzone-step (or before (ponteggio-state-idle)) event)))
     (with-current-buffer buffer
-      (setq-local ponteggio-tile-state after))
+      (setq-local ponteggio-buffer-state after))
     (when (and (eq (car after) 'waiting) (not (eq (car before) 'waiting)))
       (message "%s waits for you" (buffer-name buffer)))
     (force-mode-line-update t)))
 
 (defun ponteggio-garzone-event (token payload)
   "Take an event from the garzone that says TOKEN: PAYLOAD is its JSON, in base64.
-This is where the state of a tile changes, and only here.  It is what the hooks
-call, with emacsclient.  An event that is not read, or of a garzone that is not
-there, changes nothing.  The answer is nil: a hook has nothing to hear."
+This is where the state of a garzone changes, and only here.  It is what the
+hooks call, with emacsclient.  An event that is not read, or of a garzone that
+is not there, changes nothing.  The answer is nil: a hook has nothing to hear."
   (when-let* ((buffer (ponteggio-garzone--of-token token)))
     (pcase (ponteggio-garzone--told buffer payload)
       (`(ok ,event) (ponteggio-garzone--advance buffer event))))
@@ -218,7 +218,7 @@ there, changes nothing.  The answer is nil: a hook has nothing to hear."
           "> /dev/null 2>&1 || true")
   "The command of every hook: it hands the event to Emacs, and says nothing.
 The event comes on the standard input and goes in base64, where no character
-needs care in a string of Lisp.  Outside a tile it does nothing; and whatever
+needs care in a string of Lisp.  Outside a garzone it does nothing; and whatever
 happens it ends well and prints nothing, so that it decides nothing for
 Claude Code.")
 
@@ -301,7 +301,7 @@ Emacs; nothing is written in the files of Qwen Code."
                                       nil)))
   "The agents a garzone can be: an alist from a name to a `ponteggio-agent'.
 A name is a symbol.  Another agent, or one of these with other arguments, is
-another entry; and so is any program one wants in a tile, as `shell' is."
+another entry; and so is any program one wants in a terminal, as `shell' is."
   :type '(alist :key-type symbol :value-type sexp)
   :group 'ponteggio)
 
@@ -380,7 +380,7 @@ better than `term', and faster.  For `ponteggio-garzone-terminal'."
         (vterm-shell (mapconcat #'shell-quote-argument arguments " ")))
     (with-current-buffer buffer
       (vterm-mode)
-      ;; The tile stays when who works there has ended: it says so, and is started again.
+      ;; The buffer stays when who works there has ended: it says so, and is started again.
       ;; vterm asks its option when the process ends, and not in this buffer.
       (let* ((process (get-buffer-process buffer))
              (sentinel (process-sentinel process)))
@@ -416,13 +416,13 @@ be a server."
                            (funcall ponteggio-garzone-terminal name arguments)))))
     (with-current-buffer buffer
       (setq-local ponteggio-garzone-token token)
-      (setq-local ponteggio-tile-what what)
-      (setq-local ponteggio-tile-state (ponteggio-state-idle)))
+      (setq-local ponteggio-buffer-what what)
+      (setq-local ponteggio-buffer-state (ponteggio-state-idle)))
     buffer))
 
 ;;;###autoload
 (defun ponteggio-garzone (directory &optional agent)
-  "Open a garzone in DIRECTORY: a terminal with AGENT, as a tile beside; go to it.
+  "Open a garzone in DIRECTORY: a terminal with AGENT, beside; go to it.
 AGENT is a name of `ponteggio-agents', and `ponteggio-garzone-agent' when it is
 not said.  Interactively it asks where, and the project one is in is proposed;
 with a prefix argument it asks which agent too."
@@ -435,7 +435,7 @@ with a prefix argument it asks which agent too."
          (agent (or agent ponteggio-garzone-agent))
          (name (format "%s: %s" agent (file-name-nondirectory (directory-file-name directory)))))
     (with-current-buffer (ponteggio-garzone-open name (ponteggio-what-garzone agent directory))
-      (ponteggio-add)
+      (ponteggio-pontata-join)
       (ponteggio-go-beside (current-buffer)))))
 
 (defun ponteggio-terminal--here ()
@@ -447,13 +447,13 @@ with a prefix argument it asks which agent too."
   (let ((what (ponteggio-what-garzone 'shell
                                       (file-name-as-directory (expand-file-name directory)))))
     (seq-find (lambda (buffer)
-                (and (equal (buffer-local-value 'ponteggio-tile-what buffer) what)
+                (and (equal (buffer-local-value 'ponteggio-buffer-what buffer) what)
                      (get-buffer-process buffer)))
               (buffer-list))))
 
 ;;;###autoload
 (defun ponteggio-terminal (directory &optional another)
-  "Go to the terminal of DIRECTORY: a tile with a shell, and no agent.
+  "Go to the terminal of DIRECTORY: a shell, and no agent.
 If there is none it is opened, as the garzone of the agent `shell'.  With
 ANOTHER, one more is opened.  Interactively DIRECTORY is the project one is in,
 or where one is, and ANOTHER the prefix argument."
@@ -467,7 +467,7 @@ or where one is, and ANOTHER the prefix argument."
 (defun ponteggio-garzone--running ()
   "The buffers of the garzoni whose program runs."
   (seq-filter (lambda (buffer)
-                (and (eq (car (buffer-local-value 'ponteggio-tile-what buffer)) 'garzone)
+                (and (eq (car (buffer-local-value 'ponteggio-buffer-what buffer)) 'garzone)
                      (get-buffer-process buffer)))
               (buffer-list)))
 
@@ -498,7 +498,7 @@ garzone."
 
 ;;;###autoload
 (defun ponteggio-garzone-again ()
-  "Start again the agent of the tile one is on, when it has ended.
+  "Start again the agent of the buffer one is on, when it has ended.
 Of a garzone: the same agent in the same directory, in a new terminal that
 takes the name, the columns and the window of the old one.  It is a new
 session: what the agent remembers of the old one is its own affair.  Of a
@@ -506,17 +506,17 @@ session: the agent takes it up again, in the buffer it was in."
   (interactive)
   (when (get-buffer-process (current-buffer))
     (user-error "The agent still runs here"))
-  (pcase ponteggio-tile-what
+  (pcase ponteggio-buffer-what
     (`(sessione . ,_) (ponteggio-sessione-run (current-buffer)))
     ((and `(garzone . ,_) what)
      (let ((old (current-buffer))
            (name (buffer-name))
-           (columns ponteggio-tile-columns))
+           (space ponteggio-buffer-space))
        (with-current-buffer (ponteggio-garzone-open name what)
          (ponteggio-go (current-buffer))
          (kill-buffer old)
          (rename-buffer name)
-         (ponteggio-add columns))))
+         (ponteggio-pontata-join space))))
     (_ (user-error "No agent to start again here"))))
 
 (keymap-set ponteggio-command-map "g" #'ponteggio-garzone)

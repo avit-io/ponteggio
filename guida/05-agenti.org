@@ -1,5 +1,5 @@
 #+title: Gli agenti
-#+subtitle: Un agente nel suo terminale, e chi ti aspetta
+#+subtitle: Un agente nel suo terminale, chi ti aspetta, chiuderlo e rilanciarlo
 
 * Un garzone
 
@@ -7,9 +7,9 @@ Un /garzone/ è un terminale dove lavora un agente: Claude Code, Qwen
 Code, o un altro. Ponteggio lo lancia e non lo sostituisce: l'agente è
 quello di sempre, entra con il tuo account, e il terminale è suo.
 
-| =C-c p g=     | apre un garzone in una cartella, come tessera, e ci va |
-| =C-u C-c p g= | chiede anche quale agente                              |
-| =C-c p G=     | lo rilancia, quando è uscito                            |
+| =C-c p g=     | apre un garzone in una cartella, accanto a ciò che guardi, e ci va |
+| =C-u C-c p g= | chiede anche quale agente                                          |
+| =C-c p G=     | lo rilancia, quando è uscito                                        |
 
 Senza dirgli altro l'agente è =claude=. Un altro progetto, un altro
 garzone; e nello stesso progetto quanti ne vuoi.
@@ -30,9 +30,9 @@ finito) l'agente lo racconta a Emacs. Da lì viene il segno nella riga:
 #+end_example
 
 Quando un garzone comincia ad aspettarti, Emacs lo dice. =C-c p n= ti
-porta alla prossima tessera che aspetta: se una finestra la mostra va
-lì, se no la mostra in quella in cui sei; se è in un altro spazio va
-prima là. Le altre finestre restano come sono.
+porta al prossimo che aspetta: se una finestra lo mostra va lì, se no lo
+mostra in quella in cui sei; se è in un altro spazio va prima là. Le
+altre finestre restano come sono.
 
 Perché funzioni, Emacs dev'essere un server: =M-x server-start=, o un
 daemon. Gli hook glieli dà Ponteggio al lancio, con =--settings=: nei
@@ -40,8 +40,21 @@ file dell'agente non scrive niente, e raccontano solo gli agenti partiti
 da qui. La prima volta, =/hooks= dentro la sessione mostra che i tuoi
 hook ci sono ancora, accanto a questi.
 
-Dopo il tuo sì a un permesso, la tessera resta =!= finché lo strumento
+Dopo il tuo sì a un permesso, il garzone resta =!= finché lo strumento
 non ha finito: l'agente dice quando chiede, non quando riceve.
+
+* Chiuderlo, rilanciarlo
+
+| dentro, =/exit= | l'agente esce: il buffer resta, con =~= nella riga      |
+| =C-c p G=       | lo rilancia lì, stesso agente e stessa cartella: una conversazione nuova |
+| =C-x k=         | chiude il buffer; se l'agente è vivo, Emacs chiede prima |
+
+Chiudere la finestra (=C-x 0=, =C-x 1=) non chiude il garzone: lavora
+ancora, e la riga lo mostra fuori dalle parentesi. =C-c p s= o =C-x b=
+lo rimostrano.
+
+Per leggerlo a tutto schermo: =C-x t b=, il suo nome; =C-x t 0= per
+tornare (capitolo 2).
 
 * Gli agenti che ci sono
 

@@ -9,7 +9,7 @@ gli si parla in [[https://agentclientprotocol.com][ACP]], il protocollo con
 cui gli agenti parlano agli editor, e il buffer è di Emacs. Ci cerchi (=C-s=),
 ti muovi, copi, come in ogni altro buffer.
 
-| =C-c p S=     | apre una sessione in una cartella, come tessera, e ci va |
+| =C-c p S=     | apre una sessione in una cartella, accanto, e ci va |
 | =C-u C-c p S= | chiede anche quale agente                                  |
 
 La sessione c'è per Claude Code, con il suo adattatore
@@ -54,7 +54,7 @@ un aiutante non è tornato la sessione lavora, anche a turno finito.
 
 * I permessi
 
-Quando l'agente ha bisogno di un permesso lo chiede nella tessera: la
+Quando l'agente ha bisogno di un permesso lo chiede nel buffer: la
 riga mostra =!=, Emacs lo dice, =C-c p n= ti ci porta, e =y= o =n=
 rispondono. Se l'agente offre «sempre», la riga lo dice (=y, a for
 always, or n=) e =a= lo sceglie: per quanto valga, e per che cosa, lo
@@ -128,7 +128,7 @@ quando comincia, in MCP:
 Serve che Emacs sia un server, come per i garzoni: gli strumenti
 passano per =emacsclient=. Se non lo è, la sessione lavora senza.
 Usarli è una richiesta come le altre: se l'agente chiede il permesso,
-lo chiede nella tessera.
+lo chiede nel buffer.
 
 Per spostarsi fra gli spazi: =C-x t RET= va al tab che scegli per nome,
 =C-x t o= e =C-x t O= al dopo e al prima, =C-c p p= allo spazio di un

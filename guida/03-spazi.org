@@ -1,5 +1,5 @@
 #+title: Gli spazi
-#+subtitle: Un progetto, un tab, le sue tessere
+#+subtitle: Un progetto, un tab, i suoi agenti
 
 * Uno spazio per progetto
 
@@ -7,43 +7,54 @@ Uno spazio è la radice di un progetto, e un tab lo mostra:
 
 | =C-c p p= | chiede un progetto e va al suo tab; se non c'è lo apre, sulla sua cartella |
 
-Ogni spazio ha le sue tessere: quelle che aggiungi lì. La riga, =C-c p s=
-e =C-c p == lavorano solo su quelle. Le finestre di ogni tab le tiene
-Emacs, come le hai lasciate. Il tab prende il
-nome del progetto; lo puoi rinominare (=C-x t r=) senza perdere niente,
-perché ciò che conta è la cartella.
+Il tab prende il nome del progetto; lo puoi rinominare (=C-x t r=) senza
+perdere niente, perché ciò che conta è la cartella. Dentro dividi e apri
+come vuoi: le finestre del tab le ricorda Emacs, come le hai lasciate.
 
-I tab sono quelli di Emacs: =C-x t o= per passare all'altro, =C-x t 0=
-per chiuderlo. Chiudere un tab non chiude niente: le tessere restano del
-loro spazio: =C-c p p= riapre il tab, e =C-c p == le ridispone.
+=C-c p p= propone i progetti che Emacs conosce: quelli che hai già
+visitato, e quelli sotto le cartelle che gli hai detto
+(=project-remember-projects-under=, o in Intonaco =intonaco-project-dirs=).
+
+* Gli agenti sono dello spazio in cui li apri
+
+Un agente, un terminale, una sessione aperti in un tab sono del suo
+spazio. La riga e =C-c p s= mostrano quelli dello spazio in cui sei:
+
+| =C-c p s= | va a un agente di questo spazio: prima quelli che non si vedono |
+
+Chiudere il tab non chiude niente: è solo lo schermo. Gli agenti restano
+vivi e del loro spazio; =C-c p p= riapre il tab, e =C-c p s= te li
+rimostra.
 
 * Chi aspetta è di tutti gli spazi
 
-La riga mostra le tessere dello spazio in cui sei, e dopo un punto
-nomina gli altri dove qualcuno ti aspetta:
+La riga mostra gli agenti dello spazio in cui sei, e dopo un punto
+nomina gli altri spazi dove qualcuno ti aspetta:
 
 #+begin_example
-[api] · web!
+[claude: api] · web!
 #+end_example
 
-| =C-c p n= | va alla prossima tessera che ti aspetta: qui, e se qui nessuno aspetta, nello spazio dove c'è |
+| =C-c p n= | va al prossimo agente che ti aspetta: qui, e se qui nessuno aspetta, nello spazio dove c'è |
 
-Non la porta qui: vai tu là, e la tessera resta nel suo spazio.
+Non lo porta qui: vai tu là, nel suo tab, e l'agente resta del suo
+spazio.
+
+* I tab che non sono spazi
+
+Un tab aperto con =C-x t 2= o =C-x t b= non è uno spazio: la riga, lì,
+mostra gli agenti aperti fuori da ogni spazio. Lo zoom (=C-x t b=,
+capitolo 2) è un tab così: per guardare, non per lavorarci a lungo.
 
 * Senza tab
 
-Se non apri spazi, niente cambia: c'è una pontata sola, come se gli
-spazi non ci fossero.
-
-* Una tessera è dello spazio in cui la aggiungi
-
-Non della cartella in cui lavora. Se aggiungi in un tab una tessera che
-era di un altro spazio (=C-c p a=), passa a questo.
+Se non apri spazi, niente cambia: tutti gli agenti sono di un posto
+solo, come se gli spazi non ci fossero.
 
 * Più terminali attaccati
 
 I tab sono del frame. Se ti attacchi allo stesso Emacs da due terminali
-(=emacsclient -t= due volte), ognuno ha i suoi tab; gli spazi e le loro
-tessere sono gli stessi, e ognuno li mostra nei suoi.
+(=emacsclient -t= due volte), ognuno ha i suoi tab; gli spazi e i loro
+agenti sono gli stessi, e ognuno li mostra nei suoi.
 
 Il capitolo dopo: [[file:04-terminali.org][i terminali]].
