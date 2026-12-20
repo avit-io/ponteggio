@@ -284,14 +284,14 @@ Emacs; nothing is written in the files of Qwen Code."
                                        ;; plan to tell, and it tells its helpers.
                                        (ponteggio-session
                                         '("claude-agent-acp")
-                                        '(ready said reply use result note ask answered done end
+                                        '(ready mode said reply use result note ask answered done end
                                                 change helper aside helped goal reached))))
         (cons 'qwen (ponteggio-agent '("qwen") #'ponteggio-agent-qwen-launch
                                      ponteggio-event-codec
                                      ;; Its helpers it does not say whose they are.
                                      (ponteggio-session
                                       '("qwen" "--acp")
-                                      '(ready said reply use result note ask answered done end
+                                      '(ready mode said reply use result note ask answered done end
                                               change plan goal reached))))
         ;; The agent that is not there: a shell, which tells nothing and is given nothing.
         (cons 'shell (ponteggio-agent (list shell-file-name) #'ponteggio-agent-plain-launch

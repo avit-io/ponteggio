@@ -154,6 +154,24 @@ tuoi gesti, e niente di più:
   parte, e lo schermo resta tuo;
 - =tell=: dire qualcosa di più a un agente aperto (=C-c p l=).
 
+Attraverso Ponteggio un agente non ha più permessi di quanti ne abbia da
+solo. I permessi sono tuoi: un agente può passarne una parte, non
+allargarli. Ciò che può fare è l'agente che è e la modalità in cui è;
+=ponteggio-strumenti-leave= li dà, come un valore. Ne vengono tre
+regole, e nessuna è un caso a parte:
+
+- si parla a chi può dire di no: =tell= scrive agli agenti, mai a un
+  terminale, che esegue ciò che riceve senza chiedere a nessuno;
+- chi nasce da un agente è come lui: =open-agent= apre lo stesso agente
+  e lo mette nella modalità di chi lo apre prima di dirgli qualcosa; se
+  non può starci, non gli dice niente;
+- si dice solo a chi è come te: =tell= scrive a una sessione con lo
+  stesso agente e la stessa modalità.
+
+Per questo gli strumenti sono della sessione che li usa, come gli
+obiettivi, e la sessione sa in che modalità è: l'evento =mode= la dice,
+quando comincia, quando la cambi con =m= e quando la cambia l'agente.
+
 L'attenzione resta tua. Un sotto-agente che ha bisogno ti aspetta come
 ogni altro buffer, e te lo dice lui; l'agente di sopra non risponde ai
 permessi e non riferisce: «ti aspetta» vuol dire che aspetta te.
@@ -183,8 +201,11 @@ Il codice di oggi non è ancora questo. Per arrivarci:
   riceve =open-agent=, che apre una sessione in un progetto o in una
   cartella e le dice che cosa fare (=ponteggio-sessione-start=, con un
   primo messaggio detto appena la sessione comincia), e =tell=, che
-  scrive a un agente aperto o manda una riga a un terminale. Ciò che apre
-  non compare da nessuna parte; nessuno strumento risponde ai permessi.
+  scrive a un agente aperto. Ciò che apre non compare da nessuna parte;
+  nessuno strumento risponde ai permessi.
+- *Un agente non può più di quanto può.* (fatto) Chi apre e chi riceve
+  sono come chi chiama: stesso agente, stessa modalità; =tell= non
+  scrive nei terminali.
 
 - *La riga è dell'attenzione.* (fatto) Dice quanti ti aspettano e in
   quali spazi (=!2 api web=), e niente se nessuno aspetta: chi lavora lo

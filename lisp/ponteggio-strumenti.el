@@ -13,6 +13,13 @@
 ;; does.  What it opens is a buffer, shown nowhere: the agent that works there tells you itself
 ;; when it waits for you.  No tool answers for you: waiting is for you.
 ;;
+;; Through Ponteggio an agent has no more leave than it has by itself: the leave is yours, and
+;; an agent can hand on a part of it, never make it more.  What it is let do is its agent and
+;; the mode it is in.  So one is told only by who could say no to it: an agent, not a terminal,
+;; which runs what it is sent, as the agent's own shell would without asking.  An agent opened
+;; by an agent is of the same agent, in the same mode, before it is told anything; and an
+;; agent is told only by one that is as it is.
+;;
 ;; The tools are served over MCP by `mcp-server-lib'.  The agent runs its script, which hands
 ;; every request to Emacs with emacsclient: the server of Emacs that a garzone already needs.
 ;; A session is given them when it begins, with session/new of ACP.
@@ -20,6 +27,8 @@
 ;; shortcut: the projects, the goals, opening an agent and telling it; reading what an agent
 ;; did when an agent needs it.
 ;; shortcut: the server of Emacs on its local socket; one over TCP gives no tools.
+;; shortcut: what an agent is let do is its agent and its mode, not the rules of its project
+;; (as Claude's settings); compare those too when an agent opens one where they let more.
 
 ;;; Code:
 
@@ -32,7 +41,6 @@
 
 (declare-function ponteggio-sessione-start "ponteggio-sessione")
 (declare-function ponteggio-sessione-say "ponteggio-sessione")
-(declare-function ponteggio-send "ponteggio-garzone")
 
 (defun ponteggio-strumenti-root (project roots)
   "The root among ROOTS that PROJECT names, or nil if none.
@@ -56,38 +64,68 @@ A directory only if it is there; nil if WHERE says none."
       (let ((directory (file-name-as-directory (expand-file-name where))))
         (and (string-match-p "\\`[/~]" where) (file-directory-p directory) directory))))
 
-(defun ponteggio-strumenti-open-agent (where message)
-  "Open an agent in WHERE and tell it MESSAGE.
-As one opens a session and writes to it; the buffer is shown nowhere.
+(defun ponteggio-strumenti-leave (buffer)
+  "What the agent of the session in BUFFER is let do: its agent and its mode.
+A list: two agents are let do the same when their lists are equal."
+  (list (nth 1 (buffer-local-value 'ponteggio-buffer-what buffer))
+        (buffer-local-value 'ponteggio-sessione-current-mode buffer)))
 
-MCP Parameters:
-  where - where it works: a project, as projects gives it, or a path
-  message - what the agent is told first, as one would write it"
+(defun ponteggio-strumenti-open-agent (from where message)
+  "Open an agent in WHERE and tell it MESSAGE, for the session in FROM.
+As one opens a session and writes to it; the buffer is shown nowhere.  It is the
+agent of FROM, and it is told only once it is in the mode of FROM."
   (let ((directory (ponteggio-strumenti--directory where)))
     (unless directory
       (mcp-server-lib-tool-throw
        (format "No project or directory %s: the tool projects gives those there are" where)))
-    (let ((buffer (ponteggio-sessione-start directory nil message)))
-      (format "%s is open in %s, and will be told what you said; it tells the user itself when it waits"
+    (pcase-let* ((`(,agent ,mode) (ponteggio-strumenti-leave from))
+                 (buffer (ponteggio-sessione-start directory agent message mode)))
+      (format (concat "%s is open in %s, the agent you are in the mode you are in; it is told "
+                      "what you said, and tells the user itself when it waits")
               (buffer-name buffer) directory))))
 
-(defun ponteggio-strumenti-tell (agent message)
-  "Tell AGENT MESSAGE, as one writes to it.
+(defun ponteggio-strumenti-tell (from agent message)
+  "Tell AGENT MESSAGE, as one writes to it, for the session in FROM.
+AGENT is the name of a session that is let do what FROM is, and no more."
+  (let ((buffer (get-buffer agent)))
+    (unless (and buffer (eq (car-safe (buffer-local-value 'ponteggio-buffer-what buffer))
+                            'sessione))
+      (mcp-server-lib-tool-throw
+       (format "No agent %s: one tells agents, and a terminal is none, it runs what it is sent"
+               agent)))
+    (unless (equal (ponteggio-strumenti-leave buffer) (ponteggio-strumenti-leave from))
+      (mcp-server-lib-tool-throw
+       (format "%s is another agent, or in another mode, than you: the user tells it" agent)))
+    (condition-case failure
+        (with-current-buffer buffer (ponteggio-sessione-say message))
+      (user-error (mcp-server-lib-tool-throw (error-message-string failure))))
+    (format "%s is told" agent)))
+
+(defun ponteggio-strumenti-tools (from)
+  "The tools with which the session in FROM opens agents and tells them.
+As `mcp-server-lib-register-server' wants them: they are of that session."
+  ;; Called by their symbols, as the goals are: symbols of the session's own, not interned.
+  (let ((open (make-symbol "ponteggio-strumenti-open-agent"))
+        (tell (make-symbol "ponteggio-strumenti-tell")))
+    (fset open (lambda (where message)
+                 "Open an agent in WHERE and tell it MESSAGE.
+
+MCP Parameters:
+  where - where it works: a project, as projects gives it, or a path
+  message - what the agent is told first, as one would write it"
+                 (ponteggio-strumenti-open-agent from where message)))
+    (fset tell (lambda (agent message)
+                 "Tell AGENT MESSAGE.
 
 MCP Parameters:
   agent - the name of the agent's buffer, as open-agent gives it
   message - what it is told"
-  (let ((buffer (get-buffer agent)))
-    (pcase (and buffer (buffer-local-value 'ponteggio-buffer-what buffer))
-      ('nil (mcp-server-lib-tool-throw (format "No agent %s" agent)))
-      (`(sessione . ,_)
-       (condition-case failure
-           (with-current-buffer buffer (ponteggio-sessione-say message))
-         (user-error (mcp-server-lib-tool-throw (error-message-string failure)))))
-      (_ (condition-case failure
-             (ponteggio-send message buffer)
-           (user-error (mcp-server-lib-tool-throw (error-message-string failure))))))
-    (format "%s is told" agent)))
+                 (ponteggio-strumenti-tell from agent message)))
+    (list (list open :id "open-agent"
+                :description (concat "Open an agent like you, in your mode, in a project or "
+                                     "directory of the user, and tell it what to do first"))
+          (list tell :id "tell"
+                :description "Tell an agent that is open, and like you, something more"))))
 
 (defun ponteggio-strumenti--serve (id more)
   "Serve the tools of Ponteggio as the server ID, with MORE, if it is not yet.
@@ -96,20 +134,14 @@ MORE are tools of one session, as `mcp-server-lib-register-server' wants them."
     (mcp-server-lib-register-server
      :id id :name "ponteggio"
      :instructions (concat "Ponteggio keeps the user's agents in Emacs buffers.  You can open "
-                           "an agent in a project with open-agent, telling it what to do, and "
-                           "tell it more with tell, as the user would.  It tells the user itself "
-                           "when it waits; you cannot answer for the user.  If the user set goals "
-                           "for this session, read them with goals, and say each one reached "
-                           "with goal-reached when it is.")
-     :tools (append
-             (list (list #'ponteggio-strumenti-projects :id "projects" :read-only t
-                         :description "The projects the user can work on, a line each")
-                   (list #'ponteggio-strumenti-open-agent :id "open-agent"
-                         :description (concat "Open an agent in a project or directory of the "
-                                              "user, and tell it what to do first"))
-                   (list #'ponteggio-strumenti-tell :id "tell"
-                         :description "Tell an agent that is open something more"))
-             more)))
+                           "an agent like you, in your mode, with open-agent, telling it what "
+                           "to do, and tell it more with tell, as the user would.  It tells the "
+                           "user itself when it waits; you cannot answer for the user.  If the "
+                           "user set goals for this session, read them with goals, and say each "
+                           "one reached with goal-reached when it is.")
+     :tools (cons (list #'ponteggio-strumenti-projects :id "projects" :read-only t
+                        :description "The projects the user can work on, a line each")
+                  more)))
   ;; It says it is already running as an error, and that is all it can say.
   (ignore-errors (mcp-server-lib-start)))
 

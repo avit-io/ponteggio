@@ -189,9 +189,11 @@ buffer quando l'agente è uscito.
 **Gli obiettivi e gli strumenti.** Con `o` si dà un obiettivo alla sessione, e la riga in cima al
 buffer dice quali sono e quali raggiunti. Ogni sessione riceve degli strumenti di Ponteggio, in
 MCP, che sono i tuoi gesti: `projects`, i progetti che Emacs conosce, `open-agent`, che apre un
-agente in un progetto e gli dice che cosa fare, `tell`, che gli dice altro, e `goals` e `goal-reached`, con cui l'agente legge gli obiettivi e dice
+agente come lui, nella sua modalità, in un progetto e gli dice che cosa fare, `tell`, che dice altro a
+un agente come lui, e `goals` e `goal-reached`, con cui l'agente legge gli obiettivi e dice
 quando uno è raggiunto (è la sua parola: `d` mostra che cosa ha fatto). Così un agente può guardare
-le tue issue e chiederti su quale lavorare: basta chiederglielo. Serve che Emacs sia un server, e il pacchetto
+le tue issue e chiederti su quale lavorare: basta chiederglielo. Attraverso Ponteggio un agente non
+ha più permessi di quanti ne abbia da solo: non scrive nei terminali, e chi apre è come lui. Serve che Emacs sia un server, e il pacchetto
 [`mcp-server-lib`](https://github.com/laurynas-biveinis/mcp-server-lib.el).
 
 ## Da sapere

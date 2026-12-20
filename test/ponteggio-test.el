@@ -989,7 +989,7 @@ as envrc gives one."
     (should (equal (funcall after '((ask 1 "Write" nil) (end))) '((gone))))))
 
 (defconst ponteggio-test--told
-  '((ready "s" nil) (said "x") (reply "y") (reply "\nz") (use "Write" "{}") (result t "z")
+  '((ready "s" nil) (mode "auto") (said "x") (reply "y") (reply "\nz") (use "Write" "{}") (result t "z")
     (result nil "no") (note "n") (ask 1 "Write" nil) (ask 2 "Bash" nil) (answered 1 t)
     (answered 2 nil) (answered 1 always) (done t) (done nil) (end) (change "a" "patch")
     (plan (("pending" . "a"))) (helper "h" "a") (helped "h" t "ok") (aside "h" (reply "z"))
@@ -1208,7 +1208,7 @@ agent asks it."
                                    (append (list "sh" (expand-file-name "test/sessione/agent.sh"
                                                                         ponteggio-test--root))
                                            more)
-                                   '(ready said reply use result note ask answered done end
+                                   '(ready mode said reply use result note ask answered done end
                                            change)))))))
          (ponteggio-agents (funcall stand-in))
          (ponteggio-garzone-agent 'stand-in)
@@ -1251,7 +1251,7 @@ agent asks it."
              (should (equal (ponteggio-test--until
                              (lambda () (and (string-search "# the mode is default" (funcall text)) t)))
                             t))
-             (should (string-prefix-p "  # No such mode\n" (funcall text)))
+             (should (string-prefix-p "  # the mode is auto\n  # No such mode\n" (funcall text)))
              (with-current-buffer name (let ((inhibit-read-only t)) (erase-buffer)))
              ;; One writes something, in a buffer of its own, and says it: it works, and
              ;; then it asks leave, and waits.  What cannot be said is not lost.
@@ -1422,7 +1422,10 @@ ARGUMENTS) calls TOOL and gives the text it answers.  The script is ended after.
 (ert-deftest ponteggio-strumenti-are-served-as-an-agent-calls-them ()
   "The script the agent runs, with what a session gives it: one's own gestures, and no more.
 The projects; an agent opened in one and told what to do, shown nowhere, which
-then tells the user itself that it waits; and told more, as one writes to it."
+then tells the user itself that it waits; and told more, as one writes to it.
+Through them an agent is let do no more than it is: what it opens is its agent,
+in its mode before it is told anything; it tells only an agent as it is, and
+never a terminal, which would run what it is sent."
   (skip-unless (ponteggio-test--frame))
   (let* ((root (file-name-as-directory (make-temp-file "proj" t)))
          (name (ponteggio-space-name root))
@@ -1433,11 +1436,22 @@ then tells the user itself that it waits; and told more, as one writes to it."
                        '("true") #'ponteggio-agent-plain-launch nil
                        (ponteggio-session
                         (list "sh" (expand-file-name "test/sessione/agent.sh" ponteggio-test--root))
-                        '(ready said reply use result note ask answered done end change))))
+                        '(ready mode said reply use result note ask answered done end change))))
                 (cons 'shell (ponteggio-agent '("sh") #'ponteggio-agent-plain-launch nil))))
-         (ponteggio-garzone-agent 'stand-in)
+         (ponteggio-garzone-agent 'shell)
          (agent (format "stand-in: %s" name))
-         (terminal (format "shell: %s" name)))
+         (terminal (format "shell: %s" name))
+         (parent (generate-new-buffer " parent"))
+         (opened nil)
+         (mode (lambda (buffer) (buffer-local-value 'ponteggio-sessione-current-mode
+                                                    (get-buffer buffer))))
+         (text (lambda (buffer) (with-current-buffer buffer (buffer-string)))))
+    ;; Who calls the tools: a session of the stand-in, in its mode default.
+    (with-current-buffer parent
+      (ponteggio-sessione-mode)
+      (setq-local ponteggio-buffer-what (ponteggio-what-sessione 'stand-in root "s-0"))
+      (setq-local ponteggio-sessione-key "ponteggio-test-tools")
+      (setq-local ponteggio-sessione-current-mode "default"))
     (should
      (ponteggio-test--with-server
       (lambda ()
@@ -1447,14 +1461,15 @@ then tells the user itself that it waits; and told more, as one writes to it."
              (lambda ()
                (switch-to-buffer "file")
                (ponteggio-test--mcp
-                (ponteggio-strumenti-servers)
+                (ponteggio-sessione--servers parent)
                 (lambda (tools call)
-                  (should (equal tools '("projects" "open-agent" "tell")))
+                  (should (equal tools '("projects" "open-agent" "tell" "goals" "goal-reached")))
                   (should (equal (funcall call "projects" nil) (format "%s %s" name root)))
                   ;; Opened in a project and told: shown nowhere, the user's windows stay.
                   (should (string-prefix-p (format "%s is open in %s" agent root)
                                            (funcall call "open-agent"
                                                     `((where . ,name) (message . "write a.txt")))))
+                  (setq opened (list agent))
                   (should (equal (ponteggio-test--windows) '("file")))
                   ;; It was told: it works, and asks leave; it waits for the user, not for the
                   ;; agent that opened it.
@@ -1463,20 +1478,37 @@ then tells the user itself that it waits; and told more, as one writes to it."
                                                                         (get-buffer agent))
                                                     '(waiting "Write"))))
                                  t))
-                  (should (string-search "> write a.txt"
-                                         (with-current-buffer agent (buffer-string))))
+                  ;; Its agent began in auto: it was put in the mode of who opened it, and
+                  ;; only then told.
+                  (should (equal (funcall mode agent) "default"))
+                  (should (string-search "  # the mode is auto\n  # the mode is default\n\n> write a.txt"
+                                         (funcall text agent)))
                   ;; Told more while it is in a turn: what one is told, it is told.
                   (should (string-search "The agent is in a turn"
                                          (funcall call "tell" `((agent . ,agent) (message . "more")))))
-                  ;; A terminal is told as one types in it.
+                  ;; A terminal is not told: it would run what it is sent, and nobody asks.
                   (with-current-buffer "file" (setq-local default-directory root))
                   (ponteggio-terminal root)
                   (switch-to-buffer "file")
-                  (should (equal (funcall call "tell" `((agent . ,terminal) (message . "echo hi > out")))
-                                 (format "%s is told" terminal)))
-                  (should (equal (ponteggio-test--until
-                                  (lambda () (file-exists-p (expand-file-name "out" root))))
-                                 t))
+                  (should (string-search "a terminal is none"
+                                         (funcall call "tell" `((agent . ,terminal)
+                                                                (message . "echo hi > out")))))
+                  (sleep-for 0.2)
+                  (should-not (file-exists-p (expand-file-name "out" root)))
+                  ;; Who opens is in a mode its agent cannot be in: it opens, and is not told.
+                  (with-current-buffer parent (setq-local ponteggio-sessione-current-mode "plan"))
+                  (let ((other (car (split-string (funcall call "open-agent"
+                                                           `((where . ,name) (message . "write a.txt")))
+                                                  " is open"))))
+                    (setq opened (cons other opened))
+                    (should (equal (ponteggio-test--until
+                                    (lambda () (and (string-search "No such mode" (funcall text other)) t)))
+                                   t))
+                    (should (equal (funcall mode other) "auto"))
+                    (should-not (string-search "> write" (funcall text other))))
+                  ;; Nor does it tell one that is in another mode than it is.
+                  (should (string-search "in another mode"
+                                         (funcall call "tell" `((agent . ,agent) (message . "more")))))
                   ;; Nowhere, and nobody.
                   (should (string-search "No project or directory nowhere"
                                          (funcall call "open-agent"
@@ -1488,7 +1520,8 @@ then tells the user itself that it waits; and told more, as one writes to it."
                       (when-let* ((process (get-buffer-process buffer)))
                         (set-process-query-on-exit-flag process nil))
                       (kill-buffer buffer)))
-                  (list agent terminal))
+                  (append opened (list terminal parent)))
+          (mcp-server-lib-unregister-server "ponteggio-test-tools")
           (delete-directory root t)))))))
 
 (ert-deftest ponteggio-sessione-goals-are-yours-and-the-agent-reaches-them ()
