@@ -50,17 +50,17 @@ non ci mette mano.
 
 * Chi aspetta, e dove
 
-La riga dice quanti ti aspettano e in quali cantieri:
+La riga dice i garzoni per cantiere, e chi ti aspetta ha =!=:
 
 #+begin_example
-!2 api web
+api: claude* qwen!  ·  web: claude~
 #+end_example
 
 | =C-c p n= | va al prossimo garzone che ti aspetta, in qualunque cantiere |
 | =C-c p s= | va a un garzone: prima quelli che non si vedono              |
+| =C-c p e= | l'elenco dei garzoni, con che cosa chiede chi ti aspetta      |
 
-Ci va come a qualunque buffer, dove sei. Se nessuno ti aspetta, la riga
-non dice niente: chi lavora lo dice nella sua mode line.
+Ci va come a qualunque buffer, dove sei.
 
 * I tab
 

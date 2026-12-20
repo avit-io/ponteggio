@@ -82,14 +82,14 @@ C-c p n                il prossimo garzone che ti aspetta, in qualunque cantiere
 C-x t b  …  C-x t 0    un garzone a tutto schermo, e indietro
 #+end_example
 
-Nella riga in basso, quanti ti aspettano e in quali cantieri:
+Nella riga in basso, tutti i garzoni per cantiere, e come stanno: =*=
+lavora, =!= ti aspetta, =~= è uscito.
 
 #+begin_example
-!1 web
+api: claude*  ·  web: claude!
 #+end_example
 
-Ogni garzone dice come sta nella sua mode line: =*= lavora, =!= ti
-aspetta, =~= è uscito.
+=C-c p e= li dice per intero, in un elenco.
 
 * Una giornata
 
@@ -107,7 +107,7 @@ ieri sera.
    finestra all'altra.
 4. Gli scrivi, e mentre lavora (=*= nella sua mode line) =C-x p p=,
    =web=: un altro progetto, magari un altro garzone.
-5. In basso compare =!1 api=: il garzone di =api= ti aspetta. =C-c p n= te
+5. In basso compare =api: claude!=: il garzone di =api= ti aspetta. =C-c p n= te
    lo porta dove sei. Rispondi, e torni a =web= con =C-x b=.
 6. Vuoi leggerlo a tutto schermo: =C-x t b=, il suo nome. Quando hai
    finito, =C-x t 0=, e torni allo schermo di prima com'era.

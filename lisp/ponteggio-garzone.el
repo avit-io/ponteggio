@@ -419,7 +419,9 @@ starts, to show it: the terminal is born as large as the window it is in."
                  (signal (car failure) (cdr failure))))
         (setq-local ponteggio-garzone-token token)
         (ponteggio-pontata-mark what)))
-    (ponteggio-state-set buffer (ponteggio-state-idle))
+    ;; Only an agent that tells has a state: a terminal has none, and is no garzone.
+    (when codec
+      (ponteggio-state-set buffer (ponteggio-state-idle)))
     buffer))
 
 ;;;###autoload

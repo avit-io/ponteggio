@@ -257,7 +257,7 @@ Ognuna ha una proposta, nessuna è decisa.
 Apri un file, come sempre; =C-x 3= se vuoi due finestre; =C-c p g=
 nell'altra, e l'agente parte lì, nella cartella del progetto in cui sei.
 Lavori sul file. Quando l'agente ti aspetta l'echo area lo dice e la
-riga ha =!1 api=; =C-c p n= ti porta da lui, rispondi, =C-x b= e torni.
+riga ha =api: claude!=; =C-c p n= ti porta da lui, rispondi, =C-x b= e torni.
 
 Con più progetti è lo stesso: cambi progetto con =C-x p p=, come in
 Emacs, apri agenti dove ti servono, e la riga dice chi ti aspetta e
@@ -350,12 +350,13 @@ Il codice di oggi non è ancora questo. Per arrivarci:
   sono come chi chiama: stesso agente, stessa modalità; =tell= non
   scrive nei terminali.
 
-- *La riga è dell'attenzione.* (fatto, da allargare) Oggi dice quanti
-  ti aspettano e in quali spazi (=!2 api web=), e niente se nessuno
-  aspetta. Deve dire tutti gli agenti e il loro stato, per spazio: è il
-  colpo d'occhio, qui sopra.
-- *L'elenco.* (da fare) =*Ponteggio*=, in =tabulated-list-mode=, e un
-  tasto di =C-c p= per aprirlo.
+- *La riga è dell'attenzione.* (fatto) Dice tutti i garzoni e il loro
+  stato, per spazio: è il colpo d'occhio, qui sopra. Un terminale non ha
+  stato, e non c'è. Accorciarla quando i garzoni sono tanti resta da
+  decidere con l'uso.
+- *L'elenco.* (fatto) =*Ponteggio*=, in =tabulated-list-mode=, con
+  =C-c p e=. «Chiede» è ciò che lo stato dice: nel canale terminale il
+  nome dello strumento, nel canale testo il titolo della richiesta.
 - *La riga in alto, in intonaco.* (da fare, fuori da Ponteggio)
   =tab-bar-format-global= nella barra dei tab.
 
@@ -447,7 +448,8 @@ ponteggio-state-functions  : hook (buffer, prima, dopo)    ; chi ascolta: la rig
 ponteggio-pontata-read     : → Snapshot           ; l'unico ingresso
 ponteggio-snapshot-hidden  : Snapshot → List nome ; gli agenti che nessuna finestra mostra
 ponteggio-snapshot-waiting : Snapshot → List nome ; chi aspetta, di ogni spazio, da dopo quello su cui stai
-ponteggio-pontata-line     : Snapshot → String    ; "!2 api web": quanti aspettano, e dove
+ponteggio-pontata-line     : Snapshot → String    ; "api: claude* qwen!": i garzoni, per spazio
+ponteggio-pontata-entries  : Snapshot → List riga ; le righe dell'elenco, per tabulated-list-mode
 
 ponteggio-go               : buffer → effetto     ; ci va come C-x b: dove si vede, o qui; categoria ponteggio
 ponteggio-space-of         : buffer → spazio      ; quello fissato quando l'agente si è aperto; nil per un file
