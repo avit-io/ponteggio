@@ -7,16 +7,16 @@ Dopo il prefisso che hai scelto (qui =C-c p=), in =ponteggio-command-map=:
 
 | =t= | =ponteggio-terminal=       | il terminale del progetto; col prefisso, un altro      |
 | =l= | =ponteggio-send=           | la riga o la regione al terminale; col prefisso, a quale |
-| =g= | =ponteggio-garzone=        | un agente in un terminale, dove sei; col prefisso, quale agente |
-| =S= | =ponteggio-sessione=       | un agente senza terminale, dove sei; col prefisso, quale agente |
-| =G= | =ponteggio-garzone-again=  | rilancia l'agente uscito; una sessione la riprende     |
-| =n= | =ponteggio-next=           | il prossimo agente che ti aspetta, in qualunque spazio |
-| =s= | =ponteggio-show=           | va a un agente, di qualunque spazio: prima quelli che non si vedono |
+| =g= | =ponteggio-garzone=        | un garzone nel canale terminale, dove sei; col prefisso, quale agente |
+| =S= | =ponteggio-sessione=       | un garzone nel canale testo, dove sei; col prefisso, quale agente |
+| =G= | =ponteggio-garzone-again=  | rilancia il garzone uscito; in testo riprende la conversazione |
+| =n= | =ponteggio-next=           | il prossimo garzone che ti aspetta, in qualunque cantiere |
+| =s= | =ponteggio-show=           | va a un garzone, di qualunque cantiere: prima quelli che non si vedono |
 
 Nessuno di questi dispone le finestre: tutto compare come con =C-x b=,
 dove si vede già o nella finestra in cui sei.
 
-Nel buffer di una sessione:
+Nel buffer di un garzone in testo:
 
 | =RET=      | =ponteggio-sessione-write=    | scrivi all'agente, in un buffer |
 | =s=        | =ponteggio-sessione-say=      | gli dici una riga              |
@@ -25,7 +25,7 @@ Nel buffer di una sessione:
 | =n=        | =ponteggio-sessione-no=       | lo neghi                       |
 | =d=        | =ponteggio-sessione-review=   | le modifiche del turno, diff   |
 | =m=        | =ponteggio-sessione-set-mode= | la modalità dell'agente        |
-| =o=        | =ponteggio-sessione-goal=     | un obiettivo della sessione    |
+| =o=        | =ponteggio-sessione-goal=     | un obiettivo del garzone       |
 | =C-c C-c=  | =ponteggio-sessione-stop=     | fermi il turno                 |
 
 Nel buffer dove scrivi all'agente, quello che =RET= apre:
@@ -51,17 +51,17 @@ Dentro un terminale vterm (capitolo 4):
 
 * Le opzioni
 
-| =ponteggio-agents=              | =claude=, =qwen=, =shell= | gli agenti: un nome e come si lancia                    |
-| =ponteggio-garzone-agent=       | =claude=                  | quale parte se non lo chiedi                            |
+| =ponteggio-agents=              | =claude=, =qwen=, =shell= | gli agenti: un nome e come si lancia; =shell= è il terminale |
+| =ponteggio-garzone-agent=       | =claude=                  | quale agente parte se non lo chiedi                     |
 | =ponteggio-garzone-terminal=    | =ponteggio-garzone-term=  | il terminale; =ponteggio-garzone-vterm= con vterm        |
-| =ponteggio-garzone-environment= | niente                    | che cosa togliere o mettere nell'ambiente di un agente |
-| =display-buffer-alist=          | di Emacs                  | dove compare un buffer, anche un agente (capitolo 2)    |
+| =ponteggio-garzone-environment= | niente                    | che cosa togliere o mettere nell'ambiente di un garzone |
+| =display-buffer-alist=          | di Emacs                  | dove compare un buffer, anche un garzone (capitolo 2)   |
 
 * I segni nella riga
 
-| =*= | lavora        |
-| =!= | aspetta te    |
-| =~= | se n'è andato |
+| =*= | lavora     |
+| =!= | ti aspetta |
+| =~= | è uscito   |
 
 Il capitolo dopo: [[file:08-ricette.org][ricette per le viste]].
 

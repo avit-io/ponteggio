@@ -9,7 +9,7 @@
 Si apre dove sei, come un file: una shell nella cartella del progetto,
 con l'ambiente che Emacs dà a quella cartella (con envrc, il devShell
 del suo =.envrc=). Non ha segno nella riga e non ti aspetta mai: dentro
-non c'è nessun agente.
+non c'è nessun garzone: un terminale non lo è.
 
 Se la shell esce (=exit=), il buffer resta. =C-c p G= la rilancia lì;
 =C-x k= lo chiude.
@@ -17,7 +17,7 @@ Se la shell esce (=exit=), il buffer resta. =C-c p G= la rilancia lì;
 * Mandargli la riga
 
 | =C-c p l=     | manda al terminale del progetto la riga su cui sei, o la regione        |
-| =C-u C-c p l= | chiede a quale terminale: anche a un agente, per cui una riga è un messaggio |
+| =C-u C-c p l= | chiede a quale terminale: anche a un garzone nel canale terminale, per cui una riga è un messaggio |
 
 È come se la scrivessi lì, e tu resti dove sei: nel file con il comando
 di test, in un appunto con i comandi del deploy. Più righe sono più
@@ -44,7 +44,7 @@ Un tasto con =C-c= che vterm non conosce (=C-c C-k=) Emacs lo dice
 
 Un terminale è largo quanto la sua finestra, ma vterm, di suo, non
 scende sotto le 80 colonne. In una finestra più stretta, per esempio un
-agente accanto a un file, il programma disegna righe più larghe della
+garzone accanto a un file, il programma disegna righe più larghe della
 finestra, e lo schermo si rompe. Si abbassa il minimo:
 
 #+begin_src emacs-lisp
@@ -92,8 +92,9 @@ terminale.
 
 Che cosa è diverso, o non c'è:
 
-- Se Emacs muore, muore tutto, terminali compresi. Le sessioni degli
-  agenti si riprendono (capitolo 6); i comandi lanciati in una shell no.
+- Se Emacs muore, muore tutto, terminali compresi. I garzoni in testo
+  riprendono la conversazione (capitolo 6); i comandi lanciati in una
+  shell no.
 - Un pane chiuso in tmux chiude il programma; una finestra chiusa in
   Emacs no: il buffer resta, e =C-x k= lo chiude davvero.
 - Numerare i pannelli e ruotarli: c'è ciò che Emacs ha per le finestre
@@ -107,9 +108,10 @@ di una sessione di tmux.
 
 * Altri programmi in un terminale
 
-Il terminale del progetto è un /agente che non c'è/: =shell=, uno degli
-agenti di =ponteggio-agents=, che non racconta niente e a cui non si dà
-niente. Qualunque programma si apre allo stesso modo:
+Ponteggio apre il terminale del progetto come un programma qualunque:
+=shell= è una voce di =ponteggio-agents= che non racconta niente e a cui
+non si dà niente, e per questo non è un garzone. Qualunque programma si
+apre allo stesso modo:
 
 #+begin_src emacs-lisp
 (push (cons 'top (ponteggio-agent '("htop") #'ponteggio-agent-plain-launch nil))
@@ -118,4 +120,4 @@ niente. Qualunque programma si apre allo stesso modo:
 
 Poi =C-u C-c p g= e =top=.
 
-Il capitolo dopo: [[file:05-agenti.org][gli agenti]].
+Il capitolo dopo: [[file:05-garzoni.org][i garzoni]].

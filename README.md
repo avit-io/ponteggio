@@ -1,18 +1,32 @@
 # Ponteggio
 
-Agenti in Emacs, e tu che vedi chi lavora e chi ti aspetta: più agenti alla volta, ognuno nel suo
-terminale o nel suo buffer, ognuno del suo progetto. Dentro Emacs, anche da terminale; niente
-browser. Ponteggio lavora sotto e produce solo buffer: come disporli è di Emacs. Se lo carichi e
-apri un file, è Emacs com'è sempre stato.
+Garzoni in Emacs, e tu che vedi chi lavora e chi ti aspetta. Un garzone è un agente al lavoro
+(Claude Code, Qwen Code, o un altro) nel suo cantiere, la cartella dove l'hai aperto; gli parli nel
+suo terminale o in testo, in un buffer di Emacs. Più garzoni alla volta, dentro Emacs, anche da
+terminale; niente browser. Ponteggio lavora sotto e produce solo buffer: come disporli è di Emacs.
+Se lo carichi e apri un file, è Emacs com'è sempre stato.
 
-Il ponteggio sta davanti alla parete: regge chi lavora, e a lavoro finito si smonta. Una
-*pontata* è la fascia d'affresco dipinta da un suo piano.
+Il ponteggio sta davanti alla parete: regge chi lavora, e a lavoro finito si smonta. Il garzone è
+quello di bottega: lavora lui, e il gusto resta del maestro.
+
+## Le parole
+
+| Termine   | Che cos'è                                                                          |
+|-----------|------------------------------------------------------------------------------------|
+| agente    | un programma che sa lavorare da sé: Claude Code, Qwen Code                         |
+| garzone   | un agente al lavoro, aperto da te, nel suo buffer: l'unità di Ponteggio            |
+| cantiere  | la cartella in cui un garzone lavora; si fissa quando parte                         |
+| canale    | come gli parli: nel suo *terminale*, o in *testo*, in un buffer di Emacs, via ACP   |
+| stato     | come sta un garzone: fermo, lavora (`*`), ti aspetta (`!`), uscito (`~`)           |
+| terminale | una shell nel cantiere: non è un garzone, e non ha stato                            |
+
+Il glossario intero è nel [disegno](docs/design.org#il-glossario).
 
 ## Il lavoro è nei buffer, le viste sono tue
 
-Un terminale, un agente, una sessione sono buffer. Di un buffer Ponteggio sa ciò che serve: che
-cos'è, chi ci lavora e come sta, di quale progetto è, se ti aspetta. È lì che vive il lavoro, ed è
-lì che Ponteggio lo segue.
+Un garzone e un terminale sono buffer. Di un garzone Ponteggio sa ciò che serve: quale agente è, in
+quale cantiere lavora, come sta, se ti aspetta. È lì che vive il lavoro, ed è lì che Ponteggio lo
+segue.
 
 Come lo guardi è tuo: quante finestre, quali tab, chi a tutto schermo, chi da parte. Le viste le
 decidi tu, con i tasti di Emacs, e Ponteggio non le dispone e non le ricorda. Decide quale buffer,
@@ -34,18 +48,24 @@ schermo alle spalle.
 (ponteggio-pontata-line (ponteggio-pontata-read))           ; ⇒ "!1 web": chi ti aspetta, e dove
 ```
 
+Il codice usa ancora alcune parole vecchie: un garzone in terminale è `(garzone …)`, uno in testo
+`(sessione …)`, il cantiere è lo `space`. Si allineano un pezzo alla volta.
+
 ## L'idea
 
-1. **Il lavoro è nei buffer.** Che cosa è un buffer, il suo stato e il suo spazio sono segni sul
+1. **Il colpo d'occhio.** Il problema non è far lavorare i garzoni, è vederli: chi lavora, chi ha
+   finito, chi ti aspetta. Oggi la riga dice chi ti aspetta e dove; deciso, non ancora fatto: dirà
+   sempre tutti i garzoni, per cantiere, e un elenco, `*Ponteggio*`, li dirà per intero.
+2. **Il lavoro è nei buffer.** Che cosa è un garzone, il suo stato e il suo cantiere sono segni sul
    buffer; le finestre sono di Emacs, e non portano niente di Ponteggio.
-2. **Lo stato è una funzione.** Un agente racconta eventi; l'evento si legge in una somma, e lo
+3. **Lo stato è una funzione.** Un garzone racconta eventi; l'evento si legge in una somma, e lo
    stato dopo un evento è una funzione pura, con le sue leggi, come in
    [Sinopia](https://github.com/avit-io/sinopia).
-3. **Ci si arriva per gradi.** Ciò che si avvolge è l'agente che oggi gira nel suo terminale:
-   prima lo si fa partire e lo si ascolta, poi gli si parla senza terminale.
+4. **Ci si arriva per gradi.** Ciò che si avvolge è l'agente che oggi gira nel suo terminale:
+   prima lo si fa partire e lo si ascolta, poi gli si parla in testo.
 
 La guida, per usarlo: <https://avit-io.github.io/ponteggio/> (in `guida/`, `make site`). Il disegno,
-con le firme, le leggi, i gradi e i limiti, è in [docs/design.org](docs/design.org).
+con il glossario, le firme, le leggi, i gradi e i limiti, è in [docs/design.org](docs/design.org).
 
 ## Usarlo
 
@@ -60,27 +80,27 @@ terminale, dove gli altri tasti vanno a chi ci lavora.
 
 | Tasto     | Comando             | Che cosa fa                                                           |
 |-----------|---------------------|-----------------------------------------------------------------------|
+| `C-c p g` | `ponteggio-garzone` | apre dove sei un garzone nel canale terminale, in una cartella; col prefisso chiede quale agente |
+| `C-c p S` | `ponteggio-sessione` | apre dove sei un garzone nel canale testo, in una cartella; col prefisso chiede quale agente |
+| `C-c p G` | `ponteggio-garzone-again` | rilancia il garzone uscito; in testo riprende la conversazione |
+| `C-c p n` | `ponteggio-next`    | va al prossimo garzone che ti aspetta, in qualunque cantiere          |
+| `C-c p s` | `ponteggio-show`    | va a un garzone, di qualunque cantiere: prima propone quelli che non si vedono |
 | `C-c p t` | `ponteggio-terminal` | va al terminale del progetto, e lo apre dove sei se non c'è; col prefisso, un altro |
-| `C-c p l` | `ponteggio-send` | manda la riga, o la regione, al terminale del progetto; col prefisso chiede a quale garzone |
-| `C-c p g` | `ponteggio-garzone` | apre dove sei un terminale con l'agente in una cartella; col prefisso chiede quale agente |
-| `C-c p S` | `ponteggio-sessione` | apre dove sei una sessione: l'agente senza terminale, in un buffer che si legge |
-| `C-c p G` | `ponteggio-garzone-again` | rilancia l'agente del buffer, quando è uscito; una sessione riprende |
-| `C-c p n` | `ponteggio-next`    | va al prossimo agente che ti aspetta, in qualunque spazio              |
-| `C-c p s` | `ponteggio-show`    | va a un agente, di qualunque spazio: prima propone quelli che non si vedono |
+| `C-c p l` | `ponteggio-send` | manda la riga, o la regione, al terminale del progetto; col prefisso chiede a quale |
 
 Ponteggio decide quale buffer, mai dove: tutto compare come con `C-x b`, nella finestra che lo
 mostra o in quella in cui sei, anche ciò che si apre, come un file con `find-file`.
 `display-buffer-alist` dice altrimenti, come per ogni buffer.
 
-La riga dice quanti ti aspettano e in quali spazi (`!2 api web`), e niente se nessuno aspetta.
-Come sta ogni agente lo dice lui, nella sua mode line: `Agent` e il segno, `*` lavora, `!` aspetta
-te, `~` se n'è andato, niente se è fermo.
+La riga dice quanti ti aspettano e in quali cantieri (`!2 api web`), e niente se nessuno aspetta.
+Come sta ogni garzone lo dice lui, nella sua mode line: `Agent` e il segno, `*` lavora, `!` ti
+aspetta, `~` è uscito, niente se è fermo.
 
-## Senza agenti
+## Il terminale
 
-Lavorare senza agenti è lavorare con l'agente che non c'è. `shell` è un agente come gli altri, che
-non racconta niente e a cui non si dà niente: un suo garzone è un terminale nella cartella del
-progetto, che non aspetta mai. `C-c p t` ci va, e lo apre se non c'è.
+`C-c p t` apre una shell nella cartella del progetto, dove sei, e ci va se c'è già. Non è un
+garzone: non ha stato, non ti aspetta, non è nella riga. Ponteggio la apre come un programma
+qualunque, la voce `shell` di `ponteggio-agents`, che non racconta niente e a cui non si dà niente.
 
 Con un Emacs che resta acceso (`emacs --daemon`) e a cui ci si attacca (`emacsclient -t -a ''`) è
 ciò che di solito si chiede a tmux: i progetti, le finestre come pane, i terminali, e chiudere il
@@ -88,39 +108,41 @@ terminale stacca soltanto. Lo zoom di un pane è un tab con il solo buffer (`C-x
 poi `C-x t 0`). Un terminale aperto da qui sa dov'è il suo Emacs, se è un server:
 `EDITOR=emacsclient` apre il file nel frame, non un Emacs dentro il terminale.
 
-Ogni programma che si vuole in un terminale è un agente così:
+Ogni programma che si vuole in un terminale si apre allo stesso modo:
 
 ```elisp
 (push (cons 'top (ponteggio-agent '("htop") #'ponteggio-agent-plain-launch nil)) ponteggio-agents)
 ```
 
-Ogni agente dice di sé dove lavora, il suo spazio: la cartella dove l'hai aperto, fissata quando si
-apre. I suoi strumenti sono quelli che Emacs dà a quella cartella: con envrc, quelli del flake. I file non hanno spazio: sono di Emacs, e li apri come sempre. `C-c p n`
-ti porta a chi aspetta, in qualunque spazio, dove sei. Un tab per spazio è una
-[ricetta](guida/08-ricette.org), non un comportamento.
-
 `C-c p l` manda al terminale del progetto la riga su cui sei, o la regione, come se la scrivessi
-lì, e tu resti dove sei. Col prefisso chiede a quale garzone: una riga mandata a un agente è un
-messaggio per lui.
+lì, e tu resti dove sei. Col prefisso chiede a quale: una riga mandata a un garzone nel canale
+terminale è un messaggio per lui.
+
+Ogni garzone dice di sé dove lavora, il suo cantiere: la cartella dove l'hai aperto, fissata quando
+parte. I suoi strumenti sono quelli che Emacs dà a quella cartella: con envrc, quelli del flake. I
+file non hanno cantiere: sono di Emacs, e li apri come sempre. `C-c p n` ti porta a chi aspetta, in
+qualunque cantiere, dove sei. Un tab per cantiere è una [ricetta](guida/08-ricette.org), non un
+comportamento.
 
 Se Emacs muore, muore tutto.
 
-## Un garzone: l'agente nel suo terminale
+## Il canale terminale
 
 Ponteggio esegue `claude`, non lo sostituisce: il ciclo resta quello di Claude Code, e così
 l'abbonamento (Pro, Max) funziona come in un terminale qualunque, perché è un terminale qualunque.
 
 1. Emacs dev'essere un server: `emacs --daemon`, o `M-x server-start`.
-2. `C-c p g`, e una cartella: lì parte `claude`, in un terminale, dove sei. Un altro progetto, un
+2. `C-c p g`, e una cartella: lì parte il garzone, in un terminale, dove sei. Un altro progetto, un
    altro garzone.
 3. Quando uno chiede un permesso, Emacs lo dice e nella riga compare `!`. `C-c p n` ti ci porta,
    anche se nessuna finestra lo mostra. Se il solo che aspetta è quello su cui stai, lo dice e non
    muove niente.
-4. Quando `claude` esce il buffer resta, con `~`. `C-c p G` lo rilancia lì: stesso comando,
-   stessa cartella, una sessione nuova.
+4. Quando l'agente esce il buffer resta, con `~`. `C-c p G` lo rilancia lì: stesso agente, stessa
+   cartella, una conversazione nuova.
 
-Lo stato arriva dagli hook di Claude Code. Glieli dà Ponteggio al lancio, con `--settings`: nei
-file di Claude Code non scrive niente, e raccontano solo gli agenti partiti da qui.
+Lo stato arriva dagli hook dell'agente. Glieli dà Ponteggio al lancio, con `--settings`: nei
+file dell'agente non scrive niente, e raccontano solo i garzoni partiti da qui. Ponteggio vede lo
+stato, non ciò che l'agente disegna: i permessi e la revisione, nel canale terminale, li fa lui.
 
 L'agente è un valore: il comando, come lo si lancia perché racconti, e come si legge ciò che
 racconta. `ponteggio-agents` ne ha due, `claude` e `qwen` ([Qwen Code](https://github.com/QwenLM/qwen-code),
@@ -135,13 +157,14 @@ agente, o uno di questi con altri argomenti, è un'altra voce:
 ```
 
 Il terminale di default è `term`, quello che Emacs ha, e disegna piano. Con il pacchetto `vterm`:
-`(setopt ponteggio-garzone-terminal #'ponteggio-garzone-vterm)`. Per un altro (`eat`) si dà una
-funzione come quella.
+`(setopt ponteggio-garzone-terminal #'ponteggio-garzone-vterm)`, e `vterm-min-window-width` più
+basso di 80 se un garzone sta in finestre strette. Per un altro (`eat`) si dà una funzione come
+quella.
 
-## Una sessione: l'agente senza terminale
+## Il canale testo
 
-`C-c p S` apre lo stesso agente senza il suo terminale. Ponteggio gli parla in
-[ACP](https://agentclientprotocol.com), il protocollo con cui gli agenti parlano agli editor che
+`C-c p S` apre un garzone in testo: lo stesso agente, senza la sua interfaccia. Ponteggio gli parla
+in [ACP](https://agentclientprotocol.com), il protocollo con cui gli agenti parlano agli editor che
 li ospitano, con la libreria [`acp`](https://github.com/xenodium/acp.el); ciò che l'agente racconta
 lo legge in una lingua sola, la stessa per ogni agente. Claude Code parla ACP con il suo adattatore,
 `claude-agent-acp`, che va installato; Qwen Code con `qwen --acp`. Il buffer è di Emacs, in sola
@@ -149,18 +172,18 @@ lettura: ci si cerca e ci si muove come in ogni altro, e i suoi tasti sono coman
 
 | Tasto       | Che cosa                                                                 |
 |-------------|--------------------------------------------------------------------------|
-| `RET`       | apre sotto un buffer in cui scrivere: `C-c C-c` lo dice, `C-c C-k` lo lascia |
+| `RET`       | apre un buffer in cui scrivere: `C-c C-c` lo dice, `C-c C-k` lo lascia  |
 | `s`         | dice una riga, dal minibuffer                                            |
 | `y` `a` `n` | rispondono a un permesso: sì, sì sempre (se l'agente lo offre), no       |
 | `m`         | sceglie la modalità dell'agente, fra quelle che dà                       |
-| `d`         | le modifiche del turno, come un diff; con `C-u`, di tutta la sessione    |
-| `o`         | dà un obiettivo alla sessione                                            |
+| `d`         | la revisione: le modifiche del turno, come un diff; con `C-u`, tutte     |
+| `o`         | dà un obiettivo al garzone                                               |
 | `C-c C-c`   | ferma il turno                                                           |
 
 ```
 > che cosa fa questo progetto?
 
-Mette agenti in Emacs, e dice chi ti aspetta.
+Mette garzoni in Emacs, e dice chi ti aspetta.
 
 [Read] {"file_path":"README.md"}
   = # Ponteggio
@@ -178,22 +201,23 @@ finito.
 
 **I permessi.** Che cosa ha bisogno di un permesso lo decide l'agente, con le sue regole, le tue
 impostazioni e la sua modalità: Ponteggio chiede a te ciò che gli viene chiesto. Quando lo chiede
-la sessione passa a `!`, Emacs lo dice, e `C-c p n` ti ci porta. «Sempre» vale quanto e per che cosa
+il garzone passa a `!`, Emacs lo dice, e `C-c p n` ti ci porta. «Sempre» vale quanto e per che cosa
 dice l'agente, e Claude Code non lo offre per ogni comando. Claude Code e Qwen Code partono nella
 modalità «auto», che non chiede niente: con `m` si sceglie quella che chiede (in Claude Code,
-`default`). La modalità non resta quando la sessione è ripresa.
+`default`). La modalità non resta quando il garzone riparte.
 
-**La ripresa.** Una sessione ha l'id che le dà l'agente, e `C-c p G` la riprende nello stesso
-buffer quando l'agente è uscito.
+**La ripresa.** Un garzone in testo ha la sua conversazione, con l'id che le dà l'agente, e
+`C-c p G` la riprende nello stesso buffer quando l'agente è uscito.
 
-**Gli obiettivi e gli strumenti.** Con `o` si dà un obiettivo alla sessione, e la riga in cima al
-buffer dice quali sono e quali raggiunti. Ogni sessione riceve degli strumenti di Ponteggio, in
-MCP, che sono i tuoi gesti: `projects`, i progetti che Emacs conosce, `open-agent`, che apre un
-agente come lui, nella sua modalità, in un progetto e gli dice che cosa fare, `tell`, che dice altro a
-un agente come lui, e `goals` e `goal-reached`, con cui l'agente legge gli obiettivi e dice
-quando uno è raggiunto (è la sua parola: `d` mostra che cosa ha fatto). Così un agente può guardare
-le tue issue e chiederti su quale lavorare: basta chiederglielo. Attraverso Ponteggio un agente non
-ha più permessi di quanti ne abbia da solo: non scrive nei terminali, e chi apre è come lui. Serve che Emacs sia un server, e il pacchetto
+**Gli obiettivi e gli strumenti.** Con `o` si dà un obiettivo al garzone, e la riga in cima al
+buffer dice quali sono e quali raggiunti. Ogni garzone in testo riceve degli strumenti di
+Ponteggio, in MCP, che sono i tuoi gesti: `projects`, i progetti che Emacs conosce, `open-agent`,
+che apre un garzone come lui, nella sua modalità, in un progetto e gli dice che cosa fare, `tell`,
+che dice altro a un garzone come lui, e `goals` e `goal-reached`, con cui l'agente legge gli
+obiettivi e dice quando uno è raggiunto (è la sua parola: `d` mostra che cosa ha fatto). Così un
+garzone può guardare le tue issue e chiederti su quale lavorare: basta chiederglielo. Attraverso
+Ponteggio un garzone non ha più permessi di quanti ne abbia da solo: non scrive nei terminali, e
+chi apre è come lui. Serve che Emacs sia un server, e il pacchetto
 [`mcp-server-lib`](https://github.com/laurynas-biveinis/mcp-server-lib.el).
 
 ## Da sapere
@@ -202,17 +226,18 @@ ha più permessi di quanti ne abbia da solo: non scrive nei terminali, e chi apr
   l'Emacs da cui partono ha `ANTHROPIC_API_KEY` nell'ambiente, possono usare quella chiave e non
   l'abbonamento: con `(setopt ponteggio-garzone-environment '("ANTHROPIC_API_KEY"))` non la
   trovano.
-- Più agenti in parallelo consumano lo stesso limite del piano.
-- Un agente, in un garzone o in una sessione, ha l'ambiente che Emacs dà a un buffer della sua
-  cartella: con envrc, gli strumenti del devShell del progetto, da qualunque buffer lo apri.
-- In un garzone, dopo il tuo sì a un permesso resta `!` finché lo strumento non ha
+- Più garzoni in parallelo consumano lo stesso limite del piano.
+- Un garzone, in qualunque canale, ha l'ambiente che Emacs dà a un buffer della sua cartella: con
+  envrc, gli strumenti del devShell del progetto, da qualunque buffer lo apri.
+- Nel canale terminale, dopo il tuo sì a un permesso resta `!` finché lo strumento non ha
   finito: Claude Code dice quando chiede, non quando riceve.
 - Gli aiutanti non sono di ACP: di chi è una chiamata lo dice Claude Code, in ciò che aggiunge al
   protocollo. Di Qwen Code non si vedono; il piano lo dà Qwen Code e non Claude Code.
-- Che cosa è provato con gli agenti veri: un garzone con Claude Code 2.1.346 (parte, e `!` arriva);
-  una sessione con `claude-agent-acp` 0.107.0 (un aiutante, una modifica e la sua revisione, un
-  turno fermato, gli obiettivi, «sempre», le modalità) e con Qwen Code 0.27.4 su un modello locale
-  piccolo (un turno con due permessi). Il resto è provato con controfigure che parlano come loro.
+- Che cosa è provato con gli agenti veri: un garzone in terminale con Claude Code 2.1.346 (parte, e
+  `!` arriva); un garzone in testo con `claude-agent-acp` 0.107.0 (un aiutante, una modifica e la
+  sua revisione, un turno fermato, gli obiettivi, «sempre», le modalità) e con Qwen Code 0.27.4 su
+  un modello locale piccolo (un turno con due permessi). Qwen Code in terminale non è provato. Il
+  resto è provato con controfigure che parlano come loro.
 
 Che cosa l'abbonamento permette e che cosa no, e che cosa ne segue per i gradi successivi, è in
 [docs/design.org](docs/design.org#con-claude-code-e-labbonamento-max).
@@ -247,12 +272,13 @@ Senza Nix bastano le due `lisp/` nel `load-path`.
 
 | Grado | Che cosa                                               | Stato            |
 |-------|--------------------------------------------------------|------------------|
-| 1     | la pontata: tessere, disposizione, riserva             | tolto: le finestre sono di Emacs |
-| 2     | il garzone e la spia: chi lavora e chi aspetta, dagli hook | qui          |
-| 3     | la sessione: eventi invece di un terminale             | qui              |
-| 4     | rispondere ai permessi dal buffer, anche «sempre»; fermare un turno; rivederne le modifiche | qui, per le sessioni |
+| 1     | tessere, disposizione, riserva                         | tolto: le finestre sono di Emacs |
+| 2     | il garzone in terminale, e chi aspetta, dagli hook     | qui              |
+| 3     | il garzone in testo: eventi invece di un terminale     | qui              |
+| 4     | rispondere ai permessi dal buffer, anche «sempre»; fermare un turno; rivederne le modifiche | qui, nel canale testo |
 | 4     | i permessi come effetti di Sinopia; la revisione su un worktree | disegnato |
-| –     | gli strumenti e gli obiettivi: l'agente che lavora su Ponteggio | qui, per le sessioni |
+| –     | gli strumenti e gli obiettivi: il garzone che lavora su Ponteggio | qui, nel canale testo |
+| –     | il colpo d'occhio: la riga di tutti i garzoni, l'elenco | disegnato        |
 | 5     | il ciclo in casa                                       | solo con chiave API |
 
 ## I parenti

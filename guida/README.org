@@ -3,18 +3,18 @@
 
 Il ponteggio sta davanti alla parete: regge chi lavora, più d'uno alla
 volta, e a lavoro finito si smonta. Qui la parete è Emacs, e chi lavora
-sei tu, con i tuoi terminali, e quando vuoi gli agenti che scrivono
-codice accanto a te.
+sei tu, con i tuoi terminali, e quando vuoi dei /garzoni/: agenti che
+scrivono codice accanto a te.
 
 Ponteggio fa tre cose, e ognuna si usa senza le altre:
 
-- *separa*: ogni agente è del suo /spazio/, la cartella dove l'hai
-  aperto;
+- *fa lavorare i garzoni*: un garzone è un agente al lavoro (Claude Code,
+  Qwen Code, o un altro) nel suo /cantiere/, la cartella dove l'hai
+  aperto. Gli parli nel suo terminale o in testo, in un buffer di Emacs;
+- *ti dice chi ti aspetta*: come sta ogni garzone, e un tasto per andare
+  da chi ha bisogno di te;
 - *apre il terminale*: quello del progetto, e gli manda una riga dal
-  buffer in cui sei;
-- *fa lavorare gli agenti*: qualunque agente nel suo terminale (Claude
-  Code, Qwen Code, o un altro), o in un buffer di Emacs, e ti dice chi di
-  loro ti aspetta.
+  buffer in cui sei.
 
 Con un Emacs che resta acceso è ciò che di solito si chiede a tmux: i
 progetti, i pannelli, i terminali, staccarsi e riattaccarsi. Lo
@@ -22,14 +22,13 @@ strumento è uno, ed è Emacs.
 
 Ponteggio lavora sotto, ma produce solo buffer: come disporli è di
 Emacs, e tuo. Se lo carichi e apri un file, è Emacs com'è sempre stato;
-Ponteggio comincia dove comincia un agente.
+Ponteggio comincia dove comincia un garzone.
 
 * Il lavoro è nei buffer, le viste sono tue
 
-Un terminale, un agente, una sessione sono /buffer/. Di un buffer
-Ponteggio sa tutto ciò che serve: che cos'è, chi ci lavora e come sta, di
-quale progetto è, se ti aspetta. È lì che vive il lavoro, ed è lì che
-Ponteggio lo segue.
+Un garzone e un terminale sono /buffer/. Di un garzone Ponteggio sa
+tutto ciò che serve: quale agente è, in quale cantiere lavora, come sta,
+se ti aspetta. È lì che vive il lavoro, ed è lì che Ponteggio lo segue.
 
 Come lo guardi è tuo: quante finestre, quali tab, chi a tutto schermo,
 chi da parte. Le viste le decidi tu, con i tasti di Emacs, e Ponteggio
@@ -40,7 +39,18 @@ schermo è tuo.
 Così le due cose non si pestano i piedi: niente di ciò che fai con le
 finestre può rompere Ponteggio, perché niente di Ponteggio sta in una
 finestra; e niente di Ponteggio ti cambia lo schermo alle spalle. Chiudi
-una finestra e l'agente è ancora lì: =C-x b=, o =C-c p s=, e lo rivedi.
+una finestra e il garzone è ancora lì: =C-x b=, o =C-c p s=, e lo rivedi.
+
+* Le parole
+
+| agente   | un programma che sa lavorare da sé: Claude Code, Qwen Code      |
+| garzone  | un agente al lavoro, aperto da te, nel suo buffer               |
+| cantiere | la cartella in cui un garzone lavora                            |
+| canale   | come gli parli: nel suo /terminale/, o in /testo/ in un buffer di Emacs |
+| stato    | come sta un garzone: fermo, lavora (=*=), ti aspetta (=!=), uscito (=~=) |
+| terminale | una shell nel cantiere: non è un garzone, e non ha stato       |
+
+Il [[https://github.com/avit-io/ponteggio/blob/main/docs/design.org][disegno]] ha il glossario intero.
 
 * Come leggerla
 
@@ -48,10 +58,10 @@ Un capitolo per cosa, nell'ordine in cui di solito si comincia:
 
 1. [[file:01-averlo.org][Averlo]]: installarlo, e le righe che lo accendono.
 2. [[file:02-finestre.org][Buffer, finestre e tab]]: che cosa vedi e come lo muovi, per chi viene da tmux.
-3. [[file:03-spazi.org][Gli spazi]]: dove lavora un agente.
+3. [[file:03-cantieri.org][I cantieri]]: dove lavora un garzone.
 4. [[file:04-terminali.org][I terminali]]: il terminale del progetto, mandargli la riga, lavorarci dentro.
-5. [[file:05-agenti.org][Gli agenti]]: un agente in un terminale, chi ti aspetta, chiuderlo e rilanciarlo.
-6. [[file:06-sessioni.org][Le sessioni]]: un agente senza terminale, i permessi dal buffer.
+5. [[file:05-garzoni.org][I garzoni]]: aprirli, chi ti aspetta, chiuderli e rilanciarli; il canale terminale.
+6. [[file:06-testo.org][Il canale testo]]: un garzone in un buffer di Emacs, i permessi, la revisione, gli obiettivi.
 7. [[file:07-tasti.org][Tasti e opzioni]]: tutto in una pagina, per quando lo sai già.
 8. [[file:08-ricette.org][Ricette per le viste]]: modi di disporre i buffer, da copiare e cambiare.
 
@@ -67,19 +77,19 @@ Chi vuole sapere perché è fatto così, con le firme e le leggi, legge il
 C-x p p   api          il progetto api, come sempre in Emacs
 C-c p t                il suo terminale, dove sei
 C-c p l                la riga su cui sei, mandata al terminale
-C-c p g                un agente dove sei, nel suo terminale
-C-c p n                il prossimo agente che ti aspetta, in qualunque spazio
-C-x t b  …  C-x t 0    un agente a tutto schermo, e indietro
+C-c p g                un garzone dove sei, nel canale terminale
+C-c p n                il prossimo garzone che ti aspetta, in qualunque cantiere
+C-x t b  …  C-x t 0    un garzone a tutto schermo, e indietro
 #+end_example
 
-Nella riga in basso, quanti ti aspettano e dove:
+Nella riga in basso, quanti ti aspettano e in quali cantieri:
 
 #+begin_example
 !1 web
 #+end_example
 
-Ogni agente dice come sta nella sua mode line: =*= lavora, =!= aspetta
-te, =~= se n'è andato.
+Ogni garzone dice come sta nella sua mode line: =*= lavora, =!= ti
+aspetta, =~= è uscito.
 
 * Una giornata
 
@@ -92,19 +102,20 @@ ieri sera.
    dove sei, il file resta a sinistra. Dal file di test, sulla riga
    =make test=, =C-c p l=: il comando gira nel terminale, e tu resti nel
    file.
-3. =C-c p g=: Claude Code parte in =api=, dove sei. =C-x b= ti riporta a
-   ciò che c'era; =C-x o= passa da una finestra all'altra.
+3. =C-c p g=: un garzone, Claude Code, parte nel cantiere =api=, dove
+   sei. =C-x b= ti riporta a ciò che c'era; =C-x o= passa da una
+   finestra all'altra.
 4. Gli scrivi, e mentre lavora (=*= nella sua mode line) =C-x p p=,
-   =web=: un altro progetto, magari un altro agente.
-5. In basso compare =!1 api=: l'agente di =api= ti aspetta. =C-c p n= te
+   =web=: un altro progetto, magari un altro garzone.
+5. In basso compare =!1 api=: il garzone di =api= ti aspetta. =C-c p n= te
    lo porta dove sei. Rispondi, e torni a =web= con =C-x b=.
 6. Vuoi leggerlo a tutto schermo: =C-x t b=, il suo nome. Quando hai
    finito, =C-x t 0=, e torni allo schermo di prima com'era.
-7. Un agente che non serve più: =/exit= dentro, e il suo buffer resta con
-   =~=; =C-x k= lo chiude.
+7. Un garzone che non serve più: =/exit= dentro, e il suo buffer resta
+   con =~=; =C-x k= lo chiude.
 8. La sera chiudi il terminale da cui sei attaccato. Emacs resta acceso,
-   con i terminali, gli agenti e i tab; domani ti riattacchi.
+   con i terminali, i garzoni e i tab; domani ti riattacchi.
 
 Se preferisci un tab per progetto, come in tmux una window per
 sessione, è una [[file:08-ricette.org][ricetta]]: due righe tue, e
-=C-c p n= ti porta nel tab del progetto di chi aspetta.
+=C-c p n= ti porta nel tab del cantiere di chi aspetta.

@@ -1,0 +1,70 @@
+#+title: I cantieri
+#+subtitle: Dove lavora un garzone
+
+* Il cantiere è del garzone
+
+Ogni garzone dice di sé dove lavora: il suo /cantiere/, la cartella in
+cui l'hai aperto. Un garzone aperto in =api/src= ha il cantiere
+=api/src=; uno aperto in =api= ha il cantiere =api=: due garzoni, due
+cantieri.
+
+Il cantiere si fissa quando il garzone parte, e non cambia: non dipende
+da un tab, da un progetto, da ciò che guardi.
+
+* Aprire un cantiere
+
+Un cantiere non si apre da solo: nasce quando apri lì un garzone.
+
+1. Sei su un file del progetto, per esempio =api/src/main.go=.
+2. =C-c p g=: Emacs chiede /Garzone in:/ e propone la radice del progetto
+   in cui sei, =api/=.
+3. =RET=: il garzone parte in =api/=, e il cantiere è =api=.
+
+Di solito il cantiere coincide con il progetto, perché è la cartella che
+Emacs ti propone. Se vuoi un posto più stretto, prima di =RET= scrivi
+un'altra cartella, per esempio =api/src/=: il garzone lavora lì, e il
+cantiere è =src=. Così puoi avere due garzoni nello stesso progetto, uno
+per tutto il progetto e uno per una sua parte, in due cantieri.
+
+| =C-c p g= | un garzone nel canale terminale, nella cartella che scegli |
+| =C-c p S= | un garzone nel canale testo, nella cartella che scegli     |
+
+Con =C-u= davanti scegli anche quale agente.
+
+Il terminale del progetto (=C-c p t=) si apre nella stessa cartella, ma
+non è un garzone e non fa un cantiere: è una shell.
+
+* I file non hanno cantiere
+
+Un file, un aiuto, una lista sono buffer di Emacs: Ponteggio non li
+conosce e non dà loro niente. Li apri come sempre (=C-x C-f=, =C-x p f=),
+e vivono dove Emacs li mette. Il collegamento con un garzone è solo la
+cartella: il garzone cambia i file del suo cantiere, e tu li apri.
+
+* Gli strumenti
+
+Un garzone ha l'ambiente che Emacs dà alla sua cartella. Con envrc (vedi
+[[file:01-averlo.org][Averlo]]) è quello del =.envrc= più vicino: con =use
+flake=, gli strumenti del flake. Senza, quelli della macchina. Ponteggio
+non ci mette mano.
+
+* Chi aspetta, e dove
+
+La riga dice quanti ti aspettano e in quali cantieri:
+
+#+begin_example
+!2 api web
+#+end_example
+
+| =C-c p n= | va al prossimo garzone che ti aspetta, in qualunque cantiere |
+| =C-c p s= | va a un garzone: prima quelli che non si vedono              |
+
+Ci va come a qualunque buffer, dove sei. Se nessuno ti aspetta, la riga
+non dice niente: chi lavora lo dice nella sua mode line.
+
+* I tab
+
+Ponteggio non apre tab: un tab è una vista, ed è tua. Chi vuole un tab
+per cantiere lo dice con una regola: è una [[file:08-ricette.org][ricetta]].
+
+Il capitolo dopo: [[file:04-terminali.org][i terminali]].
