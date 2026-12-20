@@ -416,9 +416,9 @@ ponteggio-agent            : comando × lancio × codec → Agent
 ponteggio-agents           : nome → Agent          ; quelli che ci sono: claude, qwen
 ponteggio-garzone-settings : List nome → String    ; il JSON degli hook, per quegli eventi
 ponteggio-agent-claude-launch, -qwen-launch : i due lanci
-ponteggio-garzone-open     : nome × What → buffer  ; dove un agente parte
+ponteggio-garzone-open     : nome × What × [mostra] → buffer  ; dove un agente parte: mostrato, poi lanciato
 ponteggio-garzone-again    : → effetto             ; lo stesso What, in un terminale nuovo
-ponteggio-garzone-term     : nome × argomenti → buffer   ; il terminale di Emacs
+ponteggio-garzone-term     : argomenti → effetto   ; il buffer corrente diventa il terminale di Emacs
 ponteggio-terminal-input   : testo → String        ; come lo prende un terminale: pura
 ponteggio-send             : testo × [buffer] → effetto   ; scritto nel terminale
 #+end_example

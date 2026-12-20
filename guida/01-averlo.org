@@ -6,6 +6,12 @@
 Se usi [[https://avit-io.github.io/intonaco/][Intonaco]], Ponteggio c'è già, con =vterm=: i tasti sono su
 =C-c p=, la riga è accesa, il terminale è =vterm=. Non serve altro.
 
+Intonaco ci aggiunge due scelte sue, che sono configurazione di Emacs e
+non di Ponteggio: ciò che Ponteggio mostra compare /accanto/ alla
+finestra in cui sei, non al suo posto (una regola di
+=display-buffer-alist=, capitolo 2); e un terminale può essere stretto
+quanto la sua finestra (=vterm-min-window-width=, capitolo 4).
+
 * Con Nix
 
 Il flake dà un overlay che aggiunge =ponteggio= ai pacchetti di ogni

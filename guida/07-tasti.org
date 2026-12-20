@@ -11,7 +11,7 @@ Dopo il prefisso che hai scelto (qui =C-c p=), in =ponteggio-command-map=:
 | =S= | =ponteggio-sessione=       | un agente senza terminale, dove sei; col prefisso, quale agente |
 | =G= | =ponteggio-garzone-again=  | rilancia l'agente uscito; una sessione la riprende     |
 | =n= | =ponteggio-next=           | il prossimo agente che ti aspetta, in qualunque spazio |
-| =s= | =ponteggio-show=           | va a un agente dello spazio: prima quelli che non si vedono |
+| =s= | =ponteggio-show=           | va a un agente, di qualunque spazio: prima quelli che non si vedono |
 
 Nessuno di questi dispone le finestre: tutto compare come con =C-x b=,
 dove si vede già o nella finestra in cui sei.
@@ -20,8 +20,6 @@ Nel buffer di una sessione:
 
 | =RET=      | =ponteggio-sessione-write=    | scrivi all'agente, in un buffer |
 | =s=        | =ponteggio-sessione-say=      | gli dici una riga              |
-| =C-c C-c=  | =ponteggio-sessione-send=     | nel buffer: lo dici            |
-| =C-c C-k=  | =ponteggio-sessione-leave=    | nel buffer: lo lasci           |
 | =y=        | =ponteggio-sessione-yes=      | dai il permesso che chiede     |
 | =a=        | =ponteggio-sessione-always=   | lo dai sempre, se è offerto    |
 | =n=        | =ponteggio-sessione-no=       | lo neghi                       |
@@ -29,6 +27,11 @@ Nel buffer di una sessione:
 | =m=        | =ponteggio-sessione-set-mode= | la modalità dell'agente        |
 | =o=        | =ponteggio-sessione-goal=     | un obiettivo della sessione    |
 | =C-c C-c=  | =ponteggio-sessione-stop=     | fermi il turno                 |
+
+Nel buffer dove scrivi all'agente, quello che =RET= apre:
+
+| =C-c C-c=  | =ponteggio-sessione-send=     | lo dici all'agente             |
+| =C-c C-k=  | =ponteggio-sessione-leave=    | lo lasci, senza dirlo          |
 
 * I tasti di Emacs che servono
 
