@@ -281,7 +281,7 @@ Senza Nix bastano le due `lisp/` nel `load-path`.
 | 4     | i permessi come effetti di Sinopia; la revisione su un worktree | disegnato |
 | –     | gli strumenti e gli obiettivi: il garzone che lavora su Ponteggio | qui, nel canale testo |
 | –     | il colpo d'occhio: la riga di tutti i garzoni, l'elenco | qui              |
-| 5     | il ciclo in casa                                       | solo con chiave API |
+| 5     | il ciclo in casa: Ponteggio fa da harness a un modello | disegnato, da approvare |
 
 ## I parenti
 

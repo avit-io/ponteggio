@@ -372,10 +372,10 @@ parole vengono dal cantiere, come il nome di Ponteggio.
 
 | Termine          | Che cos'è                                                                                   | Esempio                         |
 |------------------+---------------------------------------------------------------------------------------------+---------------------------------|
-| *agente*         | un programma che sa lavorare da sé: ciò che si installa                                     | Claude Code, Qwen Code          |
+| *agente*         | un programma che sa lavorare da sé, ciò che si installa; o, /in casa/, un modello col ciclo di Ponteggio | Claude Code, Qwen Code; Qwen 3.5 in casa |
 | *garzone*        | un agente al lavoro: aperto da te, in un cantiere, nel suo buffer. È l'unità di Ponteggio: tutto il resto parla di garzoni | il Claude che lavora su =api= |
 | *cantiere*       | la cartella in cui un garzone lavora; si fissa quando parte, e non cambia                   | =api=, =api/src=                |
-| *canale*         | come parli con un garzone: /terminale/, con l'interfaccia dell'agente, o /testo/, in un buffer di Emacs, via ACP. È del garzone, non un tipo di garzone | lo stesso Claude, nell'uno o nell'altro |
+| *canale*         | come parli con un garzone: /terminale/, con l'interfaccia dell'agente, o /testo/, in un buffer di Emacs, via ACP o, per un agente in casa, dal ciclo di Ponteggio. È del garzone, non un tipo di garzone | lo stesso Claude, nell'uno o nell'altro |
 | *stato*          | come sta un garzone: /fermo/, /lavora/, /ti aspetta/, /uscito/                              | niente, =*=, =!=, =~=           |
 | *attesa*         | un garzone che ti aspetta, e che cosa chiede                                                | «Bash: make test»               |
 | *conversazione*  | ciò che il garzone ricorda, e che riprende quando riparte                                   |                                 |
@@ -864,6 +864,203 @@ scrittura un =write=, e ciò che cambia il mondo si riconosce dal
 costruttore), cioè regole di Ponteggio su che cosa passa senza chiedere;
 e la revisione su un worktree.
 
+* Il grado 5: il ciclo in casa
+
+/Proposta, da approvare: niente codice prima./
+
+Claude Code e Qwen Code sono l'harness di un altro sotto il buffer: il
+loro prompt, i loro strumenti, i loro permessi, e Ponteggio vede ciò che
+raccontano. È il giro debole, e la prova lo dice: Qwen Code manda 11.362
+token di prompt suo a ogni turno, e un Qwen 3.5 da 9 miliardi su questa
+macchina, che li legge a 9 token al secondo, non arriva in fondo. Il giro
+pieno è Ponteggio che fa da harness: parla al modello, esegue gli
+strumenti come piani di Sinopia, chiede i permessi riconoscendo dal
+costruttore ciò che cambia il mondo. Con l'abbonamento Max non è per
+Claude (il punto 2 di «Con Claude Code e l'abbonamento Max»): è per un modello locale, o con una chiave.
+
+Ciò che c'è resta, perché non dipende da chi c'è sotto: il buffer, lo
+stato, la riga, l'elenco, =C-c p n=, il rilancio, i permessi nel buffer,
+gli obiettivi, la revisione sul worktree. Il ciclo in casa è un'altra
+fonte degli stessi eventi (=ponteggio-told=), accanto ad ACP.
+
+** Che cosa vedi
+
+- *Un agente in casa è un modello*, non un programma: una voce di
+  =ponteggio-agents= che dice dove sta e come si chiama.
+  #+begin_src elisp
+  (cons 'qwen (ponteggio-model "http://localhost:11434/v1" "qwen3.5:9b"))
+  #+end_src
+- *Si apre nel canale testo*, come gli altri: =C-c p S=, e col prefisso
+  si sceglie l'agente. Un agente in casa non ha terminale: =C-c p g= con
+  lui lo dice e non apre niente.
+- *Il buffer è quello del canale testo*: lo stesso modo e gli stessi
+  tasti (=RET= per scrivere, =y= =a= =n= ai permessi, =o= gli obiettivi,
+  ~=~ la revisione, =C-c C-c= ferma il turno). Riga, elenco, =C-c p n= e
+  =G= non sanno che è in casa.
+- *Non ha modalità*: =m= lo dice. Che cosa passa senza chiedere lo dice
+  il costruttore, sotto, e =a=.
+
+** Il ciclo
+
+Un turno: ciò che dici si aggiunge alla conversazione, e il modello è
+chiamato. La risposta è testo, chiamate a strumenti, o tutte e due. Il
+testo è un evento (=reply=). Ogni chiamata diventa un piano di Sinopia,
+che si esegue, e il suo esito torna al modello, che è chiamato di nuovo.
+Una risposta senza chiamate chiude il turno (=done=).
+
+#+begin_example
+Model = (model url nome)                 ; nell'agente, al posto della sessione ACP
+Call  = (call id strumento argomenti)    ; ciò che il modello chiede di fare
+
+ponteggio-casa-request : Model × messaggi × strumenti → (url header corpo)   ; pura
+ponteggio-casa-read    : risposta JSON → (List Told × List Call)            ; pura
+ponteggio-casa-plan    : Call × cantiere → piano | errore                   ; pura: lo strumento
+ponteggio-casa-guard   : piano × sempre → piano                             ; pura: chiede prima di cambiare
+ponteggio-casa-turn    : buffer → effetto     ; chiama il modello, esegue, richiama
+#+end_example
+
+- *La conversazione è un valore del buffer*: i messaggi come li vuole il
+  modello, con gli id delle chiamate. È il solo stato che il ciclo tiene
+  oltre a quelli del canale testo, perché dagli eventi mostrati non si
+  ricostruisce. Muore col buffer.
+- *Le funzioni sono pure, l'effetto è uno.* Dalla risposta agli eventi e
+  alle chiamate, da una chiamata al piano, dal piano al piano che chiede:
+  tutto è valore, e si prova senza modello e senza disco.
+
+** Il modello: una lingua sola
+
+Le chat completion di OpenAI con gli strumenti (=/v1/chat/completions=,
+=tools=): è la lingua di llama-server (con =--jinja=), Ollama, vLLM, LM
+Studio e di molti servizi. Una lingua sola, come ACP per gli agenti.
+
+- La chiamata è di Emacs: =url-retrieve=, che non blocca e non vuole
+  dipendenze.
+- La chiave, quando serve, viene da =auth-source= (=~/.authinfo.gpg=),
+  per l'host dell'url, come per gli altri pacchetti di Emacs. Su
+  =localhost= non si cerca. Non va mai in un argomento né nel buffer.
+- Un errore (il server che non risponde, il contesto pieno) è un evento
+  (=note=), e il turno finisce male (=done= no).
+
+** Il prompt
+
+È nostro, ed è corto: chi è, il suo cantiere, che ogni modifica è
+rivista, che dica quando ha finito. Gli strumenti si descrivono da sé, con
+il loro schema. Se il cantiere ha =AGENTS.md=, gli si aggiunge. La
+misura: sotto i mille token, contro gli 11.362 di Qwen Code.
+
+** Gli strumenti del modello
+
+Ognuno è un costruttore di Sinopia, e il costruttore dice se cambia il
+mondo.
+
+| Strumento     | Il piano                                                   | Cambia? |
+|---------------+------------------------------------------------------------+---------|
+| =read_file=   | =read= del file                                            | no      |
+| =list_files=  | =ask= di =rg --files=, nel cantiere                        | no      |
+| =search=      | =ask= di =rg -n=, nel cantiere                             | no      |
+| =write_file=  | =write= del file                                           | sì      |
+| =edit_file=   | =read=, poi =write= con un testo sostituito, che dev'esserci una volta sola | sì |
+| =run=         | =run= di un comando: una lista di argomenti, mai una stringa per la shell | sì |
+
+E i tuoi gesti, come oggi in MCP ma chiamati direttamente, perché qui
+l'harness è Emacs: =projects=, =open-agent=, =tell=, =goals=,
+=goal-reached=.
+
+- *Il cantiere è il confine.* Un percorso fuori dal cantiere (o dal suo
+  worktree) è un errore che torna al modello, e non diventa un piano.
+- *I comandi girano nel cantiere*, con l'ambiente che Emacs gli dà, envrc
+  compreso, come un garzone.
+- =list_files= e =search= hanno comandi fissi, scritti qui: per questo
+  sono =ask=. Un comando che sceglie il modello è sempre =run=, anche se
+  legge soltanto: chi lo scrive non lo può garantire.
+
+** I permessi, dal costruttore
+
+È il grado 4 com'era disegnato, ed è qui che serve: in casa non c'è un
+agente che decide per sé.
+
+- Prima di ogni =write= e di ogni =run=, l'eliminatore chiede nel buffer:
+  è l'evento =ask= di oggi, con =y=, =a=, =n=, la riga dice =!=, e
+  =C-c p n= ci porta. =read= e =ask= non chiedono mai.
+- *Sempre* (=a=) vale per quel garzone, finché vive: per =write= e
+  =edit_file=, ogni scrittura; per =run=, quel programma (il primo
+  argomento: =make=, non ogni comando).
+- *No* (=n=) non esegue il piano, e il modello lo sa: «the user said no».
+- Le leggi: un piano senza =write= né =run= non chiede niente; ogni =write=
+  e ogni =run= è preceduto dalla sua domanda, e senza un sì non succede.
+
+** L'eliminatore che non blocca
+
+L'eliminatore di Sinopia (=sinopia-effect-perform=) aspetta: un =run=
+aspetta il processo, un =prompt= legge il terminale. In Emacs un turno
+non può fermare Emacs. Serve un eliminatore che fa ogni effetto e va
+avanti quando c'è il risultato: =run= e =ask= con =make-process= e il suo
+sentinel, =read= e =write= subito, =prompt= con una domanda nel buffer e
+la risposta di un tasto.
+
+- Sta in Sinopia, come il suo «Dopo» già dice:
+  =sinopia-effect-perform-async=, un piano e un mondo dato da funzioni con
+  un seguito.
+- La sua legge è quella dell'altro: sullo stesso mondo dà ciò che dà
+  =sinopia-effect-denote=.
+- Fermare un turno (=C-c C-c=) uccide il processo che gira e lascia il
+  resto del piano: al modello torna «stopped by the user».
+
+** Che cosa non fa
+
+- Niente canale terminale: un modello non ha un'interfaccia sua.
+- Niente risposta a pezzi: si vede quando il modello ha finito, e intanto
+  la riga dice =*=.
+- Niente compattazione: a contesto pieno lo dice, e si apre un garzone
+  nuovo.
+- Niente ripresa dopo Emacs: la conversazione muore col buffer.
+- Niente aiutanti, oltre a =open-agent=; niente immagini.
+- Claude con l'abbonamento Max no. Con una chiave, Anthropic ha un
+  endpoint compatibile con OpenAI: non è provato.
+
+** Da decidere
+
+Ognuna ha una proposta, nessuna è decisa.
+
+1. *Una lingua sola.* Solo le chat completion di OpenAI. Proposta: sì;
+   un'altra lingua (quella di Anthropic) è un altro =ponteggio-casa-read=,
+   quando serve.
+2. *Gli strumenti.* Proposta: i sei della tabella, più i tuoi gesti.
+3. *Che cosa passa senza chiedere.* Proposta: le letture sempre;
+   scritture e comandi dopo un sì, con =a= come sopra.
+4. *La risposta a pezzi.* Con un modello locale lento il primo turno può
+   durare minuti senza che si veda una parola. Proposta: dopo, quando il
+   ciclo funziona; allora =url-retrieve= non basta più, e serve un
+   processo =curl=.
+5. *Le istruzioni del progetto.* Proposta: =AGENTS.md=, il file che più
+   agenti leggono; =CLAUDE.md= no, è di Claude Code.
+6. *La parola.* Proposta: «in casa», dal nome del grado. Un agente in
+   casa; nel codice =ponteggio-casa.el= e =ponteggio-model=.
+
+** La prova
+
+- Test puri: la richiesta, la lettura di una risposta (testo, chiamate,
+  errori), il piano di ogni strumento, il confine del cantiere, la
+  guardia; le leggi dei permessi su piani generati.
+- In Sinopia, la legge dell'eliminatore che non blocca.
+- Da capo a fondo, una controfigura del modello: un server HTTP nel test
+  (=make-network-process=) che risponde come un modello, con una
+  risposta, una lettura, una scrittura (chiesta, sì) e un comando
+  (chiesto, no).
+- Con un modello vero, prima di ogni push: Ollama con =qwen3.5:9b=, che
+  su questa macchina c'è già. Un turno che legge un file e uno che ne
+  scrive uno col permesso; si misurano i token del prompt e il tempo.
+
+** L'ordine
+
+Ogni passo è una PR, provata col modello vero prima del push.
+
+1. Sinopia: l'eliminatore che non blocca, e la sua legge.
+2. Ponteggio: il ciclo con i soli strumenti che leggono. Si fanno
+   domande sul codice, e niente chiede.
+3. Scrivere e lanciare, con i permessi.
+4. I tuoi gesti e gli obiettivi.
+
 * I gradi
 
 | Grado | Che cosa                                                        | L'idea                                             | Si usa per                              |
@@ -935,4 +1132,4 @@ non una promessa.
 * Dopo
 
 - In Sinopia, quando servono: il codec JSON (è già nel suo «Dopo»), e un
-  eliminatore dei piani che non blocca, per il grado 5.
+  eliminatore dei piani che non blocca, per il grado 5 (disegnato qui sopra).
