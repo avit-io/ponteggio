@@ -59,7 +59,7 @@ terminale, dove gli altri tasti vanno a chi ci lavora.
 | `C-c p p` | `ponteggio-space` | va allo spazio di un progetto, un tab con le sue tessere, e lo apre se non c'è |
 | `C-c p t` | `ponteggio-terminal` | va al terminale del progetto, una shell come tessera, e lo apre se non c'è; col prefisso, un altro |
 | `C-c p l` | `ponteggio-send` | manda la riga, o la regione, al terminale del progetto; col prefisso chiede a quale garzone |
-| `C-c p g` | `ponteggio-garzone` | apre un terminale con l'agente in una cartella, come tessera, e ci va; col prefisso chiede quale agente |
+| `C-c p g` | `ponteggio-garzone` | apre un terminale con l'agente in una cartella, come tessera accanto, e ci va; col prefisso chiede quale agente |
 | `C-c p S` | `ponteggio-sessione` | apre una sessione: l'agente senza terminale, in un buffer che si legge |
 | `C-c p G` | `ponteggio-garzone-again` | rilancia l'agente della tessera, quando è uscito; una sessione riprende |
 | `C-c p n` | `ponteggio-next`    | va alla prossima tessera che ti aspetta                               |
@@ -70,7 +70,8 @@ terminale, dove gli altri tasti vanno a chi ci lavora.
 
 Le finestre sono di Emacs: dividi, chiudi, sposti come hai sempre fatto. I comandi di Ponteggio
 vanno a un buffer come ci va Emacs, nella finestra che lo mostra o in quella in cui sei, e non
-toccano le altre. Disporre le tessere affiancate si chiede, con `C-c p =`.
+toccano le altre. Un garzone, una sessione o un terminale appena aperti vanno in una finestra
+accanto, come una compilazione o un aiuto: ciò che stavi guardando resta lì. Disporre le tessere affiancate si chiede, con `C-c p =`.
 
 Una tessera chiede `ponteggio-columns` colonne, 80 se non le dici altro. Le tessere si vedono
 affiancate finché ci stanno, e ciò che avanza si divide fra loro; le altre aspettano in riserva,

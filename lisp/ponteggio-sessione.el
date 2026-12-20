@@ -847,7 +847,7 @@ with a prefix argument it asks which agent too."
     (with-current-buffer
         (ponteggio-sessione-open name (ponteggio-what-sessione agent directory nil))
       (ponteggio-add)
-      (ponteggio-go (current-buffer)))))
+      (ponteggio-go-beside (current-buffer)))))
 
 (keymap-set ponteggio-command-map "S" #'ponteggio-sessione)
 

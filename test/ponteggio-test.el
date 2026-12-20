@@ -562,7 +562,12 @@ plan's and not the one the buffers happen to have."
         (ponteggio-test--on-frame
          '("p-a")
          (lambda ()
+           (switch-to-buffer "p-a")
            (ponteggio-terminal directory)
+           ;; A new one is beside: what one was looking at is still there.
+           (should (equal (seq-map (lambda (window) (buffer-name (window-buffer window))) (window-list))
+                          (list name "p-a")))
+           (delete-other-windows)
            (should (equal (ponteggio-snapshot-tiles (ponteggio-pontata-read))
                           (list (ponteggio-tile name ponteggio-columns
                                                 (ponteggio-what-garzone 'shell directory)))))

@@ -464,12 +464,20 @@ given, or nil if there are no tiles: then nothing changes."
 ;;;; Commands
 ;;
 ;; They change no window but the one Emacs would: a tile is a buffer, and one goes to it as
-;; to a buffer.  Only `ponteggio-arrange' arranges the frame, when one asks.
+;; to a buffer; a new one is shown beside, as Emacs shows what a command makes.  Only
+;; `ponteggio-arrange' arranges the frame, when one asks.
 
 (defun ponteggio-go (buffer)
   "Be on BUFFER as Emacs goes to a buffer: where a window shows it, or here.
 `display-buffer-alist' says otherwise if one wants."
   (pop-to-buffer buffer '((display-buffer-reuse-window display-buffer-same-window))))
+
+(defun ponteggio-go-beside (buffer)
+  "Be on BUFFER, just made, in a window beside: the one one is in stays as it was.
+As Emacs shows what a command makes, a compilation or a help; where there is no
+room, here.  `display-buffer-alist' says otherwise if one wants."
+  (pop-to-buffer buffer '((display-buffer-in-direction display-buffer-use-some-window)
+                          (direction . right))))
 
 ;;;###autoload
 (defun ponteggio-add (&optional columns)
