@@ -190,14 +190,11 @@ An agent without a codec tells nothing: nobody reads what is handed for it."
     (_ (sinopia-err "No codec reads what this agent tells"))))
 
 (defun ponteggio-garzone--advance (buffer event)
-  "Move the garzone in BUFFER by EVENT; when it begins to wait, it is said."
-  (let* ((before (buffer-local-value 'ponteggio-buffer-state buffer))
-         (after (ponteggio-garzone-step (or before (ponteggio-state-idle)) event)))
-    (with-current-buffer buffer
-      (setq-local ponteggio-buffer-state after))
-    (when (and (eq (car after) 'waiting) (not (eq (car before) 'waiting)))
-      (message "%s waits for you" (buffer-name buffer)))
-    (force-mode-line-update t)))
+  "Move the garzone in BUFFER by EVENT; the buffer tells it."
+  (ponteggio-state-set buffer (ponteggio-garzone-step
+                               (or (buffer-local-value 'ponteggio-buffer-state buffer)
+                                   (ponteggio-state-idle))
+                               event)))
 
 (defun ponteggio-garzone-event (token payload)
   "Take an event from the garzone that says TOKEN: PAYLOAD is its JSON, in base64.
@@ -416,8 +413,8 @@ be a server."
                            (funcall ponteggio-garzone-terminal name arguments)))))
     (with-current-buffer buffer
       (setq-local ponteggio-garzone-token token)
-      (setq-local ponteggio-buffer-what what)
-      (setq-local ponteggio-buffer-state (ponteggio-state-idle)))
+      (ponteggio-pontata-mark what))
+    (ponteggio-state-set buffer (ponteggio-state-idle))
     buffer))
 
 ;;;###autoload

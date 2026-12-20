@@ -11,6 +11,7 @@
 ;;; Code:
 
 (require 'ert)
+(require 'cl-lib)
 (require 'seq)
 (require 'server)
 (require 'sinopia-law)
@@ -142,6 +143,52 @@ shows a file, in the window one is in, and the other windows stay."
          (switch-to-buffer "file")
          (ponteggio-go (get-buffer "agent"))
          (should (equal (ponteggio-test--windows) '("file" "agent"))))))))
+
+(ert-deftest ponteggio-buffer-tells-its-state ()
+  "The state changes in one place, and the buffer tells it to who listens.
+Once for each change, with the state before and after, in the buffer of the agent."
+  (with-temp-buffer
+    (rename-buffer "p-agent" t)
+    (let* ((heard nil)
+           (listen (lambda (buffer before after)
+                     (setq heard (append heard (list (list (buffer-name buffer) (buffer-name)
+                                                           before after)))))))
+      (let ((ponteggio-state-functions (list listen)))
+        (ponteggio-pontata-mark (ponteggio-what-garzone 'shell default-directory))
+        (should (equal ponteggio-agent-mode t))
+        (ponteggio-state-set (current-buffer) (ponteggio-state-idle))
+        (ponteggio-state-set (current-buffer) (ponteggio-state-working))
+        (ponteggio-state-set (current-buffer) (ponteggio-state-working))
+        (ponteggio-state-set (current-buffer) (ponteggio-state-waiting "Bash"))
+        (should (equal heard (list (list (buffer-name) (buffer-name) nil '(idle))
+                                   (list (buffer-name) (buffer-name) '(idle) '(working))
+                                   (list (buffer-name) (buffer-name) '(working) '(waiting "Bash")))))
+        ;; Its own mode line says the mark of its state.
+        (should (equal (cadr (assq 'ponteggio-agent-mode minor-mode-alist))
+                       '(:eval (ponteggio-agent-lighter))))
+        (should (equal (ponteggio-agent-lighter) (concat " Agent" (ponteggio-state-mark '(waiting nil)))))))))
+
+(ert-deftest ponteggio-says-who-begins-to-wait ()
+  "The message is one who listens: it speaks when one begins to wait, and only then."
+  (let ((said nil))
+    (cl-letf (((symbol-function 'message)
+               (lambda (format &rest args) (setq said (apply #'format format args)))))
+      (with-temp-buffer
+        (rename-buffer "p-says" t)
+        (ponteggio-state-say (current-buffer) '(working) '(waiting "Bash"))
+        (should (equal said (format "%s waits for you: Bash" (buffer-name))))
+        (setq said nil)
+        ;; Already waiting, or not waiting: nothing.
+        (ponteggio-state-say (current-buffer) '(waiting "Bash") '(waiting "Edit"))
+        (ponteggio-state-say (current-buffer) '(idle) '(working))
+        (should (equal said nil))
+        ;; What the agent asks, in words, if it says it; or nothing after the name.
+        (setq-local ponteggio-buffer-asks "? Write asks leave")
+        (ponteggio-state-say (current-buffer) nil '(waiting nil))
+        (should (equal said (format "%s waits for you: ? Write asks leave" (buffer-name))))
+        (setq-local ponteggio-buffer-asks nil)
+        (ponteggio-state-say (current-buffer) nil '(waiting nil))
+        (should (equal said (format "%s waits for you" (buffer-name))))))))
 
 (ert-deftest ponteggio-names-are-completed-in-their-order ()
   "What `ponteggio-show' asks with: the names as they are given, and as buffers."
@@ -335,6 +382,7 @@ shows a file, in the window one is in, and the other windows stay."
            (should (equal (buffer-local-value 'ponteggio-buffer-what (get-buffer name))
                           (ponteggio-what-garzone 'shell directory)))
            (should (equal (buffer-local-value 'ponteggio-buffer-state (get-buffer name)) '(idle)))
+           (should (equal (buffer-local-value 'ponteggio-agent-mode (get-buffer name)) t))
            (should (equal (and (process-live-p (get-buffer-process name)) t) t))
            ;; It has no mark in the line, and what is handed for it is read by nobody.
            (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) (format "[%s]" name)))

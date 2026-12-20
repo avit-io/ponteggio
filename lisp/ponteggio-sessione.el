@@ -411,15 +411,15 @@ Point, and any window that shows the end, follow what is added."
 
 (defun ponteggio-sessione--advance (event)
   "Move the session one is on by EVENT: its state and what has begun in it.
-When it begins to wait, it is said."
+The buffer tells it, and what is asked, in words."
   (pcase-let* ((before (or ponteggio-buffer-state (ponteggio-state-idle)))
                (`(,after . ,pending)
                 (ponteggio-sessione-after (cons before ponteggio-sessione-pending) event)))
-    (setq-local ponteggio-buffer-state after)
     (setq-local ponteggio-sessione-pending pending)
-    (when (and (eq (car after) 'waiting) (not (eq (car before) 'waiting)))
-      (message "%s waits for you: %s" (buffer-name)
-               (string-trim (ponteggio-sessione--shown (assq 'ask pending)))))))
+    (setq-local ponteggio-buffer-asks
+                (and (assq 'ask pending)
+                     (string-trim (ponteggio-sessione--shown (assq 'ask pending)))))
+    (ponteggio-state-set (current-buffer) after)))
 
 (defun ponteggio-sessione-event (buffer event)
   "Take EVENT, a `ponteggio-told', for the session in BUFFER.
@@ -539,9 +539,8 @@ turns, is not read twice."
                                       :environment-variables ponteggio-garzone-environment))))
       (ponteggio-sessione--begin client buffer)
       (ponteggio-sessione--attach client buffer)
-      (setq-local ponteggio-buffer-state (ponteggio-state-idle))
       (setq-local ponteggio-sessione-pending nil)
-      (force-mode-line-update t)
+      (ponteggio-state-set buffer (ponteggio-state-idle))
       buffer)))
 
 (defun ponteggio-sessione--sentinel (process _change)
@@ -582,7 +581,7 @@ The buffer says what it is, as `ponteggio-pontata-read' reads it."
       ;; Its directory before its mode: what turns on with the mode is of that directory.
       (setq-local default-directory (file-name-as-directory directory))
       (ponteggio-sessione-mode)
-      (setq-local ponteggio-buffer-what what)
+      (ponteggio-pontata-mark what)
       (setq-local ponteggio-sessione-key (format "ponteggio-%x" (random most-positive-fixnum)))
       (add-hook 'kill-buffer-hook
                 (lambda () (ignore-errors (mcp-server-lib-unregister-server ponteggio-sessione-key)))

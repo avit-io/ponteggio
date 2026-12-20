@@ -87,6 +87,66 @@ It changes where the events of its agent are taken, and only there.")
 (put 'ponteggio-buffer-state 'permanent-local t)
 (put 'ponteggio-buffer-space 'permanent-local t)
 
+;;;; The buffer tells
+;;
+;; An agent is a buffer, and the buffer says it: a minor mode, `ponteggio-agent-mode', which
+;; shows the mark of its state in its own mode line, as any mode shows what it is.  When the
+;; state changes the buffer tells it, with `ponteggio-state-functions'; the line of
+;; `ponteggio-mode' and the message when one begins to wait are two who listen, and who wants
+;; a notification adds one.  The state changes in one place, `ponteggio-state-set'.
+
+(defvar-local ponteggio-buffer-asks nil
+  "What the agent in the buffer asks, in words, when it waits.
+nil if it says nothing.  The message says it when the agent begins to wait.")
+
+(put 'ponteggio-buffer-asks 'permanent-local t)
+
+(defun ponteggio-agent-lighter ()
+  "What the mode line of an agent's buffer says of it: its name, and its mark."
+  (concat " Agent" (ponteggio-state-mark ponteggio-buffer-state)))
+
+(define-minor-mode ponteggio-agent-mode
+  "The buffer is one where an agent works, and its mode line says how it is.
+After its name the mark of its state: * works, ! waits for you, ~ gone.  It is
+turned on by who opens the buffer, with `ponteggio-pontata-mark'."
+  :lighter (:eval (ponteggio-agent-lighter))
+  :group 'ponteggio)
+
+(put 'ponteggio-agent-mode 'permanent-local t)
+
+(defun ponteggio-pontata-mark (what)
+  "Make the current buffer an agent's: it is WHAT, and says so.
+WHAT is a `ponteggio-what'."
+  (setq-local ponteggio-buffer-what what)
+  (ponteggio-agent-mode 1))
+
+(defun ponteggio-state-redraw (_buffer _before _after)
+  "Draw the mode lines again: an agent has changed.
+For `ponteggio-state-functions'."
+  (force-mode-line-update t))
+
+(defun ponteggio-state-say (buffer before after)
+  "Say in the echo area that the agent in BUFFER waits for you, as it begins to.
+BEFORE and AFTER are its states.  For `ponteggio-state-functions'."
+  (when (and (eq (car after) 'waiting) (not (eq (car before) 'waiting)))
+    (let ((asks (or (buffer-local-value 'ponteggio-buffer-asks buffer) (cadr after))))
+      (message "%s waits for you%s" (buffer-name buffer) (if asks (concat ": " asks) "")))))
+
+(defvar ponteggio-state-functions (list #'ponteggio-state-redraw #'ponteggio-state-say)
+  "Who listens when the state of an agent changes.
+Each is called with the buffer of the agent, the state before and the one
+after, `ponteggio-state' values; the one before is nil when the agent has just
+begun.  Called in that buffer.")
+
+(defun ponteggio-state-set (buffer state)
+  "Make STATE the state of the agent in BUFFER, and tell it, if it changed.
+This is the one place where the state of an agent changes."
+  (with-current-buffer buffer
+    (let ((before ponteggio-buffer-state))
+      (setq-local ponteggio-buffer-state state)
+      (unless (equal before state)
+        (run-hook-with-args 'ponteggio-state-functions buffer before state)))))
+
 ;;;; Spaces
 
 (defun ponteggio-space-name (space)
