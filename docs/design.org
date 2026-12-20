@@ -291,24 +291,64 @@ Ogni punto è un cambiamento a sé, con le sue leggi, e si fa uno alla
 volta: un commit per punto, così si vede quale crea attrito. E per ognuno vale la prova di sempre: chi usa Emacs in
 modo standard non deve accorgersi di niente che non sia Emacs.
 
-* Il vocabolario
+* Il glossario
 
-| Parola       | Nel codice  | Che cos'è                                                                 |
-|--------------+-------------+---------------------------------------------------------------------------|
-| che cos'è    | =what=      | una somma: un garzone o una sessione                                      |
-| garzone      | =garzone=   | un terminale dove lavora un agente: quale, e la sua cartella              |
-| sessione     | =sessione=  | lo stesso agente senza terminale: racconta e ascolta una riga alla volta  |
-| agente       | =agent=     | il programma che scrive codice: il comando, come parte, come lo si legge  |
-| stato        | =state=     | di chi lavora in un buffer: fermo, lavora, aspetta te, se n'è andato      |
-| evento       | =event=     | ciò che un garzone racconta: un messaggio, un permesso chiesto, un turno finito |
-| pontata      | =pontata=   | il lavoro di uno spazio: i buffer dove lavora un agente, e come sta ognuno |
-| istantanea   | =snapshot=  | ciò che un comando può sapere del frame, come valore                      |
-| spia         | la riga     | quanti ti aspettano, e dove: =!2 api web=                                  |
-| spazio       | =space=     | dove lavora un agente: la cartella dove è aperto                        |
+Un termine per ogni concetto, e un significato per ogni termine: nella
+guida, nei comandi, nei messaggi e, un pezzo alla volta, nel codice. Le
+parole vengono dal cantiere, come il nome di Ponteggio.
 
-La pontata è la fascia d'affresco dipinta da un piano del ponteggio,
-come la giornata è quella dipinta in un giorno. Il garzone è quello di
-bottega: lavora lui, e il gusto resta del maestro.
+| Termine          | Che cos'è                                                                                   | Esempio                         |
+|------------------+---------------------------------------------------------------------------------------------+---------------------------------|
+| *agente*         | un programma che sa lavorare da sé: ciò che si installa                                     | Claude Code, Qwen Code          |
+| *garzone*        | un agente al lavoro: aperto da te, in un cantiere, nel suo buffer. È l'unità di Ponteggio: tutto il resto parla di garzoni | il Claude che lavora su =api= |
+| *cantiere*       | la cartella in cui un garzone lavora; si fissa quando parte, e non cambia                   | =api=, =api/src=                |
+| *canale*         | come parli con un garzone: /terminale/, con l'interfaccia dell'agente, o /testo/, in un buffer di Emacs, via ACP. È del garzone, non un tipo di garzone | lo stesso Claude, nell'uno o nell'altro |
+| *stato*          | come sta un garzone: /fermo/, /lavora/, /ti aspetta/, /uscito/                              | niente, =*=, =!=, =~=           |
+| *attesa*         | un garzone che ti aspetta, e che cosa chiede                                                | «Bash: make test»               |
+| *conversazione*  | ciò che il garzone ricorda, e che riprende quando riparte                                   |                                 |
+| *riga*           | il colpo d'occhio sempre visibile: i garzoni, per cantiere, ognuno col suo stato            | =api: claude* qwen!=            |
+| *elenco*         | il colpo d'occhio intero, quando lo chiedi: un buffer, un garzone per riga                  | =*Ponteggio*=                   |
+| *terminale*      | una shell in un cantiere. Non è un garzone: niente stato, niente riga, niente elenco         | =C-c p t=                       |
+
+Le regole che il glossario fissa:
+
+- Si apre un garzone: un agente, un cantiere, un canale. Il canale ha un
+  valore che scegli tu, e col prefisso lo chiedi.
+- La riga, l'elenco, =C-c p n=, =C-c p s= e il rilancio valgono per ogni
+  garzone, qualunque sia il canale.
+- I permessi, la revisione e gli obiettivi in Emacs sono del canale
+  testo. Nel canale terminale li tiene l'agente, a modo suo: Ponteggio
+  vede lo stato, che gli arriva dagli hook, e non ciò che l'agente
+  disegna.
+
+Le parole che escono:
+
+| Non si dice                     | Si dice                                                       |
+|---------------------------------+---------------------------------------------------------------|
+| spazio                          | cantiere                                                      |
+| sessione                        | un garzone in testo; /sessione/ resta il termine di ACP, nel codice che parla ACP |
+| garzone, per «agente nel terminale» | un garzone in terminale                                   |
+| l'agente che non c'è (=shell=)  | un terminale                                                  |
+| tessera, pontata, riserva       | niente: non ci sono più                                       |
+| spia                            | la riga                                                       |
+
+Nel codice di oggi, e in parte di questo disegno e della guida, le parole
+sono ancora quelle vecchie: un garzone in
+terminale è =(garzone agent folder)=, uno in testo è =(sessione agent
+folder id)=, due costruttori di =ponteggio-what= invece di un garzone con
+un canale; il cantiere è =ponteggio-buffer-space=; il terminale è il
+garzone dell'agente =shell=. Si allineano un pezzo alla volta, cominciando
+da ciò che la riga e l'elenco toccano.
+
+Due termini sono solo del codice, e non escono da lì:
+
+| Termine      | Nel codice | Che cos'è                                                     |
+|--------------+------------+---------------------------------------------------------------|
+| evento       | =event=, =told= | ciò che un garzone racconta: un messaggio, un permesso chiesto, un turno finito |
+| istantanea   | =snapshot= | ciò che un comando sa dei garzoni e delle finestre, come valore |
+
+Il garzone è quello di bottega: lavora lui, e il gusto resta del
+maestro.
 
 * I pezzi
 
