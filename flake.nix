@@ -83,7 +83,7 @@
         package = pkgs.runCommand "ponteggio-test-package"
           { nativeBuildInputs = [ (pkgs.emacs-nox.pkgs.withPackages (epkgs: [ epkgs.ponteggio ])) ]; } ''
           export HOME=$TMPDIR
-          emacs --batch --eval "(progn (require 'ponteggio) (princ (ponteggio-pontata-arrange '(200 50) (list (ponteggio-tile \"a\" 80)))))"
+          emacs --batch --eval "(progn (require 'ponteggio) (princ (ponteggio-state-mark (ponteggio-state-working))))"
           touch $out
         '';
       };

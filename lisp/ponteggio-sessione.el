@@ -1,4 +1,4 @@
-;;; ponteggio-sessione.el --- A session in a tile: events instead of a terminal  -*- lexical-binding: t; -*-
+;;; ponteggio-sessione.el --- An agent in a buffer: events instead of a terminal  -*- lexical-binding: t; -*-
 
 ;; Package-Requires: ((emacs "30.1") (sinopia "0.1.0") (acp "0.18") (mcp-server-lib "0.4"))
 
@@ -15,13 +15,13 @@
 ;; `ponteggio-told', and from there it is values.  What one reads of an event is a string,
 ;; `ponteggio-sessione-show', and the buffer is the events shown one after the other: nothing
 ;; else is kept.  The state after an event is `ponteggio-sessione-step', and it is the state of
-;; any tile, so the line and `ponteggio-next' know nothing of sessions.
-;; `ponteggio-sessione-event' is the only place where the tile of a session changes.
+;; any agent, so the line and `ponteggio-next' know nothing of sessions.
+;; `ponteggio-sessione-event' is the only place where the buffer of a session changes.
 ;;
 ;; A session says which one it is: the agent gives its id when the session begins, and the
-;; tile keeps it, so that what the tile is says how to take it up again.
+;; buffer keeps it, so that what the buffer is says how to take it up again.
 ;;
-;; Leave is asked in the tile.  What the agent may not do by its own rules it asks, and the
+;; Leave is asked in the buffer.  What the agent may not do by its own rules it asks, and the
 ;; request is an event like the others: the session waits for you, the line says so, and y,
 ;; a or n is the answer.  What needs leave is the agent's to say, by its rules, its settings and
 ;; its mode, which one can choose among those it gives: Ponteggio asks you what it is asked, and
@@ -181,7 +181,7 @@ what is."
 
 (defun ponteggio-sessione-after (session event)
   "SESSION after EVENT: both are (STATE . PENDING).
-STATE is the state of the tile, and PENDING what has begun and not ended, in
+STATE is the state of the session, and PENDING what has begun and not ended, in
 the order it came: the turn, what you said, the requests for leave, and the
 helpers at work.  What you said, a request or a helper joins them; an answer, or
 a helper back, takes its own away.  The end of the turn takes the turn and the
@@ -366,8 +366,8 @@ Options are told by their kind, since their ids are each agent's own."
                        (alist-get 'options request))))
 
 (defun ponteggio-sessione-tells (what)
-  "The tags of `ponteggio-told' the agent of WHAT can tell, a tile of a session.
-Nil for a tile that is no session, or whose agent does not say."
+  "The tags of `ponteggio-told' the agent of WHAT can tell, a session.
+Nil for what is no session, or whose agent does not say."
   (pcase (and (eq (car-safe what) 'sessione) (ponteggio-garzone--agent what))
     (`(agent ,_ ,_ ,_ (session ,_ ,tells)) tells)))
 
@@ -412,10 +412,10 @@ Point, and any window that shows the end, follow what is added."
 (defun ponteggio-sessione--advance (event)
   "Move the session one is on by EVENT: its state and what has begun in it.
 When it begins to wait, it is said."
-  (pcase-let* ((before (or ponteggio-tile-state (ponteggio-state-idle)))
+  (pcase-let* ((before (or ponteggio-buffer-state (ponteggio-state-idle)))
                (`(,after . ,pending)
                 (ponteggio-sessione-after (cons before ponteggio-sessione-pending) event)))
-    (setq-local ponteggio-tile-state after)
+    (setq-local ponteggio-buffer-state after)
     (setq-local ponteggio-sessione-pending pending)
     (when (and (eq (car after) 'waiting) (not (eq (car before) 'waiting)))
       (message "%s waits for you: %s" (buffer-name)
@@ -423,7 +423,7 @@ When it begins to wait, it is said."
 
 (defun ponteggio-sessione-event (buffer event)
   "Take EVENT, a `ponteggio-told', for the session in BUFFER.
-This is where the tile of a session changes, and only here: its state and what
+This is where the buffer of a session changes, and only here: its state and what
 has begun in it, the id and the modes the agent gives it, its goals, which its
 header says, and its text, to which what the event shows is added."
   (when (buffer-live-p buffer)
@@ -431,8 +431,8 @@ header says, and its text, to which what the event shows is added."
       (ponteggio-sessione--advance event)
       (pcase event
         (`(ready ,id ,modes)
-         (pcase-let ((`(sessione ,agent ,folder ,_) ponteggio-tile-what))
-           (setq-local ponteggio-tile-what (ponteggio-what-sessione agent folder id))
+         (pcase-let ((`(sessione ,agent ,folder ,_) ponteggio-buffer-what))
+           (setq-local ponteggio-buffer-what (ponteggio-what-sessione agent folder id))
            (setq-local ponteggio-sessione-modes modes))))
       (setq-local ponteggio-sessione-goals (ponteggio-sessione-goals ponteggio-sessione-goals event))
       (setq-local header-line-format (ponteggio-sessione-goals-line ponteggio-sessione-goals))
@@ -489,7 +489,7 @@ A request that is not for leave is answered that it is not known here."
 (defun ponteggio-sessione--begin (client buffer)
   "Begin with CLIENT the session that BUFFER is: new, or taken up again by its id.
 When it has begun, what the agent tells is read, and the session is ready."
-  (pcase-let* ((`(sessione ,_ ,folder ,id) (buffer-local-value 'ponteggio-tile-what buffer))
+  (pcase-let* ((`(sessione ,_ ,folder ,id) (buffer-local-value 'ponteggio-buffer-what buffer))
                (servers (ponteggio-sessione--servers buffer))
                (failed (ponteggio-sessione--failed buffer))
                (begun (lambda (result)
@@ -532,14 +532,14 @@ is taken up again, and what was read stays; otherwise it is new, and the agent
 gives it its id.  What the agent tells of a session taken up again, the old
 turns, is not read twice."
   (with-current-buffer buffer
-    (let* ((command (ponteggio-sessione--command ponteggio-tile-what))
+    (let* ((command (ponteggio-sessione--command ponteggio-buffer-what))
            (client (let ((process-environment
                           (ponteggio-garzone-environment-of default-directory)))
                      (acp-make-client :command (car command) :command-params (cdr command)
                                       :environment-variables ponteggio-garzone-environment))))
       (ponteggio-sessione--begin client buffer)
       (ponteggio-sessione--attach client buffer)
-      (setq-local ponteggio-tile-state (ponteggio-state-idle))
+      (setq-local ponteggio-buffer-state (ponteggio-state-idle))
       (setq-local ponteggio-sessione-pending nil)
       (force-mode-line-update t)
       buffer)))
@@ -582,7 +582,7 @@ The buffer says what it is, as `ponteggio-pontata-read' reads it."
       ;; Its directory before its mode: what turns on with the mode is of that directory.
       (setq-local default-directory (file-name-as-directory directory))
       (ponteggio-sessione-mode)
-      (setq-local ponteggio-tile-what what)
+      (setq-local ponteggio-buffer-what what)
       (setq-local ponteggio-sessione-key (format "ponteggio-%x" (random most-positive-fixnum)))
       (add-hook 'kill-buffer-hook
                 (lambda () (ignore-errors (mcp-server-lib-unregister-server ponteggio-sessione-key)))
@@ -652,7 +652,7 @@ If it cannot be said, it stays, so that nothing written is lost."
         (acp-send-request
          :client client
          :request (acp-make-session-prompt-request
-                   :session-id (nth 3 ponteggio-tile-what)
+                   :session-id (nth 3 ponteggio-buffer-what)
                    :prompt (vector `((type . "text") (text . ,text))))
          ;; A turn you stopped has not failed: it has ended as you wanted.
          :on-success (lambda (result)
@@ -779,11 +779,11 @@ says so."
   (interactive nil ponteggio-sessione-mode)
   (let ((client (ponteggio-sessione--client))
         (buffer (current-buffer)))
-    (unless (and client (memq (car ponteggio-tile-state) '(working waiting)))
+    (unless (and client (memq (car ponteggio-buffer-state) '(working waiting)))
       (user-error "No turn to stop here"))
     (acp-send-notification
      :client client
-     :notification (acp-make-session-cancel-notification :session-id (nth 3 ponteggio-tile-what)))
+     :notification (acp-make-session-cancel-notification :session-id (nth 3 ponteggio-buffer-what)))
     (seq-do (pcase-lambda (`(ask ,id . ,_))
               (acp-send-response
                :client client
@@ -807,7 +807,7 @@ that changes the world, in others for nothing."
         (buffer (current-buffer)))
     (acp-send-request
      :client client
-     :request (acp-make-session-set-mode-request :session-id (nth 3 ponteggio-tile-what)
+     :request (acp-make-session-set-mode-request :session-id (nth 3 ponteggio-buffer-what)
                                                  :mode-id id)
      :on-success (lambda (_)
                    (ponteggio-sessione-event buffer (ponteggio-told-note (format "the mode is %s" id))))
@@ -832,7 +832,7 @@ session."
 
 ;;;###autoload
 (defun ponteggio-sessione (directory &optional agent)
-  "Open a session in DIRECTORY: AGENT without its terminal, as a tile; go to it.
+  "Open a session in DIRECTORY: AGENT without its terminal, beside; go to it.
 AGENT is a name of `ponteggio-agents', and `ponteggio-garzone-agent' when it is
 not said.  Interactively it asks where, and the project one is in is proposed;
 with a prefix argument it asks which agent too."
@@ -846,7 +846,7 @@ with a prefix argument it asks which agent too."
          (name (format "%s: %s" agent (file-name-nondirectory (directory-file-name directory)))))
     (with-current-buffer
         (ponteggio-sessione-open name (ponteggio-what-sessione agent directory nil))
-      (ponteggio-add)
+      (ponteggio-pontata-join)
       (ponteggio-go-beside (current-buffer)))))
 
 (keymap-set ponteggio-command-map "S" #'ponteggio-sessione)

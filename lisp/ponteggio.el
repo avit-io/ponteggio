@@ -1,4 +1,4 @@
-;;; ponteggio.el --- A scaffold before the wall: tiles on a frame  -*- lexical-binding: t; -*-
+;;; ponteggio.el --- A scaffold before the wall: agents in Emacs  -*- lexical-binding: t; -*-
 
 ;; Version: 0.1.0
 ;; Package-Requires: ((emacs "30.1") (sinopia "0.1.0"))
@@ -8,16 +8,17 @@
 ;;; Commentary:
 ;; The door of the package: it requires the parts, so that (require 'ponteggio) is enough.
 ;;
-;; - `ponteggio-pontata': tiles on a frame, read, arranged and applied
-;; - `ponteggio-garzone': who works in a tile, its events and its state
+;; - `ponteggio-pontata': who works in a space, its state, and who waits for you
+;; - `ponteggio-garzone': an agent in a terminal, its events and its state
 ;; - `ponteggio-sessione': an agent without its terminal, and what one reads of it
 ;; - `ponteggio-strumenti': what an agent can do with Ponteggio, the tools it is given
 ;;
-;; The commands are `ponteggio-add', `ponteggio-remove', `ponteggio-show' and
-;; `ponteggio-arrange' for the tiles, `ponteggio-garzone' to open one with an agent in it,
-;; `ponteggio-sessione' for one with a session, and
-;; `ponteggio-next' to go to the one that waits.  `ponteggio-command-map' has them, to bind to
-;; a prefix, and `ponteggio-mode' shows the pontata in the mode line.
+;; The commands are `ponteggio-space' for the space of a project, `ponteggio-garzone' to
+;; open an agent in a terminal, `ponteggio-sessione' to open it in a session,
+;; `ponteggio-terminal' for a shell, `ponteggio-show' to go to an agent, and `ponteggio-next'
+;; to the one that waits.  `ponteggio-command-map' has them, to bind to a prefix, and
+;; `ponteggio-mode' shows who works in the mode line.  The windows are Emacs's: none is
+;; arranged here.
 
 ;;; Code:
 

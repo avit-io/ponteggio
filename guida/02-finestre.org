@@ -1,0 +1,122 @@
+#+title: Buffer, finestre e tab
+#+subtitle: Che cosa vedi, e come lo muovi: le mosse di Emacs che servono
+
+Ponteggio non dispone le finestre e non ricorda come le hai messe: le
+lascia a te e a Emacs. Questo capitolo è ciò che serve sapere di Emacs per
+lavorarci tutto il giorno, detto per chi viene da tmux.
+
+* Tre cose diverse
+
+| in Emacs    | che cos'è                                     | in tmux             |
+|-------------+-----------------------------------------------+---------------------|
+| /buffer/    | il contenuto: un file, un terminale, un agente | il programma        |
+| /finestra/  | un riquadro dello schermo che mostra un buffer | il pane             |
+| /tab/       | uno schermo intero di finestre, con un nome    | la window           |
+| il daemon   | l'Emacs che resta acceso                      | la sessione         |
+
+La differenza che conta: in tmux un pane /è/ il suo programma, e
+chiudere il pane chiude il programma. In Emacs la finestra è solo uno
+sguardo su un buffer:
+
+- chiudere una finestra non chiude niente: il buffer resta, aperto e
+  vivo, solo non si vede;
+- lo stesso buffer si può guardare da più finestre insieme, anche in tab
+  diversi: è sempre lui, ciò che scrivi in una si vede nell'altra;
+- un buffer si chiude soltanto con =C-x k=.
+
+Per questo Ponteggio tiene tutto sui buffer (che cosa sono, chi ci
+lavora, di quale progetto sono) e niente sulle finestre. Dividi, chiudi,
+allarga come vuoi: non perdi nulla di Ponteggio.
+
+* I buffer
+
+| =C-x b=         | va a un buffer: propone per primo quello di prima          |
+| =C-x <left>=    | il buffer precedente in questa finestra; =C-x <right>= il successivo |
+| =C-x k=         | chiude il buffer (un terminale: chiede, se il programma vive) |
+| =C-x C-b=       | la lista dei buffer                                        |
+| =C-x p b=       | va a un buffer del progetto in cui sei                      |
+
+Se un buffer «è sparito» dallo schermo, è qui: =C-x b= e il suo nome.
+
+* Le finestre
+
+| =C-x 3=      | divide a destra                                       |
+| =C-x 2=      | divide sotto                                          |
+| =C-x o=      | va alla finestra successiva                           |
+| =C-x 0=      | chiude questa finestra                                |
+| =C-x 1=      | chiude tutte le altre: questa resta sola              |
+| =C-x +=      | rende le finestre larghe uguali                       |
+| =C-x }= =C-x {= | allarga, stringe questa finestra (=C-u 10 C-x }=: di 10) |
+
+=C-x 1= non è lo zoom di tmux: le altre finestre non si nascondono, si
+chiudono, e per riaverle le rifai (=C-x 3=, =C-x b=). Lo zoom, in
+Emacs, è un tab: qui sotto.
+
+* I tab
+
+| =C-c p p=     | il tab di un progetto, o lo apre (capitolo dopo)          |
+| =C-x t 2=     | un tab nuovo                                              |
+| =C-x t b=     | un buffer in un tab nuovo, da solo                        |
+| =C-x t o=     | va al tab successivo; =C-x t O= al precedente             |
+| =C-x t RET=   | va a un tab per nome                                      |
+| =C-x t 0=     | chiude il tab: solo lo schermo, i buffer restano          |
+| =C-x t r=     | lo rinomina                                               |
+
+Ogni tab si ricorda le sue finestre: passi a un altro e torni, e lo
+ritrovi com'era. È l'unica memoria della disposizione che Emacs ha, ed è
+quella che usi.
+
+* Lo zoom
+
+Hai il file a sinistra e un agente a destra, e per un po' vuoi l'agente
+a tutto schermo:
+
+1. =C-x t b=, il nome dell'agente: un tab con solo lui, largo quanto lo
+   schermo.
+2. Lavori lì. È lo stesso agente: nel tab del progetto continua a
+   vedersi, nel suo riquadro.
+3. =C-x t 0=: chiudi lo zoom. Sei di nuovo nel tab del progetto, con il
+   file e l'agente come li avevi lasciati.
+
+Un terminale si adatta alla finestra che lo mostra: nello zoom è largo,
+tornato al progetto torna stretto, e l'agente si ridisegna.
+
+* Dove compare ciò che apri
+
+Ciò che Ponteggio apre di nuovo (un agente, una sessione, un terminale)
+compare in una finestra /accanto/ a quella in cui sei, come una
+compilazione o un aiuto: ciò che stavi guardando resta lì. Se lo schermo
+è troppo stretto per dividerlo, compare al suo posto.
+
+Andare a qualcosa che c'è già (=C-c p t=, =C-c p s=, =C-c p n=) è come
+=C-x b=: se una finestra lo mostra vai lì, se no compare in quella in
+cui sei.
+
+Se lo vuoi altrove, lo dice =display-buffer-alist=, come per ogni buffer
+di Emacs. Per esempio, gli agenti sempre in basso:
+
+#+begin_src emacs-lisp
+(add-to-list 'display-buffer-alist
+             '("^claude: " display-buffer-below-selected (window-height . 0.4)))
+#+end_src
+
+* La riga
+
+Con =ponteggio-mode= la riga in basso dice chi lavora nello spazio:
+
+#+begin_example
+[claude: api*] shell: api, claude: web!
+#+end_example
+
+Fra parentesi quadre gli agenti che vedi, poi quelli che nessuna
+finestra mostra. Ogni nome ha il segno del suo stato:
+
+| =*=    | lavora              |
+| =!=    | aspetta te          |
+| =~=    | se n'è andato       |
+| niente | è fermo             |
+
+Un file o un buffer qualunque non c'è: la riga è degli agenti e dei
+terminali.
+
+Il capitolo dopo: [[file:03-spazi.org][gli spazi]].

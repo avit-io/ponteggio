@@ -1,16 +1,18 @@
 #+title: I terminali
-#+subtitle: Il terminale del progetto, la riga mandata, e tmux
+#+subtitle: Il terminale del progetto, la riga mandata, e lavorarci dentro
 
 * Il terminale del progetto
 
 | =C-c p t=     | va al terminale del progetto in cui sei, e lo apre se non c'è |
 | =C-u C-c p t= | ne apre un altro                                                |
 
-È una tessera come le altre: una shell nella cartella del progetto, che
-si dispone, va in riserva, si richiama. Non ha segno nella riga e non ti
-aspetta mai: dentro non c'è nessun agente.
+Si apre accanto a ciò che guardi: una shell nella cartella del progetto,
+con l'ambiente che Emacs dà a quella cartella (con envrc, il devShell
+del suo =.envrc=). Non ha segno nella riga e non ti aspetta mai: dentro
+non c'è nessun agente.
 
-Se la shell esce (=exit=), la tessera resta. =C-c p G= la rilancia lì.
+Se la shell esce (=exit=), il buffer resta. =C-c p G= la rilancia lì;
+=C-x k= lo chiude.
 
 * Mandargli la riga
 
@@ -22,40 +24,77 @@ di test, in un appunto con i comandi del deploy. Più righe sono più
 comandi, uno dopo l'altro. Se il terminale del progetto non c'è, te lo
 dice: lo apri con =C-c p t=.
 
+* Lavorarci dentro
+
+In un terminale quasi ogni tasto va al programma che ci gira, non a
+Emacs: =C-k=, =C-a=, le frecce, =C-r= sono della shell o dell'agente.
+Restano a Emacs i tasti che cominciano con =C-c= e =C-x=, e =M-x=: per
+questo =C-c p …=, =C-x o=, =C-x b=, =C-x t …= funzionano anche lì.
+
+Con =vterm= (in Intonaco c'è):
+
+| =C-c C-t=           | entra nel /copy mode/, ed esce               |
+| =C-c C-c=           | manda =C-c= al programma: lo interrompe       |
+| =C-y=               | incolla, come se lo scrivessi                |
+| =C-c C-l=           | pulisce lo storico                            |
+| =C-c C-n= =C-c C-p= | va al prompt successivo, precedente           |
+
+Un tasto con =C-c= che vterm non conosce (=C-c C-k=) Emacs lo dice
+«undefined»: non va al programma.
+
+* Copiare
+
+Il terminale cambia di continuo, e per prenderne un pezzo lo fermi: il
+/copy mode/ fa del terminale un buffer di testo, in sola lettura.
+
+1. =C-c C-t=: il terminale si ferma (nella riga del modo: =VTermCopy=).
+2. Ti muovi come in un file: =C-p=, =C-n=, =M-v= per risalire nello
+   storico, =C-s= per cercare.
+3. =C-SPC= dove comincia, ti sposti dove finisce.
+4. =RET=: copia ed esce. =M-w= copia e resta; =C-c C-t= esce senza
+   copiare.
+
+Il programma intanto va avanti; quando esci, lo rivedi com'è.
+
 * Al posto di tmux
 
 Con un Emacs che resta acceso, Ponteggio fa ciò che di solito si chiede
 a tmux:
 
-| tmux                         | qui                                                  |
-|------------------------------+------------------------------------------------------|
-| la sessione che sopravvive   | =emacs --daemon=                                     |
-| attaccarsi                   | =emacsclient -t -a ''= (lo avvia se non c'è)          |
-| staccarsi                    | chiudere il terminale, o =C-x 5 0=                   |
-| una sessione per progetto    | uno spazio: =C-c p p=                                |
-| i pannelli                   | le tessere, disposte da sole o divise a mano          |
-| una shell nel pannello       | =C-c p t=                                            |
-| =send-keys=                  | =C-c p l=                                            |
-| quale pannello ti aspetta    | la riga, e =C-c p n=                                 |
+| tmux                       | qui                                                 |
+|----------------------------+-----------------------------------------------------|
+| la sessione che sopravvive | =emacs --daemon=                                    |
+| attaccarsi                 | =emacsclient -t -a ''= (lo avvia se non c'è)         |
+| staccarsi                  | chiudere il terminale, o =C-x 5 0=                  |
+| una window per progetto    | uno spazio, un tab: =C-c p p=                       |
+| i pane                     | le finestre: =C-x 3=, =C-x 2=, =C-x o=, =C-x 0=      |
+| lo zoom (=prefix z=)       | un tab con il solo buffer: =C-x t b=, poi =C-x t 0= |
+| una shell nel pane         | =C-c p t=                                           |
+| =send-keys=                | =C-c p l=                                           |
+| il copy mode               | =C-c C-t=                                           |
+| quale pane ti aspetta      | la riga, e =C-c p n=                                |
 
 Un terminale aperto da Ponteggio, se Emacs è un server, sa dov'è il suo
 Emacs: con =EDITOR=emacsclient=, un programma che apre un editor (=git
 commit=, =sops=) apre il file in questo Emacs, non un Emacs dentro il
 terminale.
 
-Che cosa non c'è:
+Che cosa è diverso, o non c'è:
 
 - Se Emacs muore, muore tutto, terminali compresi. Le sessioni degli
   agenti si riprendono (capitolo 6); i comandi lanciati in una shell no.
+- Un pane chiuso in tmux chiude il programma; una finestra chiusa in
+  Emacs no: il buffer resta, e =C-x k= lo chiude davvero.
 - Numerare i pannelli e ruotarli: c'è ciò che Emacs ha per le finestre
   (=windmove=, =window-swap-states=).
-- Dentro un Emacs in un terminale, alcuni tasti non arrivano, o il
-  terminale ospite se li tiene: dipende da quale usi.
+- Dopo un aggiornamento, un daemon acceso tiene il codice di prima: per
+  il nuovo va spento (=M-x kill-emacs=) e riacceso. Chiudere il client
+  non basta.
 
 Si può fare un passo alla volta: Ponteggio funziona anche dentro l'Emacs
 di una sessione di tmux.
 
-* Altri programmi come tessere
+* Altri programmi in un terminale
 
 Il terminale del progetto è un /agente che non c'è/: =shell=, uno degli
 agenti di =ponteggio-agents=, che non racconta niente e a cui non si dà

@@ -1,58 +1,76 @@
 #+title: Ponteggio: il disegno
-#+subtitle: Tessere su un frame di Emacs, e chi ci lavora
+#+subtitle: Agenti in buffer di Emacs, e chi ti aspetta
 
 * L'idea
 
 Il ponteggio sta davanti alla parete: regge chi lavora, più d'uno alla
-volta, e a lavoro finito si smonta. Qui la parete è un frame di Emacs, e
-chi lavora sono agenti che scrivono codice, ognuno nel suo buffer. Il
-problema non è farli lavorare: è vederli. Con tre o quattro agenti
-aperti conta sapere chi sta lavorando, chi ha finito, e soprattutto chi
-aspetta te.
+volta, e a lavoro finito si smonta. Qui la parete è Emacs, e chi lavora
+sono agenti che scrivono codice, ognuno nel suo buffer. Il problema non
+è farli lavorare: è vederli. Con tre o quattro agenti aperti conta sapere
+chi sta lavorando, chi ha finito, e soprattutto chi aspetta te.
 
-Lo spunto è [[https://www.masteringemacs.org/article/announcing-dreamcoder][DreamCoder]], di Mickey Petersen: riquadri che si dispongono
-da soli, quelli che non ci stanno messi da parte, e un colpo d'occhio su
-chi lavora e chi è fermo. Di lì si prende il modo di lavorare, non
-l'architettura: niente server e niente browser. Le finestre sono quelle
-di Emacs, il terminale basta, e ciò che è di Emacs resta programmabile
-da dentro.
+Lo spunto è [[https://www.masteringemacs.org/article/announcing-dreamcoder][DreamCoder]], di Mickey Petersen: un colpo d'occhio su chi
+lavora e chi è fermo, e chi aspetta. Di lì si prende il modo di
+lavorare, non l'architettura: niente server e niente browser, il
+terminale basta, e ciò che è di Emacs resta programmabile da dentro.
 
-Tre affermazioni:
+** Il lavoro è nei buffer, le viste sono di chi guarda
 
-1. *La disposizione è un valore.* Il frame si legge in un'istantanea, una
-   funzione pura dice quali tessere si vedono e quanto larghe, e una
-   sola funzione tocca le finestre. È la forma di =sinopia-edit=: leggi,
-   calcola, applica. Ciò che un riquadro «fa da solo» in DreamCoder qui
-   è una funzione con le sue leggi.
-2. *Lo stato lo tiene Emacs.* Fra un comando e il successivo Ponteggio
-   non ricorda niente. Quali buffer sono tessere è un segno sui buffer;
-   come stanno quelle che si vedono sono le finestre; l'ordine di quelle
-   da parte è l'ordine dei buffer. Così ciò che un comando dispone è ciò
-   che il successivo legge, e le finestre divise a mano si leggono come
-   le altre.
+Un terminale, un agente, una sessione sono buffer. Di un buffer
+Ponteggio sa ciò che serve: che cos'è, chi ci lavora e come sta, di
+quale progetto è, se ti aspetta. È lì che vive il lavoro, ed è lì che
+Ponteggio lo segue.
+
+Come lo si guarda è di chi guarda: quante finestre, quali tab, chi a
+tutto schermo. Le viste sono di Emacs e di chi lo usa, e Ponteggio non
+le dispone e non le ricorda. Ciò che apre lo mostra accanto a ciò che si
+sta guardando, con =display-buffer=, come Emacs mostra ciò che un comando
+produce; da lì in poi lo schermo è di chi lo usa.
+
+Così le due cose non si pestano i piedi: niente di ciò che si fa con le
+finestre può rompere Ponteggio, perché niente di Ponteggio sta in una
+finestra; e niente di Ponteggio cambia lo schermo alle spalle.
+
+Il primo grado faceva il contrario: le /tessere/ si disponevano
+affiancate da sole, quelle che non ci stavano andavano in /riserva/, e
+=ponteggio-arrange= rifaceva le finestre. Ma in Emacs una disposizione
+non ha memoria: le finestre sono uno stato che ogni comando cambia
+(=C-x 1=, un aiuto, una compilazione), e nessuno ne tiene il conto. Un
+=C-x 1= faceva uscire un file dalla pontata, e non c'era modo di
+riaverlo se non a mano. Per tenere una disposizione serviva un modello
+proprio delle finestre, da difendere contro tutto Emacs: un pavimento
+che Emacs non ha, e che qui non si vuole costruire. L'unica memoria
+delle finestre che Emacs ha è il tab, e quella si usa: uno spazio è un
+tab, e lo zoom è un tab con il solo buffer.
+
+** Tre affermazioni
+
+1. *Il lavoro è nei buffer.* Che cos'è un buffer, chi ci lavora e come
+   sta, di quale spazio è: segni sul buffer. Le finestre non portano
+   niente di Ponteggio.
+2. *Lo stato è una funzione.* Un agente racconta eventi; un evento si
+   legge in una somma, e lo stato dopo un evento è una funzione pura,
+   con le sue leggi. Ciò che un comando sa del frame si legge in un
+   valore, in un punto solo, e ciò che decide è una funzione di quello.
 3. *Ci si arriva per gradi.* Ciò che si avvolge, come fa il fico
    strangolatore, è l'agente che oggi gira nel suo terminale. A ogni
-   grado c'è qualcosa che si usa. Il primo non sa nemmeno che cosa sia un
-   agente; il secondo lo fa partire e lo ascolta, e non gli toglie niente.
+   grado c'è qualcosa che si usa: il garzone lo fa partire e lo ascolta,
+   e non gli toglie niente; la sessione gli parla senza terminale.
 
 * Il vocabolario
 
 | Parola       | Nel codice  | Che cos'è                                                                 |
 |--------------+-------------+---------------------------------------------------------------------------|
-| tessera      | =tile=      | un buffer che chiede un posto: dice le colonne che gli servono, e che cos'è |
-| che cos'è    | =what=      | una somma: un buffer qualunque, o un garzone                              |
+| che cos'è    | =what=      | una somma: un garzone o una sessione                                      |
 | garzone      | =garzone=   | un terminale dove lavora un agente: quale, e la sua cartella              |
 | sessione     | =sessione=  | lo stesso agente senza terminale: racconta e ascolta una riga alla volta  |
 | agente       | =agent=     | il programma che scrive codice: il comando, come parte, come lo si legge  |
-| stato        | =state=     | di chi lavora in una tessera: fermo, lavora, aspetta te, se n'è andato    |
+| stato        | =state=     | di chi lavora in un buffer: fermo, lavora, aspetta te, se n'è andato      |
 | evento       | =event=     | ciò che un garzone racconta: un messaggio, un permesso chiesto, un turno finito |
-| pontata      | =pontata=   | ciò che un frame mostra del lavoro: le tessere in fila, e la riserva      |
-| riserva      | =reserve=   | le tessere che non ci stanno: vive, non mostrate, in ordine               |
-| disposizione | =layout=    | dove sta ogni tessera che si vede: l'albero di file e pile, con le misure |
+| pontata      | =pontata=   | il lavoro di uno spazio: i buffer dove lavora un agente, e come sta ognuno |
 | istantanea   | =snapshot=  | ciò che un comando può sapere del frame, come valore                      |
-| piano        | =plan=      | dall'istantanea alle tessere nel loro nuovo ordine                        |
-| spia         | la riga     | lo stato dei garzoni a colpo d'occhio: =[api* | web] docs!=               |
-| spazio       | =space=     | di chi sono le tessere: la radice di un progetto, o nessuna; un tab dice quale mostra |
+| spia         | la riga     | lo stato degli agenti a colpo d'occhio: =[api* | web] docs!=              |
+| spazio       | =space=     | di chi sono gli agenti: la radice di un progetto, o nessuna; un tab dice quale mostra |
 
 La pontata è la fascia d'affresco dipinta da un piano del ponteggio,
 come la giornata è quella dipinta in un giorno. Il garzone è quello di
@@ -60,152 +78,87 @@ bottega: lavora lui, e il gusto resta del maestro.
 
 * I pezzi
 
-Quattro file in =lisp/=: =ponteggio=, la porta; =ponteggio-pontata=, sopra
-=sinopia-law= e =sinopia-sum=; =ponteggio-garzone=, sopra la pontata e
-=sinopia-codec=; =ponteggio-sessione=, sopra il garzone e =sinopia-edit=.
-Solo funzioni.
+Cinque file in =lisp/=: =ponteggio=, la porta; =ponteggio-pontata=, sopra
+=sinopia-sum=; =ponteggio-garzone=, sopra la pontata e =sinopia-codec=;
+=ponteggio-sessione=, sopra il garzone e =sinopia-edit=;
+=ponteggio-strumenti=, gli strumenti che un agente riceve. Solo funzioni.
 
-** =ponteggio-pontata=: leggi, disponi, applica
+** =ponteggio-pontata=: che cos'è un buffer, come sta, chi aspetta
 
 #+begin_example
-Size     = (colonne righe)                       ; celle: è un terminale
-What     = (buffer) | (garzone agente cartella) | (sessione agente cartella id)
+What     = (garzone agente cartella) | (sessione agente cartella id)
                                                  ; che cos'è; agente: un nome
 State    = (idle) | (working) | (waiting strumento) | (gone)
-Tile     = (tile nome colonne What)              ; nome: del suo buffer; colonne: le minime
-Layout   = (leaf nome colonne righe) | (row figli) | (stack figli)
-Snapshot = size, layout, tiles, selected, states, space, elsewhere
+Snapshot = agents, shown, selected, states, space, elsewhere
                                                  ; valore, niente finestre dentro
-Plan     = Snapshot → (List Tile . nome)         ; l'ordine nuovo, e dove stare
 
-ponteggio-tile             : nome × colonne × [What] → Tile
-ponteggio-what, -state, -layout : le schede delle somme (sinopia-defdata)
+ponteggio-what, -state     : le schede delle somme (sinopia-defdata)
 ponteggio-state-mark       : State → String        ; "*", "!", "~", o niente
-ponteggio-layout-size      : Layout → Size
-ponteggio-layout-sound-p   : valore → Bool         ; la forma di window-tree, una sola scrittura
-ponteggio-layout-leaves    : Layout → List nome
-ponteggio-layout-denote    : Layout → List (nome sinistra alto destra basso)   ; il significato
 
-ponteggio-pontata-count    : colonne × List Tile → quante se ne vedono
-ponteggio-pontata-arrange  : Size × List Tile → (Layout . riserva)   ; pura
-
-ponteggio-pontata-read     : → Snapshot                              ; l'unico ingresso
-ponteggio-pontata-apply    : Layout × [nome] × [riserva] → effetto   ; l'unica uscita
-ponteggio-pontata-command  : Plan → effetto                          ; leggi, calcola, applica
-
-ponteggio-pontata-keep     : Plan                 ; com'è
-ponteggio-go               : buffer → effetto     ; ci va come Emacs: dove si vede, o qui
-ponteggio-snapshot-waiting : Snapshot → List nome ; chi aspetta, da dopo quella su cui stai
+ponteggio-pontata-read     : → Snapshot           ; l'unico ingresso
+ponteggio-pontata-join     : [spazio] → effetto   ; il buffer è di uno spazio
+ponteggio-snapshot-hidden  : Snapshot → List nome ; gli agenti che nessuna finestra mostra
+ponteggio-snapshot-waiting : Snapshot → List nome ; chi aspetta, da dopo quello su cui stai
 ponteggio-pontata-line     : Snapshot → String    ; "[api* | web] docs!, tests · web!"
+
+ponteggio-go               : buffer → effetto     ; ci va come Emacs: dove si vede, o qui
+ponteggio-go-beside        : buffer → effetto     ; ciò che è appena aperto, accanto
 ponteggio-space-name       : spazio → String      ; di una radice, l'ultima parte
 ponteggio-space-current    : → spazio             ; quello del tab su cui si sta
 ponteggio-space            : radice → effetto     ; al tab di quello spazio, o lo apre
-
-ponteggio-gen-size, -tiles : Gen
-ponteggio-gen-layout       : colonne × righe → Gen Layout
 #+end_example
 
-=Layout= è l'albero che Emacs ha già: =window-tree= dà foglie e
-combinazioni, affiancate o impilate. Alle foglie si aggiungono un nome e
-una misura, e leggere e applicare diventano una coppia entrata/uscita.
-Una disposizione /sana/ si scrive in un modo solo: una fila ha due figli
-o più e nessuno è una fila, e sono tutti alti uguali; una pila è il suo
-duale.
+Le sole uscite verso le finestre sono =ponteggio-go= e
+=ponteggio-go-beside=, ed entrambe passano da =pop-to-buffer=: ciò che
+=display-buffer-alist= dice vale anche per gli agenti. Dopo, dicono ai
+terminali la misura della loro finestra: un terminale misura la finestra
+selezionata quando nasce, ed Emacs glielo ridice solo quando una
+finestra cambia misura.
 
-*** I tipi di tessera
+*** I tipi di buffer
 
-Che cos'è una tessera è una somma, e ha i soli costruttori che un grado
-ha chiesto:
+Che cos'è un buffer è una somma, e ha i soli costruttori che un grado ha
+chiesto:
 
-| Che cos'è                      | Come si apre                    | Ha uno stato | Dal grado |
-|--------------------------------+---------------------------------+--------------+-----------|
-| =(buffer)=                     | è già lì: =ponteggio-add=       | no           |         1 |
-| =(garzone agente cartella)=    | =ponteggio-garzone-open=        | sì           |         2 |
-| =(sessione agente cartella id)= | =ponteggio-sessione-open=      | sì           |         3 |
-| =(revisione cartella)=, =(file percorso)= | (da fare)            | no           |         4 |
+| Che cos'è                      | Come si apre                    | Dal grado |
+|--------------------------------+---------------------------------+-----------|
+| =(garzone agente cartella)=    | =ponteggio-garzone-open=        |         2 |
+| =(sessione agente cartella id)= | =ponteggio-sessione-open=      |         3 |
 
-Il tipo non decide la disposizione: =arrange= guarda le colonne e
-nient'altro, ed è per questo che il grado 1 ne faceva a meno. Decide
-come si apre la tessera e se qualcuno ci lavora. Porta ciò che serve
-per riaprirla, non ciò che Emacs sa già dal modo del buffer: l'aiuto,
-una lista, un file aperto a mano sono =(buffer)=.
+Porta ciò che serve per riaprirlo, non ciò che Emacs sa già dal modo del
+buffer. Un file, un aiuto, una lista non sono niente per Ponteggio: sono
+buffer di Emacs, e la riga non li nomina.
 
 È una lista che si stampa e si rilegge, e la legge è quella di un
-codec: ciò che si legge di una tessera appena aperta è il valore con cui
-la si è aperta.
-
-*** Come dispone
-
-=ponteggio-pontata-arrange= prende le tessere nel loro ordine e ne mostra
-il prefisso più lungo che sta affiancato nel frame, ognuna con le sue
-colonne minime. Ciò che avanza si divide in parti uguali, le colonne
-dispari alle prime. Le altre sono la riserva. Una tessera sola ha il
-frame, anche se le serve di più.
-
-L'ordine è quello che si legge: le tessere che si vedono, da sinistra,
-poi la riserva, la più recente prima. Disporre è l'unico comando che
-cambia le finestre, e solo quando lo si chiede: gli altri vanno a un
-buffer come ci va Emacs (=ponteggio-go=). Ponteggio sta accanto a Emacs,
-non al suo posto: le finestre divise a mano restano come sono.
-
-Ciò che DreamCoder documenta, e ciò che qui si è deciso:
-
-| Di DreamCoder si sa                                         | Qui                                                           |
-|-------------------------------------------------------------+---------------------------------------------------------------|
-| ogni riquadro ha una misura minima, una comoda, una massima | solo la minima, in colonne                                    |
-| un solver tiene i riquadri visibili circa uguali            | minima più una parte uguale di ciò che avanza: è una legge    |
-| ciò che non ci sta va in una barra, da cui si richiama      | la riserva; =ponteggio-show= richiama, con il completamento   |
-| chi esce per primo non è detto                              | l'ultima nell'ordine: è una legge                             |
-| un riquadro si sposta sui lati di un altro, se ci sta       | le finestre di Emacs, e i suoi comandi                        |
-| una minimappa per workspace: chi lavora, chi aspetta        | la riga di =ponteggio-mode=; gli stati dal grado 2            |
-
-*** Le leggi
-
-Di =arrange=, su misure e tessere generate:
-
-- l'ordine: le foglie e poi la riserva sono le tessere, nel loro ordine
-- riempie: con tessere, la disposizione è sana e della misura del frame;
-  senza, non c'è
-- a ciascuna il suo: tessere affiancate hanno ognuna le colonne che chiede
-- divide ciò che avanza: nessuna ne ha due colonne più di un'altra
-- nasconde solo ciò che non ci sta: la prima della riserva non starebbe
-  accanto a quelle mostrate
-- monotonia: un frame più largo non nasconde una tessera che uno più
-  stretto mostrava
-
-Delle disposizioni: quelle della scheda (dentro, β, η, fuori), che non si
-scrivono; e =denote= piastrella il frame: i posti delle foglie stanno
-dentro, non si sovrappongono, non lasciano celle.
-
-Dell'effetto, su un frame vero (quello del batch, a cui si dà una misura):
-
-- fedeltà: dopo =apply=, le finestre sono dove dice =denote=, e rilette
-  sono la disposizione. Per le disposizioni del generatore, anche
-  annidate: =arrange= ne fa solo file, =apply= le sa fare tutte
-- ciò che un comando dispone è ciò che si rilegge: dopo
-  =ponteggio-pontata-command= le tessere lette sono quelle del piano,
-  nel suo ordine, riserva compresa
-- tutto o niente: una disposizione che non è sana, non è della misura
-  del frame o nomina un buffer che non c'è non cambia niente; e se
-  qualcosa va storto a metà le finestre tornano com'erano
+codec: ciò che si legge di un buffer appena aperto è il valore con cui
+lo si è aperto.
 
 *** Dove sta lo stato
 
-| Che cosa                         | Dove                                  | Chi lo scrive                                |
-|----------------------------------+---------------------------------------+----------------------------------------------|
-| quali buffer sono tessere        | =ponteggio-tile-columns=, del buffer  | =ponteggio-add=, =ponteggio-remove=          |
-| che cos'è una tessera            | =ponteggio-tile-what=, del buffer     | chi la apre: =ponteggio-garzone-open=        |
-| come sta chi ci lavora           | =ponteggio-tile-state=, del buffer    | =ponteggio-garzone-event=, e solo lei        |
-| come stanno quelle che si vedono | le finestre                           | =ponteggio-pontata-apply=                    |
-| l'ordine della riserva           | l'ordine dei buffer del frame         | =ponteggio-pontata-apply=, con =bury-buffer= |
-| di quale spazio è una tessera    | =ponteggio-tile-space=, del buffer    | =ponteggio-add=                              |
+| Che cosa                         | Dove                                    | Chi lo scrive                              |
+|----------------------------------+-----------------------------------------+--------------------------------------------|
+| che cos'è un buffer              | =ponteggio-buffer-what=, del buffer     | chi lo apre: =ponteggio-garzone-open=      |
+| come sta chi ci lavora           | =ponteggio-buffer-state=, del buffer    | =ponteggio-garzone-event=, e la sessione   |
+| di quale spazio è                | =ponteggio-buffer-space=, del buffer    | =ponteggio-pontata-join=, quando si apre   |
 | quale spazio mostra un tab       | un parametro del tab, =ponteggio-space= | =ponteggio-space=, quando lo apre          |
+| come stanno le finestre          | le finestre, di Emacs                   | chi le usa                                 |
 
 =ponteggio-pontata-read= li legge tutti, e solo lei. I segni sul buffer
-non cambiano col suo modo. L'ordine dei buffer è per frame, e la barra
-delle tab lo salva per ogni tab.
+non cambiano col suo modo.
 
-** =ponteggio-garzone=: chi lavora in una tessera
+*** Le leggi
+
+Della riga e di chi aspetta, su istantanee date: gli agenti che si
+vedono fra parentesi e gli altri dopo, ognuno col segno del suo stato;
+chi aspetta, dal successivo di quello su cui si sta e in giro.
+
+Dei comandi, su un frame vero (quello del batch, a cui si dà una
+misura): ciò che si apre compare accanto, e la finestra in cui si era
+resta; dopo =C-x 1= un agente non si vede ma c'è, e =ponteggio-show= lo
+rimostra; una finestra divisa a mano resta; =ponteggio-next= va a chi
+aspetta e lascia le altre finestre come sono.
+
+** =ponteggio-garzone=: un agente nel suo terminale
 
 #+begin_example
 Event = (start) | (prompt) | (tool) | (permission strumento) | (notice tipo) | (stop) | (end)
@@ -239,9 +192,9 @@ stampa niente: per Claude Code non decide nulla.
 
 L'agente può non esserci. =shell= è l'agente che non racconta niente e a
 cui non si dà niente: nessun codec, un lancio che non aggiunge nulla,
-nessuna sessione. Un suo garzone è un terminale in una cartella, una
-tessera come le altre che resta ferma, senza segno nella spia. Così
-lavorare senza agenti non è un altro modo né un altro tipo di tessera: è
+nessuna sessione. Un suo garzone è un terminale in una cartella, come
+gli altri, che resta fermo, senza segno nella spia. Così lavorare senza
+agenti non è un altro modo né un altro tipo di buffer: è
 lo stesso garzone, con l'elemento neutro al posto dell'agente, e la base
 (il terminale di progetto, =ponteggio-terminal=) non ha codice suo. Un
 agente che non racconta non ha bisogno che Emacs sia un server; e se lo
@@ -250,7 +203,7 @@ trova.
 
 Quale agente sia è un valore, e sono le sue maniglie: il comando, come
 lo si lancia perché racconti, e il codec che legge ciò che racconta. Gli
-eventi, lo stato e la tessera sono gli stessi per tutti; un altro
+eventi, lo stato e il buffer sono gli stessi per tutti; un altro
 agente è un'altra voce di =ponteggio-agents=. Ce ne sono due. Claude
 Code prende gli hook con =--settings=. [[https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/][Qwen Code]] ha gli stessi eventi con
 gli stessi campi, e non ha =--settings=: li legge dal file che
@@ -261,8 +214,8 @@ maniglie vanno in un verso solo, dall'agente a Emacs: quelle di ritorno
 che le usa.
 
 Chi è il garzone lo dice un gettone, nel suo ambiente (=PONTEGGIO_TILE=)
-e sul buffer della sua tessera. Gli hook ereditano l'ambiente di
-=claude=, ed è così che l'evento torna alla tessera giusta, anche se il
+e sul suo buffer. Gli hook ereditano l'ambiente di =claude=, ed è
+così che l'evento torna al buffer giusto, anche se il
 buffer cambia nome.
 
 Da lì sono valori. Il JSON è una stringa che vuol dire qualcosa: il
@@ -281,8 +234,8 @@ solo ciò che dice l'evento.
 | =SessionEnd=                                   | =(end)=                 | se n'è andato                     |
 
 Quando un garzone comincia ad aspettare, Emacs lo dice. La riga della
-pontata porta il segno di ognuno, e =ponteggio-next= va alla prossima
-tessera che aspetta, come Emacs va a un buffer: dove si vede, o nella
+pontata porta il segno di ognuno, e =ponteggio-next= va al prossimo
+che aspetta, come Emacs va a un buffer: dove si vede, o nella
 finestra in cui si è. Le altre restano come sono.
 
 Le leggi. Degli eventi, le due del codec (andata e ritorno,
@@ -356,7 +309,7 @@ Le decisioni, una per problema.
   che pensa, ciò che spende, i suoi comandi no. Ciò che non è ben fatto
   non è niente: la lettura non si rompe.
 - *Lo stato è lo stesso.* =ponteggio-sessione-step= dà un =State=, e così
-  la spia e =ponteggio-next= non sanno niente di sessioni. Una tessera ha
+  la spia e =ponteggio-next= non sanno niente di sessioni. Un buffer ha
   una fonte sola: gli hook per un garzone, i messaggi per una sessione.
 - *Il buffer è gli eventi, mostrati.* Non si tiene altro: né la lista
   degli eventi né una struttura a parte. Ciò che si legge di una
@@ -368,11 +321,11 @@ Le decisioni, una per problema.
   che ha mostrato; come la risposta sia tagliata non cambia ciò che si
   legge, ed è una legge.
 - *L'id lo dà l'agente.* In ACP la sessione nasce con =session/new=, che
-  ne dà l'id; la tessera lo tiene, e così ciò che la tessera è dice come
+  ne dà l'id; il buffer lo tiene, e così ciò che il buffer è dice come
   riprenderla (=session/load=). Riprendere è ripartire nello stesso
   buffer: ciò che si è letto resta, e ciò che l'agente racconta di nuovo
   dei turni passati non si legge due volte.
-- *Il permesso si chiede nella tessera.* L'agente lo chiede all'editor
+- *Il permesso si chiede nel buffer.* L'agente lo chiede all'editor
   (=session/request_permission=), con delle opzioni: la richiesta è un
   evento, =ask=. La sessione aspetta, la spia lo dice, =ponteggio-next=
   ci porta, e la risposta sceglie un'opzione. La si riconosce dal tipo
@@ -427,8 +380,7 @@ Le decisioni, una per problema.
   (=ponteggio-strumenti=): =spaces= e =open-space=. Li serve in MCP con
   =mcp-server-lib=, attraverso =emacsclient=, cioè il server di Emacs che
   un garzone vuole già, e ogni sessione li riceve con =session/new=.
-  Pochi e generici: altri (le tessere, aprire una sessione o un
-  terminale) quando un agente ne ha bisogno.
+  Pochi e generici: altri (aprire una sessione o un terminale) quando un agente ne ha bisogno.
 - *Gli obiettivi sono tuoi, e l'agente li spunta.* =o= ne dà uno alla
   sessione: è un evento (=goal=), come che l'agente lo dica raggiunto
   (=reached=), e la riga in cima al buffer li dice. L'agente li legge e
@@ -457,34 +409,33 @@ controfigura (=test/sessione/agent.sh=) che parla ACP: comincia e
 riprende una sessione, dà le sue modalità, racconta, chiede un permesso,
 fa una richiesta che l'editor non conosce.
 
-** Gli spazi: una pontata per tab
+** Gli spazi: un progetto per tab
 
-Una tessera è di uno spazio, e un tab dice quale spazio mostra. Uno
-spazio è la radice di un progetto, un valore; il nome del tab ne deriva,
-e si può cambiare senza perdere niente. Una pontata è le tessere dello
-spazio del tab su cui si sta: =ponteggio-pontata-read= legge quelle, e
-tutto il resto (disporre, applicare, i piani) non sa che gli spazi
-esistono. Le leggi di =arrange= sono quelle di prima.
+Un agente è di uno spazio, e un tab dice quale spazio mostra. Uno spazio
+è la radice di un progetto, un valore; il nome del tab ne deriva, e si
+può cambiare senza perdere niente. =ponteggio-pontata-read= legge gli
+agenti dello spazio del tab su cui si sta.
 
 - *Senza tab niente cambia.* C'è uno spazio che è nessuno: un tab che non
-  dice niente mostra le tessere che non dicono niente. Chi non usa i tab
-  ha una pontata sola, come prima.
-- *Lo stato è dove Emacs lo tiene.* Lo spazio di una tessera è sul
-  buffer; quello di un tab è un parametro del tab, che la barra dei tab
-  conserva con la disposizione delle finestre e l'ordine dei buffer.
-  Ponteggio non tiene un elenco degli spazi.
-- *Una tessera è dello spazio in cui la si aggiunge.* Non della cartella
-  in cui lavora: aggiungerla altrove la sposta.
+  dice niente mostra gli agenti che non dicono niente. Chi non usa i tab
+  ha un posto solo.
+- *Lo stato è dove Emacs lo tiene.* Lo spazio di un agente è sul buffer;
+  quello di un tab è un parametro del tab, che la barra dei tab conserva
+  con le sue finestre. Ponteggio non tiene un elenco degli spazi.
+- *Un agente è dello spazio in cui lo si apre.* Non della cartella in cui
+  lavora.
 - *I tab sono del frame.* Due terminali attaccati allo stesso Emacs hanno
   ognuno i suoi tab; lo spazio è lo stesso, e ogni frame lo mostra nel
   suo.
 - *Chi aspetta è di tutti gli spazi.* L'istantanea sa in quali altri
   spazi qualcuno aspetta; la riga li nomina, e =ponteggio-next=, se qui
-  non aspetta nessuno, va in quello spazio e lì alla tessera. Non la
-  porta qui: una tessera resta dov'è.
-- *Chiudere un tab non chiude niente.* Le tessere restano del loro
-  spazio: =ponteggio-space= riapre il tab, e =ponteggio-arrange= le
-  ridispone.
+  non aspetta nessuno, va in quello spazio e lì all'agente. Non lo porta
+  qui.
+- *Chiudere un tab non chiude niente.* Gli agenti restano del loro
+  spazio: =ponteggio-space= riapre il tab, e =ponteggio-show= li rimostra.
+- *Lo zoom è un tab.* Un buffer a tutto schermo per un po' è un tab con
+  lui solo (=C-x t b=); chiuderlo riporta al tab di prima, come era.
+  Emacs lo sa già fare, e qui non si aggiunge niente.
 
 * Con Claude Code e l'abbonamento Max
 
@@ -524,7 +475,7 @@ letto, e in caso di dubbio la pagina e Anthropic dicono l'ultima parola.
    parte. Con l'abbonamento i gradi si fermano al quarto: Ponteggio
    resta il ponteggio attorno a Claude Code.
 3. *Attenzione alla chiave nell'ambiente.* Se l'Emacs da cui parte la
-   tessera ha =ANTHROPIC_API_KEY= (per un altro pacchetto), quella
+   garzone ha =ANTHROPIC_API_KEY= (per un altro pacchetto), quella
    sessione può andare sulla chiave e non sull'abbonamento. Con
    =ponteggio-garzone-environment= a =("ANTHROPIC_API_KEY")= un garzone
    non la trova.
@@ -539,18 +490,17 @@ letto, e in caso di dubbio la pagina e Anthropic dicono l'ultima parola.
 ** Oggi, coi gradi 1 e 2
 
 =M-x ponteggio-garzone= chiede una cartella, apre un terminale di Emacs,
-ci lancia =claude= e ne fa una tessera, nella finestra in cui si è. =claude= è già entrato
+ci lancia =claude=, in una finestra accanto. =claude= è già entrato
 con l'abbonamento, o ti chiede di entrare lì, come sempre. Tre progetti,
-tre garzoni: si vedono nelle finestre dove li apri, o affiancati con
-=ponteggio-arrange=, e quelli che non ci stanno sono in riserva; quando chiede un
+tre garzoni: si vedono nelle finestre dove li apri, e chi non si vede
+la riga lo nomina lo stesso; quando chiede un
 permesso la riga lo dice, e =ponteggio-next= ti ci porta.
 
 Emacs dev'essere un server (=emacs --daemon=, o =server-start=): è così
 che gli hook lo raggiungono.
 
-Un =claude= lanciato a mano in un terminale qualunque resta una tessera
-come le altre, con =ponteggio-add=: si vede e si dispone, ma non
-racconta.
+Un =claude= lanciato a mano in un terminale qualunque resta un buffer
+qualunque: non racconta, e la riga non lo nomina.
 
 Ciò che =--settings= aggiunge vale per quella sessione. La
 documentazione dice che lì le liste si uniscono a quelle dei tuoi file,
@@ -559,7 +509,7 @@ sessione, li mostra tutti, e la prima volta conviene guardare.
 
 ** Il grado 4: che cosa c'è, e che cosa no
 
-Rispondere a un permesso dalla tessera c'è, per le sessioni: è nella
+Rispondere a un permesso dal buffer c'è, per le sessioni: è nella
 sezione della sessione. Per un garzone no, e non serve: nel suo
 terminale Claude Code chiede da sé.
 
@@ -573,13 +523,13 @@ e la revisione su un worktree.
 
 | Grado | Che cosa                                                        | L'idea                                             | Si usa per                              |
 |-------+-----------------------------------------------------------------+----------------------------------------------------+-----------------------------------------|
-|     1 | *la pontata*: tessere, disposizione, riserva                    | la disposizione è un valore                        | qualunque buffer, anche senza agenti    |
-|     2 | *il garzone e la spia*: lo stato di ogni tessera, dagli hook    | lo stato è una somma con un solo ingresso          | sapere chi ti aspetta; «la prossima»    |
+|     1 | *la pontata*: tessere, disposizione, riserva (tolto)            | la disposizione è un valore: ma Emacs non la ricorda | (le finestre restano di Emacs)          |
+|     2 | *il garzone e la spia*: lo stato di ogni agente, dagli hook      | lo stato è una somma con un solo ingresso          | sapere chi ti aspetta; «la prossima»    |
 |     3 | *la sessione*: eventi invece di un terminale                    | una sessione è un fold di eventi                   | schede, ricerca, salti                  |
-|     4 | *i permessi*: le richieste come effetti; revisione su worktree  | ciò che cambia il mondo si riconosce dal costruttore | approvare dalla tessera                |
+|     4 | *i permessi*: le richieste come effetti; revisione su worktree  | ciò che cambia il mondo si riconosce dal costruttore | approvare dal buffer                   |
 |     5 | *il ciclo in casa*: gli strumenti come piani di Sinopia         | un eliminatore che non blocca                      | solo con chiave API, o modelli locali   |
 
-I gradi 1, 2 e 3 sono in questo repository, e del 4 la risposta ai permessi, fermare un turno e
+I gradi 2 e 3 sono in questo repository (il primo è stato tolto: vedi l'idea), e del 4 la risposta ai permessi, fermare un turno e
 rivederne le modifiche; e, fuori dai gradi, gli strumenti e gli obiettivi. Gli altri sono il disegno,
 non una promessa.
 
@@ -589,19 +539,12 @@ non una promessa.
   terminale lì è un tasto dopo, non si apre da sé. Uno spazio ha un nome
   solo per il tab: due progetti con la stessa ultima cartella hanno tab
   con lo stesso nome, e restano due spazi.
-- Una tessera chiede solo colonne, e =arrange= fa solo una fila. Le
-  disposizioni annidate si leggono e si applicano, ma nessuno le chiede.
-- Niente si ridispone da sé: né quando il frame cambia misura, né quando
-  una tessera muore. Emacs intanto ridimensiona le finestre come sa, e
-  =ponteggio-arrange= rimette in ordine quando glielo si chiede. È una
-  scelta: le finestre non saltano mentre scrivi.
-- Una tessera più stretta di quanto Emacs concede a una finestra
-  (=window-min-width=) non sta accanto a un'altra: =apply= fallisce, e
-  non cambia niente.
-- Le finestre laterali (=display-buffer-in-side-window=) e quelle
-  dedicate non sono considerate: =apply= parte da una finestra sola.
+- Le finestre non hanno memoria, perché in Emacs non ce l'hanno: dopo
+  =C-x 1= le altre si rifanno a mano. Lo zoom è un tab (=C-x t b=).
+- Ciò che si apre va accanto con =display-buffer-in-direction=; su un
+  frame troppo stretto per dividerlo va al posto di ciò che si guarda.
 - Claude Code dice quando chiede un permesso, non quando lo riceve. Una
-  tessera resta «aspetta» finché lo strumento chiesto non ha finito, o
+  garzone resta «aspetta» finché lo strumento chiesto non ha finito, o
   il turno: dopo il tuo sì la spia è in ritardo di uno strumento. Se
   dici no, fino all'evento successivo.
 - Il terminale di default è =term=, quello che Emacs ha: basta a far
@@ -614,11 +557,11 @@ non una promessa.
   una shell sono comandi, uno dopo l'altro; a un agente nel suo
   terminale più righe sono più messaggi, non uno solo. Se il terminale
   del progetto non c'è, =ponteggio-send= lo dice e non lo apre.
-- Una shell che esce non lo racconta: la sua tessera resta ferma, senza
+- Una shell che esce non lo racconta: il suo buffer resta fermo, senza
   =~=. =ponteggio-garzone-again= la rilancia lo stesso, perché guarda il
   processo.
-- Con =claude= vero (Claude Code 2.1.346) si è visto che parte nella
-  tessera e che il segno di chi aspetta arriva. Degli altri eventi i
+- Con =claude= vero (Claude Code 2.1.346) si è visto che parte nel
+  terminale e che il segno di chi aspetta arriva. Degli altri eventi i
   campi sono quelli della sua documentazione, e la controfigura li
   ripete. Che gli
   hook di =--settings= si uniscano ai tuoi è ciò che la documentazione
@@ -647,10 +590,7 @@ non una promessa.
 
 * Dopo
 
-- Salvare e riaprire una pontata: i valori ci sono già.
-- Chi cede il posto per primo: un buffer prima di un garzone che aspetta.
-- Righe e pile in =arrange=, quando una tessera chiede anche righe.
-- Spostare una tessera accanto a un'altra, se ci sta: la legge c'è già,
-  è «a ciascuna il suo».
+- Riaprire gli agenti di uno spazio dopo che Emacs è ripartito: che
+  cos'è un buffer è già un valore che si stampa e si rilegge.
 - In Sinopia, quando servono: il codec JSON (è già nel suo «Dopo»), e un
   eliminatore dei piani che non blocca, per il grado 5.

@@ -12,7 +12,7 @@
 ;; every request to Emacs with emacsclient: the server of Emacs that a garzone already needs.
 ;; A session is given them when it begins, with session/new of ACP.
 ;; Each session has a server of its own, so that the tools of its goals are of that session.
-;; shortcut: the projects, opening a space, and the goals; tiles, sessions and terminals when
+;; shortcut: the projects, opening a space, and the goals; sessions and terminals when
 ;; an agent needs them.
 ;; shortcut: the server of Emacs on its local socket; one over TCP gives no tools.
 
