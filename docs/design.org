@@ -14,48 +14,185 @@ lavora e chi è fermo, e chi aspetta. Di lì si prende il modo di
 lavorare, non l'architettura: niente server e niente browser, il
 terminale basta, e ciò che è di Emacs resta programmabile da dentro.
 
-** Il lavoro è nei buffer, le viste sono di chi guarda
+** Uno strato che produce buffer
 
-Un terminale, un agente, una sessione sono buffer. Di un buffer
-Ponteggio sa ciò che serve: che cos'è, chi ci lavora e come sta, di
-quale progetto è, se ti aspetta. È lì che vive il lavoro, ed è lì che
-Ponteggio lo segue.
+Ponteggio lavora sotto Emacs, e ha una logica sua: gli agenti, i loro
+eventi, lo stato di ognuno, lo spazio di lavoro, chi ti aspetta. Ma l'unica cosa
+che produce sono buffer: buffer che dicono di sé ciò che Emacs sa già
+leggere. Come disporli è di Emacs.
 
-Come lo si guarda è di chi guarda: quante finestre, quali tab, chi a
-tutto schermo. Le viste sono di Emacs e di chi lo usa, e Ponteggio non
-le dispone e non le ricorda. Ciò che apre lo mostra accanto a ciò che si
-sta guardando, con =display-buffer=, come Emacs mostra ciò che un comando
-produce; da lì in poi lo schermo è di chi lo usa.
+Il modello c'è già in Emacs, ed è =compile=: sotto lancia un processo e ne
+legge l'uscita, ha una logica sua; produce un buffer e basta, e
+=next-error= ti porta a ciò che ha bisogno di te. Nessuno lo chiama un
+editor dentro Emacs. Ponteggio è la stessa cosa per gli agenti, e
+=ponteggio-next= è il suo =next-error=.
 
-Così le due cose non si pestano i piedi: niente di ciò che si fa con le
-finestre può rompere Ponteggio, perché niente di Ponteggio sta in una
-finestra; e niente di Ponteggio cambia lo schermo alle spalle.
+La prova di ogni scelta è una: *chi usa Emacs in modo standard vede
+buffer e la visualizzazione di sempre, e non ha di che lamentarsi.* Se
+per far comportare bene un agente serve un pezzo nostro, il difetto è nel
+buffer, non nella vista.
 
-Il primo grado faceva il contrario: le /tessere/ si disponevano
-affiancate da sole, quelle che non ci stavano andavano in /riserva/, e
-=ponteggio-arrange= rifaceva le finestre. Ma in Emacs una disposizione
-non ha memoria: le finestre sono uno stato che ogni comando cambia
-(=C-x 1=, un aiuto, una compilazione), e nessuno ne tiene il conto. Un
-=C-x 1= faceva uscire un file dalla pontata, e non c'era modo di
-riaverlo se non a mano. Per tenere una disposizione serviva un modello
-proprio delle finestre, da difendere contro tutto Emacs: un pavimento
-che Emacs non ha, e che qui non si vuole costruire. L'unica memoria
-delle finestre che Emacs ha è il tab, e quella si usa: uno spazio è un
-tab, e lo zoom è un tab con il solo buffer.
+Una parte della prova è una legge, =ponteggio-is-emacs-for-a-file=: con
+Ponteggio acceso, aprire un file è come in Emacs senza. Le stesse
+finestre, gli stessi modi, gli stessi hook, gli stessi tasti, e la riga
+vuota finché non c'è un agente. Ponteggio comincia dove comincia un
+agente; se un giorno diventa un editor sopra Emacs, lo dice una prova
+che fallisce.
 
-** Tre affermazioni
+** Il modello
 
-1. *Il lavoro è nei buffer.* Che cos'è un buffer, chi ci lavora e come
-   sta, di quale spazio è: segni sul buffer. Le finestre non portano
-   niente di Ponteggio.
-2. *Lo stato è una funzione.* Un agente racconta eventi; un evento si
-   legge in una somma, e lo stato dopo un evento è una funzione pura,
-   con le sue leggi. Ciò che un comando sa del frame si legge in un
-   valore, in un punto solo, e ciò che decide è una funzione di quello.
-3. *Ci si arriva per gradi.* Ciò che si avvolge, come fa il fico
-   strangolatore, è l'agente che oggi gira nel suo terminale. A ogni
-   grado c'è qualcosa che si usa: il garzone lo fa partire e lo ascolta,
-   e non gli toglie niente; la sessione gli parla senza terminale.
+In Emacs model, view e controller ci sono già, e Ponteggio aggiunge
+qualcosa a ognuno senza prendere il posto di nessuno.
+
+- *Il model sono i buffer.* Un buffer tiene il contenuto e lo stato. Ai
+  buffer degli agenti Ponteggio aggiunge tre fatti, qui sotto, e quando
+  lo stato cambia il buffer lo annuncia: chi vuole sapere ascolta, e il
+  buffer non sa chi c'è.
+- *La view sono le finestre.* Una finestra è uno sguardo su un buffer,
+  con il suo punto e il suo scorrimento; lo stesso buffer può stare in
+  più finestre, e chiuderne una non tocca il buffer. Di view Ponteggio
+  aggiunge solo la riga dell'attenzione, che legge i buffer e basta.
+- *Il controller sono i comandi e i tasti.* Ponteggio aggiunge pochi
+  comandi (=C-c p g=, =C-c p n=, =C-c p s=) che scelgono quale buffer
+  guardare; da quale buffer a quale finestra lo decide =display-buffer=,
+  con la =display-buffer-alist= di chi lo usa.
+
+«Ponteggio decide quale buffer, mai dove» vuol dire questo: il suo
+controller sceglie il model, mai la view. Ed è perché le tessere del
+primo grado non reggevano: tenevano lo stato nella view, nelle finestre,
+dove Emacs non lo conserva.
+
+*Ponteggio è fatto di buffer di agenti. Ogni buffer di agente dice tre
+cose di sé:*
+
+1. *che cos'è*: un agente, e quale; un garzone nel suo terminale o una
+   sessione senza (=ponteggio-buffer-what=, e =ponteggio-agent-mode=);
+2. *dove lavora*: il suo spazio, la cartella in cui l'hai aperto
+   (=ponteggio-buffer-space=). Si fissa quando l'agente si apre, e non
+   dipende da un tab, da un progetto o da ciò che guardi. I suoi
+   strumenti sono quelli che Emacs dà a quella cartella: con envrc,
+   quelli del flake; Ponteggio non li sceglie e non li annota;
+3. *come sta*: fermo, lavora, ti aspetta, se n'è andato
+   (=ponteggio-buffer-state=). Cambia in un punto solo,
+   =ponteggio-state-set=, e il buffer lo annuncia
+   (=ponteggio-state-functions=).
+
+*Il resto è Emacs.* I file, le finestre, i tab non sono nel modello: un
+file non ha spazio, e vive dove Emacs lo mette. Il collegamento con un
+agente è solo la cartella: l'agente cambia i file della sua, e tu li
+apri come sempre.
+
+*L'attenzione si legge dai tre fatti*: chi ti aspetta, in quale spazio,
+e un tasto per andarci. La riga dice quanti e dove; =ponteggio-next= va
+al prossimo, in qualunque spazio; il messaggio e una notifica sono chi
+ascolta.
+
+E tre regole su come Ponteggio tocca Emacs:
+
+- *Decide quale buffer, mai dove.* Andare a un buffer, un agente o uno
+  appena aperto, è il gesto di =C-x b=: se lo vedi ci vai, se no viene
+  dove sei. Ciò che un comando produce di accessorio (la scrittura a una
+  sessione, la revisione) va dove Emacs lo mette. =display-buffer-alist=
+  ha l'ultima parola, e i buffer di Ponteggio si riconoscono lì per la
+  categoria =ponteggio=.
+- *Ciò che resta sempre acceso non ha una vista sua.* Magit può
+  decidere le finestre perché è una parentesi: lo apri, fai, =q=, e lo
+  schermo torna com'era. Ponteggio lavora tutto il giorno accanto a
+  tutto il resto, e un'idea delle finestre che non si chiude mai sarebbe
+  l'editor. Sempre accesi ci sono solo i fatti sui buffer e la riga
+  dell'attenzione, che legge e basta. Una vista di Ponteggio, se un
+  giorno servirà (tutti gli agenti in un colpo d'occhio), sarà una
+  parentesi come Magit: la apri, fai, =q=, e torni dov'eri.
+- *Dove Emacs zoppica lo si dice, e si sistema fuori da Ponteggio.* Emacs
+  ha un ambiente solo, quello con cui è partito: gli strumenti di un
+  flake ai buffer di una cartella li dà envrc, nella configurazione di
+  chi lo usa. Le finestre non hanno memoria: una disposizione è una
+  ricetta che si rilancia.
+
+** Come si usa
+
+Apri un file, come sempre; =C-x 3= se vuoi due finestre; =C-c p g=
+nell'altra, e l'agente parte lì, nella cartella del progetto in cui sei.
+Lavori sul file. Quando l'agente ti aspetta l'echo area lo dice e la
+riga ha =!1 api=; =C-c p n= ti porta da lui, rispondi, =C-x b= e torni.
+
+Con più progetti è lo stesso: cambi progetto con =C-x p p=, come in
+Emacs, apri agenti dove ti servono, e la riga dice chi ti aspetta e
+dove, di tutti. Senza altro le finestre mescolano i progetti: un agente
+di =api= chiamato mentre lavori su =web= viene dove sei. Chi vuole un
+tab per spazio lo dice con una ricetta.
+
+** Le viste: descritte, non prescritte
+
+Ponteggio non ha un modo suo di disporre i buffer. La guida ne descrive
+alcuni, come [[file:../guida/08-ricette.org][ricette]]: regole e comandi
+di Emacs che si copiano, si leggono e si cambiano, e che Ponteggio non
+conosce. Una ricetta non è un modello protetto: usa ciò che Emacs ha, e
+se fa dei gesti li fa una volta; se la disposizione si rompe la si
+rilancia. Di Ponteggio usa solo ciò che un agente dice di sé: che è
+della categoria =ponteggio=, e il suo spazio (=ponteggio-space-of=).
+
+Le ricette di oggi: un tab per spazio, dove =C-c p n= porta nel tab di
+chi aspetta; «lavoro qui», il tab, un file e l'agente di una cartella.
+Sono provate sul codice di questo repository.
+
+** Agenti che aprono agenti
+
+Un agente in uno spazio più in alto, quello della macchina per esempio,
+può dividere il lavoro: apre, negli spazi dei progetti, agenti che
+sanno che cosa fare, e sono loro ad agire, con gli strumenti giusti. È
+ciò che si fa a mano: aprire un agente nello spazio giusto e incollargli
+che cosa chiedere.
+
+Non è un'idea nuova del modello: è lo stesso modello, usato da un
+agente. Il risultato sono buffer, ognuno nel suo spazio; Ponteggio non sa
+chi li ha chiesti. Gli strumenti che un agente riceve per MCP sono i
+tuoi gesti, e niente di più:
+
+- =open-agent=: aprire un agente in un progetto, con un primo messaggio
+  (=C-c p S=, e ciò che si scriverebbe); il buffer non compare da nessuna
+  parte, e lo schermo resta tuo;
+- =tell=: dire qualcosa di più a un agente aperto (=C-c p l=).
+
+L'attenzione resta tua. Un sotto-agente che ha bisogno ti aspetta come
+ogni altro buffer, e te lo dice lui; l'agente di sopra non risponde ai
+permessi e non riferisce: «ti aspetta» vuol dire che aspetta te.
+
+** Che cosa cambia nel codice
+
+Il codice di oggi non è ancora questo. Per arrivarci:
+
+- *Niente «accanto».* (fatto) =ponteggio-go-beside= se n'è andato: ciò che
+  si apre va dove sei. La scrittura alla sessione e la revisione sono
+  accessori, e vanno dove Emacs li mette, come il messaggio di un
+  commit.
+- *La categoria.* (fatto) =ponteggio-go= passa =(category . ponteggio)=, e la
+  guida spiega la regola per categoria invece che per nome.
+- *«Ti aspetta» sul buffer.* (fatto) Un modo minore, =ponteggio-agent-mode=,
+  dice che il buffer è un agente, e mostra il segno nella sua mode line;
+  =ponteggio-state-functions= annuncia ogni cambiamento di stato, e la
+  riga e il messaggio lo ascoltano.
+- *Lo spazio è dell'agente.* (fatto) Lo spazio è la cartella in cui
+  l'agente è aperto, fissata quando si apre (=ponteggio-pontata-mark=).
+  Il flake non c'è: nessuno lo leggeva, e gli strumenti li dà envrc. I
+  tab, il comando
+  =ponteggio-space= e i progetti di =project.el= non c'entrano più; un
+  file non ha spazio. =C-c p n= va a chi aspetta in qualunque spazio,
+  dove sei.
+- *Gli strumenti sono i tuoi gesti.* (fatto) Oltre ai progetti, un agente
+  riceve =open-agent=, che apre una sessione in un progetto o in una
+  cartella e le dice che cosa fare (=ponteggio-sessione-start=, con un
+  primo messaggio detto appena la sessione comincia), e =tell=, che
+  scrive a un agente aperto o manda una riga a un terminale. Ciò che apre
+  non compare da nessuna parte; nessuno strumento risponde ai permessi.
+
+- *La riga è dell'attenzione.* (fatto) Dice quanti ti aspettano e in
+  quali spazi (=!2 api web=), e niente se nessuno aspetta: chi lavora lo
+  dice nella sua mode line.
+
+Ogni punto è un cambiamento a sé, con le sue leggi, e si fa uno alla
+volta: un commit per punto, così si vede quale crea attrito. E per ognuno vale la prova di sempre: chi usa Emacs in
+modo standard non deve accorgersi di niente che non sia Emacs.
 
 * Il vocabolario
 
@@ -69,8 +206,8 @@ tab, e lo zoom è un tab con il solo buffer.
 | evento       | =event=     | ciò che un garzone racconta: un messaggio, un permesso chiesto, un turno finito |
 | pontata      | =pontata=   | il lavoro di uno spazio: i buffer dove lavora un agente, e come sta ognuno |
 | istantanea   | =snapshot=  | ciò che un comando può sapere del frame, come valore                      |
-| spia         | la riga     | lo stato degli agenti a colpo d'occhio: =[api* | web] docs!=              |
-| spazio       | =space=     | di chi sono gli agenti: la radice di un progetto, o nessuna; un tab dice quale mostra |
+| spia         | la riga     | quanti ti aspettano, e dove: =!2 api web=                                  |
+| spazio       | =space=     | dove lavora un agente: la cartella dove è aperto                        |
 
 La pontata è la fascia d'affresco dipinta da un piano del ponteggio,
 come la giornata è quella dipinta in un giorno. Il garzone è quello di
@@ -89,32 +226,36 @@ Cinque file in =lisp/=: =ponteggio=, la porta; =ponteggio-pontata=, sopra
 What     = (garzone agente cartella) | (sessione agente cartella id)
                                                  ; che cos'è; agente: un nome
 State    = (idle) | (working) | (waiting strumento) | (gone)
-Snapshot = agents, shown, selected, states, space, elsewhere
+Snapshot = agents, shown, selected, states, spaces
                                                  ; valore, niente finestre dentro
 
 ponteggio-what, -state     : le schede delle somme (sinopia-defdata)
 ponteggio-state-mark       : State → String        ; "*", "!", "~", o niente
+ponteggio-pontata-mark     : What → effetto       ; il buffer è di un agente, e lo dice (ponteggio-agent-mode)
+ponteggio-state-set        : buffer × State → effetto      ; l'unico punto dove uno stato cambia
+ponteggio-state-functions  : hook (buffer, prima, dopo)    ; chi ascolta: la riga, il messaggio, chi vuole
 
 ponteggio-pontata-read     : → Snapshot           ; l'unico ingresso
-ponteggio-pontata-join     : [spazio] → effetto   ; il buffer è di uno spazio
 ponteggio-snapshot-hidden  : Snapshot → List nome ; gli agenti che nessuna finestra mostra
-ponteggio-snapshot-waiting : Snapshot → List nome ; chi aspetta, da dopo quello su cui stai
-ponteggio-pontata-line     : Snapshot → String    ; "[api* | web] docs!, tests · web!"
+ponteggio-snapshot-waiting : Snapshot → List nome ; chi aspetta, di ogni spazio, da dopo quello su cui stai
+ponteggio-pontata-line     : Snapshot → String    ; "!2 api web": quanti aspettano, e dove
 
-ponteggio-go               : buffer → effetto     ; ci va come Emacs: dove si vede, o qui
-ponteggio-go-beside        : buffer → effetto     ; ciò che è appena aperto, accanto
+ponteggio-go               : buffer → effetto     ; ci va come C-x b: dove si vede, o qui; categoria ponteggio
+ponteggio-space-of         : buffer → spazio      ; quello fissato quando l'agente si è aperto; nil per un file
 ponteggio-space-name       : spazio → String      ; di una radice, l'ultima parte
-ponteggio-space-current    : → spazio             ; quello del tab su cui si sta
-ponteggio-space            : radice → effetto     ; al tab di quello spazio, o lo apre
 #+end_example
 
-Le sole uscite verso le finestre sono =ponteggio-go= e
-=ponteggio-go-beside=, ed entrambe passano da =pop-to-buffer=: ciò che
-=display-buffer-alist= dice vale anche per gli agenti. La misura di un
-terminale la tiene Emacs: glielo dice quando una finestra cambia, e
-ciò che si apre accanto è una finestra nuova. =ponteggio-next=, quando
-chi aspetta è in un altro spazio, prima va al suo tab, come
-=ponteggio-space=, e lì mostra il buffer allo stesso modo.
+Le uscite verso le finestre sono due, come le convenzioni di Emacs.
+Andare a un buffer, un agente o uno appena aperto, è =ponteggio-go=, che
+passa da =pop-to-buffer= come =C-x b=: dove si vede, o qui. Ciò che un
+comando produce di accessorio, la scrittura alla sessione e la revisione
+di un turno, è =pop-to-buffer= senza azione: dove Emacs mostra il
+messaggio di un commit o un aiuto, e Ponteggio non dice niente. In
+entrambi i casi =display-buffer-alist= ha l'ultima parola.
+La misura di un terminale la tiene Emacs: un terminale nasce misurando
+la finestra in cui si è, che è quella dove compare, ed Emacs glielo
+ridice quando una finestra cambia. =ponteggio-next=, quando
+chi aspetta è in un altro spazio, ci va come a ogni buffer, dove sei.
 
 *** I tipi di buffer
 
@@ -138,10 +279,9 @@ lo si è aperto.
 
 | Che cosa                         | Dove                                    | Chi lo scrive                              |
 |----------------------------------+-----------------------------------------+--------------------------------------------|
-| che cos'è un buffer              | =ponteggio-buffer-what=, del buffer     | chi lo apre: =ponteggio-garzone-open=      |
-| come sta chi ci lavora           | =ponteggio-buffer-state=, del buffer    | =ponteggio-garzone-event=, e la sessione   |
-| di quale spazio è                | =ponteggio-buffer-space=, del buffer    | =ponteggio-pontata-join=, quando si apre   |
-| quale spazio mostra un tab       | un parametro del tab, =ponteggio-space= | =ponteggio-space=, quando lo apre          |
+| che cos'è un buffer              | =ponteggio-buffer-what=, del buffer     | chi lo apre, con =ponteggio-pontata-mark=  |
+| come sta chi ci lavora           | =ponteggio-buffer-state=, del buffer    | =ponteggio-state-set=, e solo lei          |
+| dove lavora, il suo spazio       | =ponteggio-buffer-space=, del buffer    | =ponteggio-pontata-mark=, quando si apre   |
 | come stanno le finestre          | le finestre, di Emacs                   | chi le usa                                 |
 
 =ponteggio-pontata-read= li legge tutti, e solo lei. I segni sul buffer
@@ -149,13 +289,14 @@ non cambiano col suo modo.
 
 *** Le leggi
 
-Della riga e di chi aspetta, su istantanee date: gli agenti che si
-vedono fra parentesi e gli altri dopo, ognuno col segno del suo stato;
+Della riga e di chi aspetta, su istantanee date: prima quanti
+aspettano e in quali altri spazi, poi gli agenti che si vedono fra
+parentesi e gli altri dopo, ognuno col segno del suo stato;
 chi aspetta, dal successivo di quello su cui si sta e in giro.
 
 Dei comandi, su un frame vero (quello del batch, a cui si dà una
-misura): ciò che si apre compare accanto, e la finestra in cui si era
-resta; dopo =C-x 1= un agente non si vede ma c'è, e =ponteggio-show= lo
+misura): ciò che si apre compare nella finestra in cui si è, e le altre
+restano; dopo =C-x 1= un agente non si vede ma c'è, e =ponteggio-show= lo
 rimostra; una finestra divisa a mano resta; =ponteggio-next= va a chi
 aspetta e lascia le altre finestre come sono.
 
@@ -376,12 +517,12 @@ Le decisioni, una per problema.
   diff qui è un blocco solo, dalla prima riga.
 
 - *Gli strumenti: ciò che un agente può fare con Ponteggio.* Un agente
-  che guarda le issue, chiede su quale lavorare e apre lo spazio non è
-  una funzione: è un messaggio all'agente. Ponteggio gli dà strumenti
-  (=ponteggio-strumenti=): =spaces= e =open-space=. Li serve in MCP con
-  =mcp-server-lib=, attraverso =emacsclient=, cioè il server di Emacs che
-  un garzone vuole già, e ogni sessione li riceve con =session/new=.
-  Pochi e generici: altri (aprire una sessione o un terminale) quando un agente ne ha bisogno.
+  che guarda le issue e chiede su quale lavorare non è una funzione: è
+  un messaggio all'agente. Ponteggio gli dà strumenti
+  (=ponteggio-strumenti=), e sono i tuoi gesti: =projects=, =open-agent=,
+  =tell=. Li serve in MCP con =mcp-server-lib=, attraverso =emacsclient=,
+  cioè il server di Emacs che un garzone vuole già, e ogni sessione li
+  riceve con =session/new=.
 - *Gli obiettivi sono tuoi, e l'agente li spunta.* =o= ne dà uno alla
   sessione: è un evento (=goal=), come che l'agente lo dica raggiunto
   (=reached=), e la riga in cima al buffer li dice. L'agente li legge e
@@ -410,33 +551,22 @@ controfigura (=test/sessione/agent.sh=) che parla ACP: comincia e
 riprende una sessione, dà le sue modalità, racconta, chiede un permesso,
 fa una richiesta che l'editor non conosce.
 
-** Gli spazi: un progetto per tab
+** Gli spazi: dove lavora un agente
 
-Un agente è di uno spazio, e un tab dice quale spazio mostra. Uno spazio
-è la radice di un progetto, un valore; il nome del tab ne deriva, e si
-può cambiare senza perdere niente. =ponteggio-pontata-read= legge gli
-agenti dello spazio del tab su cui si sta.
+Lo spazio di un agente è la cartella in cui è aperto. Lo fissa
+=ponteggio-pontata-mark= quando il buffer si apre, e resta: è un fatto
+dell'agente.
 
-- *Senza tab niente cambia.* C'è uno spazio che è nessuno: un tab che non
-  dice niente mostra gli agenti che non dicono niente. Chi non usa i tab
-  ha un posto solo.
-- *Lo stato è dove Emacs lo tiene.* Lo spazio di un agente è sul buffer;
-  quello di un tab è un parametro del tab, che la barra dei tab conserva
-  con le sue finestre. Ponteggio non tiene un elenco degli spazi.
-- *Un agente è dello spazio in cui lo si apre.* Non della cartella in cui
-  lavora.
-- *I tab sono del frame.* Due terminali attaccati allo stesso Emacs hanno
-  ognuno i suoi tab; lo spazio è lo stesso, e ogni frame lo mostra nel
-  suo.
-- *Chi aspetta è di tutti gli spazi.* L'istantanea sa in quali altri
-  spazi qualcuno aspetta; la riga li nomina, e =ponteggio-next=, se qui
-  non aspetta nessuno, va in quello spazio e lì all'agente. Non lo porta
-  qui.
-- *Chiudere un tab non chiude niente.* Gli agenti restano del loro
-  spazio: =ponteggio-space= riapre il tab, e =ponteggio-show= li rimostra.
+- *Un file non ha spazio.* Ponteggio non dà niente ai buffer che non sono
+  agenti, e non chiede a =project.el= di che cosa sono.
+- *Gli strumenti non sono di Ponteggio.* Un agente ha l'ambiente che
+  Emacs dà alla sua cartella: con envrc, quello del =.envrc= più vicino.
+  Ponteggio non li sceglie e non li annota.
+- *Chi aspetta è di tutti gli spazi.* L'istantanea legge tutti gli
+  agenti, con il loro spazio; la riga dice quanti aspettano e dove, e
+  =ponteggio-next= va al prossimo come a ogni buffer.
 - *Lo zoom è un tab.* Un buffer a tutto schermo per un po' è un tab con
   lui solo (=C-x t b=); chiuderlo riporta al tab di prima, come era.
-  Emacs lo sa già fare, e qui non si aggiunge niente.
 
 * Con Claude Code e l'abbonamento Max
 
@@ -491,7 +621,7 @@ letto, e in caso di dubbio la pagina e Anthropic dicono l'ultima parola.
 ** Oggi, coi gradi 1 e 2
 
 =M-x ponteggio-garzone= chiede una cartella, apre un terminale di Emacs,
-ci lancia =claude=, in una finestra accanto. =claude= è già entrato
+ci lancia =claude=, nella finestra in cui sei. =claude= è già entrato
 con l'abbonamento, o ti chiede di entrare lì, come sempre. Tre progetti,
 tre garzoni: si vedono nelle finestre dove li apri, e chi non si vede
 la riga lo nomina lo stesso; quando chiede un
@@ -536,14 +666,13 @@ non una promessa.
 
 * Limiti
 
-- Uno spazio si apre con un progetto, e mostra la sua cartella: un
-  terminale lì è un tasto dopo, non si apre da sé. Uno spazio ha un nome
-  solo per il tab: due progetti con la stessa ultima cartella hanno tab
-  con lo stesso nome, e restano due spazi.
+- Due progetti con la stessa ultima cartella hanno lo stesso nome nella
+  riga, e restano due spazi.
 - Le finestre non hanno memoria, perché in Emacs non ce l'hanno: dopo
   =C-x 1= le altre si rifanno a mano. Lo zoom è un tab (=C-x t b=).
-- Ciò che si apre va accanto con =display-buffer-in-direction=; su un
-  frame troppo stretto per dividerlo va al posto di ciò che si guarda.
+- Ciò che si apre va al posto di ciò che si guarda, come un file con
+  =find-file=: chi lo vuole accanto divide prima la finestra, o lo dice
+  in =display-buffer-alist=.
 - Claude Code dice quando chiede un permesso, non quando lo riceve. Una
   garzone resta «aspetta» finché lo strumento chiesto non ha finito, o
   il turno: dopo il tuo sì la spia è in ritardo di uno strumento. Se
@@ -591,7 +720,5 @@ non una promessa.
 
 * Dopo
 
-- Riaprire gli agenti di uno spazio dopo che Emacs è ripartito: che
-  cos'è un buffer è già un valore che si stampa e si rilegge.
 - In Sinopia, quando servono: il codec JSON (è già nel suo «Dopo»), e un
   eliminatore dei piani che non blocca, per il grado 5.

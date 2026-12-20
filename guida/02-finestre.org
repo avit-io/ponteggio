@@ -54,7 +54,6 @@ Emacs, è un tab: qui sotto.
 
 * I tab
 
-| =C-c p p=     | il tab di un progetto, o lo apre (capitolo dopo)          |
 | =C-x t 2=     | un tab nuovo                                              |
 | =C-x t b=     | un buffer in un tab nuovo, da solo                        |
 | =C-x t o=     | va al tab successivo; =C-x t O= al precedente             |
@@ -73,50 +72,54 @@ a tutto schermo:
 
 1. =C-x t b=, il nome dell'agente: un tab con solo lui, largo quanto lo
    schermo.
-2. Lavori lì. È lo stesso agente: nel tab del progetto continua a
-   vedersi, nel suo riquadro.
-3. =C-x t 0=: chiudi lo zoom. Sei di nuovo nel tab del progetto, con il
-   file e l'agente come li avevi lasciati.
+2. Lavori lì. È lo stesso agente: nel tab di prima continua a vedersi,
+   nel suo riquadro.
+3. =C-x t 0=: chiudi lo zoom. Sei di nuovo nel tab di prima, con il file
+   e l'agente come li avevi lasciati.
 
 Un terminale si adatta alla finestra che lo mostra: nello zoom è largo,
 tornato al progetto torna stretto, e l'agente si ridisegna.
 
 * Dove compare ciò che apri
 
-Ciò che Ponteggio apre di nuovo (un agente, una sessione, un terminale)
-compare in una finestra /accanto/ a quella in cui sei, come una
-compilazione o un aiuto: ciò che stavi guardando resta lì. Se lo schermo
-è troppo stretto per dividerlo, compare al suo posto.
+Ponteggio decide quale buffer, mai dove. Tutto ciò che mostra lo mostra
+come =C-x b=: se una finestra lo mostra vai lì, se no compare in quella in
+cui sei. Anche ciò che apre di nuovo (un agente, una sessione, un
+terminale), come =find-file= fa con un file. Le altre finestre non le
+tocca; ciò che guardavi è a un =C-x b= di distanza.
 
-Andare a qualcosa che c'è già (=C-c p t=, =C-c p s=, =C-c p n=) è come
-=C-x b=: se una finestra lo mostra vai lì, se no compare in quella in
-cui sei.
+Se vuoi l'agente accanto al file, la finestra la fai tu: =C-x 3=, =C-x o=,
+e lì =C-c p g=.
 
-Se lo vuoi altrove, lo dice =display-buffer-alist=, come per ogni buffer
-di Emacs. Per esempio, gli agenti sempre in basso:
+Se lo vuoi sempre altrove, lo dice =display-buffer-alist=, come per ogni
+buffer di Emacs. Ciò che Ponteggio mostra è della categoria =ponteggio=,
+come le shell sono della categoria =comint=: una regola sola vale per
+tutti i suoi buffer, qualunque nome abbiano. Per esempio, sempre in
+basso:
 
 #+begin_src emacs-lisp
 (add-to-list 'display-buffer-alist
-             '("^claude: " display-buffer-below-selected (window-height . 0.4)))
+             '((category . ponteggio) display-buffer-below-selected (window-height . 0.4)))
 #+end_src
 
 * La riga
 
-Con =ponteggio-mode= la riga in basso dice chi lavora nello spazio:
+Con =ponteggio-mode= la riga in basso dice quanti ti aspettano, e in
+quali spazi:
 
 #+begin_example
-[claude: api*] shell: api, claude: web!
+!2 api web
 #+end_example
 
-Fra parentesi quadre gli agenti che vedi, poi quelli che nessuna
-finestra mostra. Ogni nome ha il segno del suo stato:
+Se nessuno ti aspetta non dice niente. Un file o un buffer qualunque non
+c'è mai: la riga è dell'attenzione.
+
+Come sta ogni agente lo dice lui, nella sua mode line, dopo il modo:
+=Agent= e il segno del suo stato.
 
 | =*=    | lavora              |
 | =!=    | aspetta te          |
 | =~=    | se n'è andato       |
 | niente | è fermo             |
-
-Un file o un buffer qualunque non c'è: la riga è degli agenti e dei
-terminali.
 
 Il capitolo dopo: [[file:03-spazi.org][gli spazi]].

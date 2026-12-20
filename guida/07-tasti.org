@@ -5,17 +5,16 @@
 
 Dopo il prefisso che hai scelto (qui =C-c p=), in =ponteggio-command-map=:
 
-| =p= | =ponteggio-space=          | lo spazio di un progetto: il suo tab, o lo apre        |
 | =t= | =ponteggio-terminal=       | il terminale del progetto; col prefisso, un altro      |
 | =l= | =ponteggio-send=           | la riga o la regione al terminale; col prefisso, a quale |
-| =g= | =ponteggio-garzone=        | un agente in un terminale, accanto; col prefisso, quale agente |
-| =S= | =ponteggio-sessione=       | un agente senza terminale, accanto; col prefisso, quale agente |
+| =g= | =ponteggio-garzone=        | un agente in un terminale, dove sei; col prefisso, quale agente |
+| =S= | =ponteggio-sessione=       | un agente senza terminale, dove sei; col prefisso, quale agente |
 | =G= | =ponteggio-garzone-again=  | rilancia l'agente uscito; una sessione la riprende     |
 | =n= | =ponteggio-next=           | il prossimo agente che ti aspetta, in qualunque spazio |
 | =s= | =ponteggio-show=           | va a un agente dello spazio: prima quelli che non si vedono |
 
-Nessuno di questi dispone le finestre: ciò che apre compare accanto, ciò
-a cui va compare dove Emacs mostra un buffer.
+Nessuno di questi dispone le finestre: tutto compare come con =C-x b=,
+dove si vede già o nella finestra in cui sei.
 
 Nel buffer di una sessione:
 
@@ -60,5 +59,7 @@ Dentro un terminale vterm (capitolo 4):
 | =*= | lavora        |
 | =!= | aspetta te    |
 | =~= | se n'è andato |
+
+Il capitolo dopo: [[file:08-ricette.org][ricette per le viste]].
 
 Torna all'[[file:README.org][inizio]].

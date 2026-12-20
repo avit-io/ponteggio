@@ -1,60 +1,71 @@
 #+title: Gli spazi
-#+subtitle: Un progetto, un tab, i suoi agenti
+#+subtitle: Dove lavora un agente
 
-* Uno spazio per progetto
+* Lo spazio è dell'agente
 
-Uno spazio è la radice di un progetto, e un tab lo mostra:
+Ogni agente dice di sé dove lavora: il suo /spazio/, la cartella in cui
+l'hai aperto. Un agente aperto in =api/src= ha lo spazio =api/src=; uno
+aperto in =api= ha lo spazio =api=: due agenti, due spazi.
 
-| =C-c p p= | chiede un progetto e va al suo tab; se non c'è lo apre, sulla sua cartella |
+Lo spazio si fissa quando l'agente si apre, come la sua cartella, e non
+cambia: non dipende da un tab, da un progetto, da ciò che guardi.
 
-Il tab prende il nome del progetto; lo puoi rinominare (=C-x t r=) senza
-perdere niente, perché ciò che conta è la cartella. Dentro dividi e apri
-come vuoi: le finestre del tab le ricorda Emacs, come le hai lasciate.
+* Aprire uno spazio
 
-=C-c p p= propone i progetti che Emacs conosce: quelli che hai già
-visitato, e quelli sotto le cartelle che gli hai detto
-(=project-remember-projects-under=, o in Intonaco =intonaco-project-dirs=).
+Uno spazio non si apre da solo: nasce quando apri lì qualcosa che
+lavora, un agente o un terminale.
 
-* Gli agenti sono dello spazio in cui li apri
+1. Sei su un file del progetto, per esempio =api/src/main.go=.
+2. =C-c p g=: Emacs chiede /Garzone in:/ e propone la radice del progetto
+   in cui sei, =api/=.
+3. =RET=: l'agente parte in =api/=, e lo spazio è =api=.
 
-Un agente, un terminale, una sessione aperti in un tab sono del suo
-spazio. La riga e =C-c p s= mostrano quelli dello spazio in cui sei:
+Di solito lo spazio coincide con il progetto, perché è la cartella che
+Emacs ti propone. Se vuoi un posto più stretto, prima di =RET= scrivi
+un'altra cartella, per esempio =api/src/=: l'agente lavora lì, e lo
+spazio è =src=. Così puoi avere due agenti nello stesso progetto, uno
+per tutto il progetto e uno per una sua parte, in due spazi.
 
-| =C-c p s= | va a un agente di questo spazio: prima quelli che non si vedono |
+Lo stesso vale per gli altri:
 
-Chiudere il tab non chiude niente: è solo lo schermo. Gli agenti restano
-vivi e del loro spazio; =C-c p p= riapre il tab, e =C-c p s= te li
-rimostra.
+| =C-c p g= | un agente nel suo terminale, nella cartella che scegli |
+| =C-c p S= | un agente senza terminale, una sessione                |
+| =C-c p t= | il terminale del progetto in cui sei, senza chiedere   |
 
-* Chi aspetta è di tutti gli spazi
+Con =C-u= davanti a =C-c p g= o =C-c p S= scegli anche quale agente.
 
-La riga mostra gli agenti dello spazio in cui sei, e dopo un punto
-nomina gli altri spazi dove qualcuno ti aspetta:
+* I file non hanno spazio
+
+Un file, un aiuto, una lista sono buffer di Emacs: Ponteggio non li
+conosce e non dà loro niente. Li apri come sempre (=C-x C-f=, =C-x p f=),
+e vivono dove Emacs li mette. Il collegamento con un agente è solo la
+cartella: l'agente cambia i file della sua, e tu li apri.
+
+
+* Gli strumenti
+
+Un agente ha l'ambiente che Emacs dà alla sua cartella. Con envrc (vedi
+[[file:01-averlo.org][Averlo]]) è quello del =.envrc= più vicino: con =use
+flake=, gli strumenti del flake. Senza, quelli della macchina. Ponteggio
+non ci mette mano.
+
+* Chi aspetta, e dove
+
+La riga dice quanti ti aspettano e in quali spazi:
 
 #+begin_example
-[claude: api] · web!
+!2 api web
 #+end_example
 
-| =C-c p n= | va al prossimo agente che ti aspetta: qui, e se qui nessuno aspetta, nello spazio dove c'è |
+| =C-c p n= | va al prossimo agente che ti aspetta, in qualunque spazio |
+| =C-c p s= | va a un agente: prima quelli che non si vedono            |
 
-Non lo porta qui: vai tu là, nel suo tab, e l'agente resta del suo
-spazio.
+Ci va come a qualunque buffer, dove sei. Se nessuno ti aspetta, la riga
+non dice niente: chi lavora lo dice nella sua mode line.
 
-* I tab che non sono spazi
+* I tab
 
-Un tab aperto con =C-x t 2= o =C-x t b= non è uno spazio: la riga, lì,
-mostra gli agenti aperti fuori da ogni spazio. Lo zoom (=C-x t b=,
-capitolo 2) è un tab così: per guardare, non per lavorarci a lungo.
-
-* Senza tab
-
-Se non apri spazi, niente cambia: tutti gli agenti sono di un posto
-solo, come se gli spazi non ci fossero.
-
-* Più terminali attaccati
-
-I tab sono del frame. Se ti attacchi allo stesso Emacs da due terminali
-(=emacsclient -t= due volte), ognuno ha i suoi tab; gli spazi e i loro
-agenti sono gli stessi, e ognuno li mostra nei suoi.
+Ponteggio non apre tab: un tab è una vista, ed è tua. Chi vuole un tab
+per spazio lo dice con una regola: è una [[file:08-ricette.org][ricetta]].
 
 Il capitolo dopo: [[file:04-terminali.org][i terminali]].
