@@ -45,7 +45,7 @@ schermo alle spalle.
 (ponteggio-garzone-step '(working) '(permission "Bash"))   ; ⇒ (waiting "Bash")
 
 ;; Ciò che un comando sa del frame è un valore, letto in un punto solo.
-(ponteggio-pontata-line (ponteggio-pontata-read))           ; ⇒ "!1 web": chi ti aspetta, e dove
+(ponteggio-pontata-line (ponteggio-pontata-read))           ; ⇒ "api: claude*  ·  web: claude!"
 ```
 
 Il codice usa ancora alcune parole vecchie: un garzone in terminale è `(garzone …)`, uno in testo
@@ -54,8 +54,8 @@ Il codice usa ancora alcune parole vecchie: un garzone in terminale è `(garzone
 ## L'idea
 
 1. **Il colpo d'occhio.** Il problema non è far lavorare i garzoni, è vederli: chi lavora, chi ha
-   finito, chi ti aspetta. Oggi la riga dice chi ti aspetta e dove; deciso, non ancora fatto: dirà
-   sempre tutti i garzoni, per cantiere, e un elenco, `*Ponteggio*`, li dirà per intero.
+   finito, chi ti aspetta. La riga dice sempre tutti i garzoni, per cantiere, e un elenco,
+   `*Ponteggio*`, li dice per intero.
 2. **Il lavoro è nei buffer.** Che cosa è un garzone, il suo stato e il suo cantiere sono segni sul
    buffer; le finestre sono di Emacs, e non portano niente di Ponteggio.
 3. **Lo stato è una funzione.** Un garzone racconta eventi; l'evento si legge in una somma, e lo
@@ -72,7 +72,7 @@ con il glossario, le firme, le leggi, i gradi e i limiti, è in [docs/design.org
 ```elisp
 (require 'ponteggio)
 (keymap-set ponteggio-mode-map "C-c p" ponteggio-command-map)
-(ponteggio-mode 1)        ; chi ti aspetta, nella mode line: !1 web
+(ponteggio-mode 1)        ; i garzoni, nella mode line: api: claude*  ·  web: claude!
 ```
 
 I tasti stanno nella mappa del modo, non in quella globale: così si sentono anche dentro un
@@ -92,7 +92,9 @@ Ponteggio decide quale buffer, mai dove: tutto compare come con `C-x b`, nella f
 mostra o in quella in cui sei, anche ciò che si apre, come un file con `find-file`.
 `display-buffer-alist` dice altrimenti, come per ogni buffer.
 
-La riga dice quanti ti aspettano e in quali cantieri (`!2 api web`), e niente se nessuno aspetta.
+La riga dice tutti i garzoni, per cantiere, ognuno col suo stato (`api: claude* qwen!  ·  web:
+claude~`), e niente se non ce n'è; `C-c p e` apre l'elenco, `*Ponteggio*`, con che cosa chiede chi
+ti aspetta.
 Come sta ogni garzone lo dice lui, nella sua mode line: `Agent` e il segno, `*` lavora, `!` ti
 aspetta, `~` è uscito, niente se è fermo.
 
@@ -278,7 +280,7 @@ Senza Nix bastano le due `lisp/` nel `load-path`.
 | 4     | rispondere ai permessi dal buffer, anche «sempre»; fermare un turno; rivederne le modifiche | qui, nel canale testo |
 | 4     | i permessi come effetti di Sinopia; la revisione su un worktree | disegnato |
 | –     | gli strumenti e gli obiettivi: il garzone che lavora su Ponteggio | qui, nel canale testo |
-| –     | il colpo d'occhio: la riga di tutti i garzoni, l'elenco | disegnato        |
+| –     | il colpo d'occhio: la riga di tutti i garzoni, l'elenco | qui              |
 | 5     | il ciclo in casa                                       | solo con chiave API |
 
 ## I parenti

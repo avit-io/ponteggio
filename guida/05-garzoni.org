@@ -81,29 +81,27 @@ dopo. Chi vuole una notifica del sistema ne aggiunge una:
 Con più garzoni aperti conta sapere, senza andarci, chi lavora, chi ha
 finito e chi ti aspetta.
 
-/Oggi/ la riga dice solo quanti ti aspettano e in quali cantieri, e
-niente se nessuno aspetta:
-
-#+begin_example
-!1 api
-#+end_example
-
-/Deciso, non ancora fatto/: la riga dirà sempre tutti i garzoni, per
-cantiere, ognuno col suo stato; ed =*Ponteggio*= sarà un elenco, un
-buffer come quello di =C-x C-b=, con un garzone per riga.
+La riga dice sempre tutti i garzoni, per cantiere, ognuno col nome del
+suo agente e il segno del suo stato; chi ti aspetta ha il colore
+dell'attesa. Senza garzoni è vuota. Un terminale non c'è: non è un
+garzone.
 
 #+begin_example
 api: claude* qwen!  ·  web: claude~
 #+end_example
 
+=C-c p e= apre l'elenco, =*Ponteggio*=: un buffer come quello di
+=C-x C-b=, con un garzone per riga, e che cosa chiede chi ti aspetta.
+
 #+begin_example
- Cantiere  Garzone       Stato       Chiede
- api       claude: api   ! aspetta   Bash: rm -rf build/
- api       qwen: api     * lavora
- web       claude: web   ~ uscito
+ Cantiere     Garzone          Stato       Chiede
+ api          claude: api      ! aspetta   Bash
+ api          qwen: api        * lavora
+ web          claude: web      ~ uscito
 #+end_example
 
-Nell'elenco =RET= va al garzone, =g= aggiorna, =q= chiude. Né la riga
+Nell'elenco =RET= va al garzone, =g= aggiorna, =q= chiude; se si vede, si
+aggiorna da solo quando uno stato cambia. Né la riga
 né l'elenco aprono finestre o tab: la riga è testo, dove la tua
 configurazione la mostra (in Intonaco, in alto); l'elenco è un buffer,
 che compare dove Emacs mette i buffer.
