@@ -201,6 +201,20 @@
   (should (equal (ponteggio-pontata-keep ponteggio-test--snapshot)
                  '(((tile "a" 80 (buffer)) (tile "b" 80 (buffer)) (tile "c" 80 (buffer))) . "b"))))
 
+(ert-deftest ponteggio-keep-here-arranges-the-buffer-one-is-on-too ()
+  "Where its window is, among the tiles; and as it is if it is a tile, or none are."
+  (let ((ponteggio-columns 80)
+        (file (lambda (layout) (ponteggio-snapshot :layout layout :selected "f"
+                                                   :tiles '((tile "a" 80 (buffer)) (tile "b" 80 (buffer)))))))
+    (should (equal (ponteggio-pontata-keep-here (funcall file '(row ((leaf "a" 100 50) (leaf "f" 100 50)))))
+                   '(((tile "a" 80 (buffer)) (tile "f" 80 (buffer)) (tile "b" 80 (buffer))) . "f")))
+    (should (equal (ponteggio-pontata-keep-here (funcall file '(leaf "f" 200 50)))
+                   '(((tile "f" 80 (buffer)) (tile "a" 80 (buffer)) (tile "b" 80 (buffer))) . "f")))
+    (should (equal (ponteggio-pontata-keep-here ponteggio-test--snapshot)
+                   (ponteggio-pontata-keep ponteggio-test--snapshot)))
+    (should (equal (ponteggio-pontata-keep-here (ponteggio-snapshot :layout '(leaf "f" 200 50) :selected "f"))
+                   '(nil . "f")))))
+
 (ert-deftest ponteggio-line-says-what-one-sees-and-what-waits ()
   (should (equal (ponteggio-snapshot-shown ponteggio-test--snapshot) '((tile "a" 80 (buffer)) (tile "b" 80 (buffer)))))
   (should (equal (ponteggio-snapshot-reserve ponteggio-test--snapshot) '((tile "c" 80 (buffer)))))
@@ -341,11 +355,12 @@ Only arranging, when one asks, puts the tiles side by side."
        (set-window-buffer (frame-first-window) "p-d")
        (with-current-buffer "p-b" (ponteggio-remove))
        (should (equal (funcall windows) '("p-d" "p-b")))
-       ;; Arranging is asked: the tiles side by side, the last one went to first, and the
-       ;; windows of the others go.
+       ;; Arranging is asked: the buffer one is on, no tile, and the tiles side by side,
+       ;; the last one went to first; the windows of the others go, and who does not fit waits.
        (ponteggio-arrange)
        (should (equal (car (ponteggio-snapshot-layout (ponteggio-pontata-read))) 'row))
-       (should (equal (funcall windows) '("p-c" "p-a")))
+       (should (equal (funcall windows) '("p-b" "p-c")))
+       (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-b"))
        ;; Without tiles nothing is arranged, and it is said.
        (seq-do (lambda (name) (with-current-buffer name (ponteggio-remove))) '("p-a" "p-c"))
        (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) ""))

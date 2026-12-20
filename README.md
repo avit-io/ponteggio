@@ -66,12 +66,13 @@ terminale, dove gli altri tasti vanno a chi ci lavora.
 | `C-c p a` | `ponteggio-add`     | il buffer diventa una tessera; col prefisso, le sue colonne           |
 | `C-c p s` | `ponteggio-show`    | va a una tessera: prima propone quelle che non si vedono              |
 | `C-c p r` | `ponteggio-remove`  | il buffer non è più una tessera                                       |
-| `C-c p =` | `ponteggio-arrange` | dispone le tessere affiancate: l'unico comando che lo fa              |
+| `C-c p =` | `ponteggio-arrange` | dispone le tessere affiancate, e il buffer in cui sei: l'unico comando che lo fa |
 
 Le finestre sono di Emacs: dividi, chiudi, sposti come hai sempre fatto. I comandi di Ponteggio
 vanno a un buffer come ci va Emacs, nella finestra che lo mostra o in quella in cui sei, e non
 toccano le altre. Un garzone, una sessione o un terminale appena aperti vanno in una finestra
-accanto, come una compilazione o un aiuto: ciò che stavi guardando resta lì. Disporre le tessere affiancate si chiede, con `C-c p =`.
+accanto, come una compilazione o un aiuto: ciò che stavi guardando resta lì. Disporre le tessere affiancate si chiede, con `C-c p =`: anche il buffer in cui sei
+resta, al suo posto fra loro, che sia una tessera o no.
 
 Una tessera chiede `ponteggio-columns` colonne, 80 se non le dici altro. Le tessere si vedono
 affiancate finché ci stanno, e ciò che avanza si divide fra loro; le altre aspettano in riserva,

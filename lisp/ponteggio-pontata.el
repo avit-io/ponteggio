@@ -386,6 +386,23 @@ A plan gives (TILES . SELECTED): the tiles in their new order, and the name of
 the one to be on."
   (cons (ponteggio-snapshot-tiles snapshot) (ponteggio-snapshot-selected snapshot)))
 
+(defun ponteggio-pontata-keep-here (snapshot)
+  "As `ponteggio-pontata-keep', and the buffer one is on is arranged with them.
+It is put among the tiles where its window is, if it is not one: a file one
+edits beside an agent stays in sight.  It does not become a tile, and asks
+`ponteggio-columns'.  Without tiles there is nothing to arrange it with."
+  (pcase-let* ((`(,tiles . ,selected) (ponteggio-pontata-keep snapshot))
+               (named (lambda (names) (pcase-lambda (`(tile ,name . ,_)) (member name names)))))
+    (if (or (null tiles) (seq-find (funcall named (list selected)) tiles))
+        (cons tiles selected)
+      (let* ((leaves (ponteggio-layout-leaves (ponteggio-snapshot-layout snapshot)))
+             (before (seq-take-while (lambda (name) (not (equal name selected))) leaves))
+             (at (seq-count (funcall named before) tiles)))
+        (cons (append (seq-take tiles at)
+                      (list (ponteggio-tile selected ponteggio-columns))
+                      (seq-drop tiles at))
+              selected)))))
+
 ;;;; The effect
 
 (defun ponteggio-pontata--extent (layout side)
@@ -529,10 +546,11 @@ Interactively it asks which: the ones no window shows come first."
 ;;;###autoload
 (defun ponteggio-arrange ()
   "Arrange the tiles side by side, the ones shown first, in their order.
-The windows that show no tile give their place; the tiles that do not fit wait
-in the reserve."
+The buffer one is on is arranged with them, tile or not.  The other windows
+that show no tile give their place; the tiles that do not fit wait in the
+reserve."
   (interactive)
-  (unless (ponteggio-pontata-command #'ponteggio-pontata-keep)
+  (unless (ponteggio-pontata-command #'ponteggio-pontata-keep-here)
     (user-error "No tiles: `ponteggio-add' makes the current buffer one")))
 
 ;;;###autoload
