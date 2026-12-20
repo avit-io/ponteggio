@@ -273,9 +273,12 @@ comando produce di accessorio, la scrittura alla sessione e la revisione
 di un turno, è =pop-to-buffer= senza azione: dove Emacs mostra il
 messaggio di un commit o un aiuto, e Ponteggio non dice niente. In
 entrambi i casi =display-buffer-alist= ha l'ultima parola.
-La misura di un terminale la tiene Emacs: un terminale nasce misurando
-la finestra in cui si è, che è quella dove compare, ed Emacs glielo
-ridice quando una finestra cambia. =ponteggio-next=, quando
+La misura di un terminale la tiene Emacs, ma la prima la prende il
+terminale, una volta, quando parte: dalla finestra scelta. Per questo un
+garzone prima si mostra, dove =display-buffer-alist= vuole, e poi parte
+in quella finestra; ed Emacs gli ridice la misura quando la finestra
+cambia. Partito prima, in una finestra più larga di quella dove
+compare, terrebbe la misura sbagliata. =ponteggio-next=, quando
 chi aspetta è in un altro spazio, ci va come a ogni buffer, dove sei.
 
 *** I tipi di buffer

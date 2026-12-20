@@ -489,6 +489,36 @@ Once for each change, with the state before and after, in the buffer of the agen
         (kill-buffer buffer))
       (delete-directory directory t))))
 
+(ert-deftest ponteggio-garzone-is-born-as-large-as-its-window ()
+  "A terminal shown beside is born as wide as the window beside, not the one one was in.
+Its size is taken once, as it starts: what the window does before is lost."
+  (skip-unless (ponteggio-test--frame))
+  (let* ((directory (file-name-as-directory (make-temp-file "work" t)))
+         (server-process nil)
+         (ponteggio-agents
+          (list (cons 'shell (ponteggio-agent '("sh") #'ponteggio-agent-plain-launch nil))))
+         (display-buffer-alist '(((category . ponteggio)
+                                  (display-buffer-in-direction) (direction . right)))))
+    (unwind-protect
+        (ponteggio-test--on-frame
+         '("file")
+         (lambda ()
+           (switch-to-buffer "file")
+           (ponteggio-garzone directory 'shell)
+           (let* ((buffer (get-buffer (format "shell: %s" (ponteggio-space-name directory))))
+                  (window (get-buffer-window buffer)))
+             (should (equal (ponteggio-test--windows) (list "file" (buffer-name buffer))))
+             (should (< (window-total-width window) (frame-width)))
+             (should (equal (buffer-local-value 'term-width buffer)
+                            (with-selected-window window (window-max-chars-per-line)))))))
+      (seq-do (lambda (buffer)
+                (when (equal (buffer-local-value 'default-directory buffer) directory)
+                  (when-let* ((process (get-buffer-process buffer)))
+                    (set-process-query-on-exit-flag process nil))
+                  (kill-buffer buffer)))
+              (buffer-list))
+      (delete-directory directory t))))
+
 (ert-deftest ponteggio-garzone-opens-in-vterm ()
   "With the package vterm, a garzone is a vterm that stays when who works there has ended."
   (skip-unless (locate-library "vterm"))
