@@ -422,7 +422,7 @@ be a server."
 
 ;;;###autoload
 (defun ponteggio-garzone (directory &optional agent)
-  "Open a garzone in DIRECTORY: a terminal with AGENT, beside; go to it.
+  "Open a garzone in DIRECTORY: a terminal with AGENT; go to it.
 AGENT is a name of `ponteggio-agents', and `ponteggio-garzone-agent' when it is
 not said.  Interactively it asks where, and the project one is in is proposed;
 with a prefix argument it asks which agent too."
@@ -436,7 +436,7 @@ with a prefix argument it asks which agent too."
          (name (format "%s: %s" agent (file-name-nondirectory (directory-file-name directory)))))
     (with-current-buffer (ponteggio-garzone-open name (ponteggio-what-garzone agent directory))
       (ponteggio-pontata-join)
-      (ponteggio-go-beside (current-buffer)))))
+      (ponteggio-go (current-buffer)))))
 
 (defun ponteggio-terminal--here ()
   "The directory whose terminal one means: the project one is in, or where one is."

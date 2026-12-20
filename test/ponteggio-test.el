@@ -90,17 +90,22 @@ The windows are put back as they were, and the buffers are killed."
 
 (ert-deftest ponteggio-windows-are-yours ()
   "Nothing of Ponteggio is in a window: split, close, C-x 1, and nothing is lost.
-What one opens is shown beside, and what one was looking at stays."
+Ponteggio says which buffer, never where: what one opens is shown as `find-file'
+shows a file, in the window one is in, and the other windows stay."
   (skip-unless (ponteggio-test--frame))
   (ponteggio-test--on-frame
-   '("file" "agent")
+   '("file" "other" "agent")
    (lambda ()
      (switch-to-buffer "file")
+     (set-window-buffer (split-window-right) "other")
      (ponteggio-test--agent "agent" (ponteggio-state-idle))
-     (ponteggio-go-beside (get-buffer "agent"))
-     (should (equal (ponteggio-test--windows) '("file" "agent")))
+     (ponteggio-go (get-buffer "agent"))
+     (should (equal (ponteggio-test--windows) '("agent" "other")))
      (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "agent"))
      (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) "[agent]"))
+     ;; The buffer of before is one C-x b away, as after any C-x b.
+     (should (equal (buffer-name (other-buffer (current-buffer) t)) "file"))
+     (switch-to-buffer "file")
      ;; C-x 1: the agent is hidden, not gone, and comes back as a buffer does.
      (switch-to-buffer "file")
      (delete-other-windows)
@@ -295,9 +300,10 @@ What one opens is shown beside, and what one was looking at stays."
          '("p-a")
          (lambda ()
            (switch-to-buffer "p-a")
+           (set-window-buffer (split-window-right) "p-a")
            (ponteggio-terminal directory)
-           ;; A new one is beside: what one was looking at is still there.
-           (should (equal (ponteggio-test--windows) (list "p-a" name)))
+           ;; A new one is where one is, as a file one finds; the other window stays.
+           (should (equal (ponteggio-test--windows) (list name "p-a")))
            (delete-other-windows)
            (should (equal (ponteggio-snapshot-agents (ponteggio-pontata-read)) (list name)))
            (should (equal (buffer-local-value 'ponteggio-buffer-what (get-buffer name))
@@ -1168,9 +1174,12 @@ agent asks it."
              (with-current-buffer name (let ((inhibit-read-only t)) (erase-buffer)))
              ;; One writes something, in a buffer of its own, and says it: it works, and
              ;; then it asks leave, and waits.  What cannot be said is not lost.
-             (with-current-buffer name
-               (should-error (ponteggio-sessione-yes) :type 'user-error)
-               (ponteggio-sessione-write))
+             (switch-to-buffer name)
+             (should-error (ponteggio-sessione-yes) :type 'user-error)
+             (ponteggio-sessione-write)
+             ;; It is shown where Emacs shows what a command makes: here, beside the session.
+             (should (equal (buffer-name (window-buffer (selected-window))) (format "*say: %s*" name)))
+             (should (get-buffer-window name))
              (with-current-buffer (format "*say: %s*" name)
                (insert "  \n ")
                (should-error (ponteggio-sessione-send) :type 'user-error)
@@ -1179,6 +1188,8 @@ agent asks it."
                (insert "write a.txt\n")
                (ponteggio-sessione-send))
              (should-not (get-buffer (format "*say: %s*" name)))
+             ;; Said, it goes, and the session is still shown.
+             (should (get-buffer-window name))
              (should (equal (funcall state) '(working)))
              (with-current-buffer name
                (should-error (ponteggio-sessione-say "more") :type 'user-error))

@@ -9,10 +9,11 @@
 ;; terminal.  The state is a sum too: idle, working, waiting for you, gone.  Here the state is
 ;; only read and shown; how it gets there is in `ponteggio-garzone' and `ponteggio-sessione'.
 ;;
-;; The windows are yours, and Emacs's.  Ponteggio arranges none: it shows a buffer as any
-;; command of Emacs shows one, with `pop-to-buffer', so `display-buffer-alist' says where if one
-;; wants; and it remembers no layout, as Emacs does not, but for the one each tab keeps.
-;; Split, close, `C-x 1': nothing of Ponteggio is lost, since nothing of it is in a window.
+;; Ponteggio says which buffer, never where.  It shows one as `C-x b' does: where a window
+;; shows it, or in the window one is in; what is just opened too, as `find-file' does.
+;; `display-buffer-alist' says otherwise if one wants; and Ponteggio remembers no layout, as
+;; Emacs does not, but for the one each tab keeps.  Split, close, `C-x 1': nothing of Ponteggio
+;; is lost, since nothing of it is in a window.
 ;;
 ;; Nothing is kept here between one command and the next: Emacs keeps it.  What a buffer is,
 ;; its state and its space are on the buffer; which ones are shown are the windows.  A command
@@ -200,20 +201,14 @@ the empty string."
 
 ;;;; Commands
 ;;
-;; They change no window but the one Emacs would: one goes to an agent as to a buffer, and a
-;; new one is shown beside, as Emacs shows what a command makes.
+;; They change no window but the one one is in, as `C-x b' does: one goes to an agent as to a
+;; buffer, and one just opened is shown as `find-file' shows a file.
 
 (defun ponteggio-go (buffer)
   "Be on BUFFER as Emacs goes to a buffer: where a window shows it, or here.
-`display-buffer-alist' says otherwise if one wants."
+Also one just opened, as `find-file' does.  `display-buffer-alist' says
+otherwise if one wants."
   (pop-to-buffer buffer '((display-buffer-reuse-window display-buffer-same-window))))
-
-(defun ponteggio-go-beside (buffer)
-  "Be on BUFFER, just made, in a window beside: the one one is in stays as it was.
-As Emacs shows what a command makes, a compilation or a help; where there is no
-room, here.  `display-buffer-alist' says otherwise if one wants."
-  (pop-to-buffer buffer '((display-buffer-in-direction display-buffer-use-some-window)
-                          (direction . right))))
 
 (defun ponteggio--names-table (names)
   "A completion table of NAMES, names of buffers, which keeps them in their order.

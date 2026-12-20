@@ -608,16 +608,17 @@ The buffer says what it is, as `ponteggio-pontata-read' reads it."
                "\\<ponteggio-sessione-write-mode-map>\\[ponteggio-sessione-send] says it, \\[ponteggio-sessione-leave] leaves it")))
 
 (defun ponteggio-sessione-write ()
-  "Write what to say to the session one is on, in a buffer below it.
-What was written and not said is still there."
+  "Write what to say to the session one is on, in a buffer of its own.
+It is shown where Emacs shows what a command makes, as the message of a commit
+is: Ponteggio says nothing of where.  Said or left, it goes, and what was
+there is there again.  What was written and not said is still there."
   (interactive nil ponteggio-sessione-mode)
   (let ((session (current-buffer))
         (buffer (get-buffer-create (format "*say: %s*" (buffer-name)))))
     (with-current-buffer buffer
       (unless (derived-mode-p 'ponteggio-sessione-write-mode) (ponteggio-sessione-write-mode))
       (setq-local ponteggio-sessione-to session))
-    (pop-to-buffer buffer '((display-buffer-reuse-window display-buffer-below-selected)
-                            (window-height . 8)))))
+    (pop-to-buffer buffer)))
 
 (defun ponteggio-sessione-send ()
   "Say what is written here to its session, and close it.
@@ -700,7 +701,8 @@ Of its last turn, from the last thing one said; with ALL, of the whole session."
 (defun ponteggio-sessione-review (&optional all)
   "Show the changes of the last turn of the session one is on, as a diff.
 With a prefix argument, ALL: those of the whole session.  The diff is in
-`diff-mode': one moves among the files and goes to them as in any diff."
+`diff-mode': one moves among the files and goes to them as in any diff.  It is
+shown where Emacs shows what a command makes: Ponteggio says nothing of where."
   (interactive "P" ponteggio-sessione-mode)
   (pcase (ponteggio-sessione-changes (current-buffer) all)
     ('nil (user-error "No change in %s" (if all "this session" "the last turn")))
@@ -832,7 +834,7 @@ session."
 
 ;;;###autoload
 (defun ponteggio-sessione (directory &optional agent)
-  "Open a session in DIRECTORY: AGENT without its terminal, beside; go to it.
+  "Open a session in DIRECTORY: AGENT without its terminal; go to it.
 AGENT is a name of `ponteggio-agents', and `ponteggio-garzone-agent' when it is
 not said.  Interactively it asks where, and the project one is in is proposed;
 with a prefix argument it asks which agent too."
@@ -847,7 +849,7 @@ with a prefix argument it asks which agent too."
     (with-current-buffer
         (ponteggio-sessione-open name (ponteggio-what-sessione agent directory nil))
       (ponteggio-pontata-join)
-      (ponteggio-go-beside (current-buffer)))))
+      (ponteggio-go (current-buffer)))))
 
 (keymap-set ponteggio-command-map "S" #'ponteggio-sessione)
 
