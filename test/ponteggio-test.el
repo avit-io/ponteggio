@@ -89,6 +89,39 @@ The windows are put back as they were, and the buffers are killed."
   (should (equal (get-text-property 0 'face (ponteggio-state-mark '(waiting "Bash")))
                  'ponteggio-waiting)))
 
+(ert-deftest ponteggio-is-emacs-for-a-file ()
+  "With Ponteggio on, opening a file is as in Emacs without it.
+The same windows, the same modes, the same hooks, the same keys; and the line
+says nothing while no agent is there.  Ponteggio begins where an agent does."
+  (let* ((file (make-temp-file "plain" nil ".txt" "a file\n"))
+         (look (lambda ()
+                 (let ((buffer (find-file-noselect file)))
+                   (unwind-protect
+                       (with-current-buffer buffer
+                         (list (length (window-list))
+                               major-mode
+                               local-minor-modes
+                               (default-value 'find-file-hook)
+                               (default-value 'after-change-functions)
+                               after-change-functions
+                               (default-value 'window-configuration-change-hook)
+                               (default-value 'kill-buffer-hook)
+                               (seq-map #'key-binding
+                                        (list (kbd "C-x C-f") (kbd "C-x b") (kbd "C-c p")
+                                              (kbd "C-x 1") (kbd "RET")))))
+                     (kill-buffer buffer)))))
+         (mode ponteggio-mode)
+         (agents (seq-filter (lambda (buffer) (buffer-local-value 'ponteggio-buffer-what buffer))
+                             (buffer-list))))
+    (skip-unless (null agents))
+    (unwind-protect
+        (let ((without (progn (ponteggio-mode -1) (funcall look)))
+              (with (progn (ponteggio-mode 1) (funcall look))))
+          (should (equal with without))
+          (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) "")))
+      (ponteggio-mode (if mode 1 -1))
+      (delete-file file))))
+
 (ert-deftest ponteggio-windows-are-yours ()
   "Nothing of Ponteggio is in a window: split, close, C-x 1, and nothing is lost.
 Ponteggio says which buffer, never where: what one opens is shown as `find-file'
