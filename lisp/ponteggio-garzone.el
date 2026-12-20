@@ -63,9 +63,10 @@ not find a key that Emacs has for something else."
   :group 'ponteggio)
 
 (defcustom ponteggio-garzone-terminal #'ponteggio-garzone-term
-  "The function that opens a terminal: it takes a name and a list of arguments.
-It gives the buffer of a terminal that runs the arguments, in
-`default-directory' and with `process-environment' as it finds them."
+  "The function that makes the current buffer a terminal, of a list of arguments.
+The terminal runs the arguments, in `default-directory' and with
+`process-environment' as it finds them, and is as large as the selected
+window, where the buffer is shown if it is."
   :type 'function
   :group 'ponteggio)
 
@@ -354,45 +355,40 @@ terminal, as an editor is by a program, finds this Emacs too."
 
 ;;;; The effect
 
-(defun ponteggio-garzone-term (name arguments)
-  "Open a `term' named NAME that runs ARGUMENTS, and give its buffer.
+(defun ponteggio-garzone-term (arguments)
+  "Make the current buffer a `term' that runs ARGUMENTS.
 It is the terminal that Emacs has.  One that draws better is a function like
 this one, in `ponteggio-garzone-terminal'."
   (require 'term)
-  (let ((buffer (generate-new-buffer name)))
-    (with-current-buffer buffer
-      (term-mode)
-      (term-exec buffer name (car arguments) nil (cdr arguments))
-      (term-char-mode))
-    buffer))
+  (term-mode)
+  (term-exec (current-buffer) (buffer-name) (car arguments) nil (cdr arguments))
+  (term-char-mode))
 
-(defun ponteggio-garzone-vterm (name arguments)
-  "Open a vterm named NAME that runs ARGUMENTS, and give its buffer.
+(defun ponteggio-garzone-vterm (arguments)
+  "Make the current buffer a vterm that runs ARGUMENTS.
 It is the terminal of the package vterm, which has to be installed: it draws
 better than `term', and faster.  For `ponteggio-garzone-terminal'."
   (unless (require 'vterm nil t)
     (user-error "The package vterm is not installed"))
-  (let ((buffer (generate-new-buffer name))
-        ;; vterm gives its command to a shell: a line, not a list.
-        (vterm-shell (mapconcat #'shell-quote-argument arguments " ")))
-    (with-current-buffer buffer
-      (vterm-mode)
-      ;; The buffer stays when who works there has ended: it says so, and is started again.
-      ;; vterm asks its option when the process ends, and not in this buffer.
-      (let* ((process (get-buffer-process buffer))
-             (sentinel (process-sentinel process)))
-        (set-process-sentinel process
-                              (lambda (process change)
-                                (let ((vterm-kill-buffer-on-exit nil))
-                                  (funcall sentinel process change))))))
-    buffer))
+  ;; vterm gives its command to a shell: a line, not a list.
+  (let ((vterm-shell (mapconcat #'shell-quote-argument arguments " ")))
+    (vterm-mode))
+  ;; The buffer stays when who works there has ended: it says so, and is started again.
+  ;; vterm asks its option when the process ends, and not in this buffer.
+  (let* ((process (get-buffer-process (current-buffer)))
+         (sentinel (process-sentinel process)))
+    (set-process-sentinel process
+                          (lambda (process change)
+                            (let ((vterm-kill-buffer-on-exit nil))
+                              (funcall sentinel process change))))))
 
-(defun ponteggio-garzone-open (name what)
+(defun ponteggio-garzone-open (name what &optional show)
   "Open WHAT, a garzone, in a terminal named NAME, and give its buffer.
 The buffer says what it is, as `ponteggio-pontata-read' reads it.  This is
 where an agent is started.  It finds in its environment what its hooks need,
 and the buffer has the token they say.  For an agent that tells, Emacs has to
-be a server."
+be a server.  SHOW, if given, is called with the buffer before the terminal
+starts, to show it: the terminal is born as large as the window it is in."
   (pcase-let* ((`(garzone ,agent ,directory) what)
                (`(agent ,command ,launch ,codec ,_)
                 (or (ponteggio-garzone--agent what)
@@ -403,17 +399,26 @@ be a server."
                      "Emacs is not a server, so the agent could not tell: M-x server-start")
                   (funcall launch command)))
                (token (format "%d-%s" (emacs-pid) (format-time-string "%s%N")))
-               ;; From a buffer with no environment of its own: there a binding is of
-               ;; the environment every buffer has, and the terminal's buffer sees it.
-               (buffer (with-temp-buffer
-                         (let ((default-directory (file-name-as-directory directory))
-                               (process-environment
-                                (append environment
-                                        (ponteggio-garzone--environment token directory))))
-                           (funcall ponteggio-garzone-terminal name arguments)))))
+               (environment (append environment
+                                    (ponteggio-garzone--environment token directory)))
+               (buffer (generate-new-buffer name)))
     (with-current-buffer buffer
-      (setq-local ponteggio-garzone-token token)
-      (ponteggio-pontata-mark what))
+      (setq-local default-directory (file-name-as-directory directory)))
+    (when show
+      (funcall show buffer))
+    ;; Where it is shown, or here: a terminal takes its size from the selected window, once,
+    ;; as it starts, and what the window does to it before it runs is lost.
+    (with-selected-window (or (get-buffer-window buffer) (selected-window))
+      (with-current-buffer buffer
+        (condition-case failure
+            ;; A new buffer has no environment of its own: the binding is of the one every
+            ;; buffer has, and the terminal finds it.
+            (let ((process-environment environment))
+              (funcall ponteggio-garzone-terminal arguments))
+          (error (kill-buffer buffer)
+                 (signal (car failure) (cdr failure))))
+        (setq-local ponteggio-garzone-token token)
+        (ponteggio-pontata-mark what)))
     (ponteggio-state-set buffer (ponteggio-state-idle))
     buffer))
 
@@ -431,8 +436,7 @@ with a prefix argument it asks which agent too."
   (let* ((directory (expand-file-name directory))
          (agent (or agent ponteggio-garzone-agent))
          (name (format "%s: %s" agent (file-name-nondirectory (directory-file-name directory)))))
-    (with-current-buffer (ponteggio-garzone-open name (ponteggio-what-garzone agent directory))
-      (ponteggio-go (current-buffer)))))
+    (ponteggio-garzone-open name (ponteggio-what-garzone agent directory) #'ponteggio-go)))
 
 (defun ponteggio-terminal--here ()
   "The directory whose terminal one means: the project one is in, or where one is."
@@ -507,8 +511,8 @@ session: the agent takes it up again, in the buffer it was in."
     ((and `(garzone . ,_) what)
      (let ((old (current-buffer))
            (name (buffer-name)))
-       (with-current-buffer (ponteggio-garzone-open name what)
-         (ponteggio-go (current-buffer))
+       ;; In the window of the old one, as it was.
+       (with-current-buffer (ponteggio-garzone-open name what #'switch-to-buffer)
          (kill-buffer old)
          (rename-buffer name))))
     (_ (user-error "No agent to start again here"))))
