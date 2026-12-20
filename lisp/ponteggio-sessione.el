@@ -842,19 +842,28 @@ that changes the world, in others for nothing."
 
 (defun ponteggio-sessione--in-mode (buffer id then)
   "Have the agent of the session in BUFFER in its mode ID, and then call THEN.
-A nil ID is the mode it is in.  If the agent cannot be in ID, THEN is not
-called, and a note says why."
-  (if (or (null id) (equal id (buffer-local-value 'ponteggio-sessione-current-mode buffer)))
-      (funcall then)
-    (acp-send-request
-     :client (with-current-buffer buffer (ponteggio-sessione--client))
-     :request (acp-make-session-set-mode-request
-               :session-id (nth 3 (buffer-local-value 'ponteggio-buffer-what buffer))
-               :mode-id id)
-     :on-success (lambda (_)
-                   (ponteggio-sessione-event buffer (ponteggio-told-mode id))
-                   (funcall then))
-     :on-failure (ponteggio-sessione--failed buffer))))
+A nil ID is the mode it is in.  If the agent cannot be in ID, or puts itself
+in another, THEN is not called, and a note says why."
+  (let ((before (buffer-local-value 'ponteggio-sessione-current-mode buffer)))
+    (if (or (null id) (equal id before))
+        (funcall then)
+      (acp-send-request
+       :client (with-current-buffer buffer (ponteggio-sessione--client))
+       :request (acp-make-session-set-mode-request
+                 :session-id (nth 3 (buffer-local-value 'ponteggio-buffer-what buffer))
+                 :mode-id id)
+       :on-success
+       (lambda (_)
+         (when (buffer-live-p buffer)
+           ;; An agent may take another mode than ID, as Claude's adapter takes acceptEdits
+           ;; for auto on a model without it: it says so before it answers.
+           (pcase (buffer-local-value 'ponteggio-sessione-current-mode buffer)
+             ((pred (equal id)) (funcall then))
+             ((pred (equal before)) (ponteggio-sessione-event buffer (ponteggio-told-mode id))
+              (funcall then))
+             (other (ponteggio-sessione-event
+                     buffer (ponteggio-told-note (format "the agent took %s, not %s" other id)))))))
+       :on-failure (ponteggio-sessione--failed buffer)))))
 
 (defun ponteggio-sessione-yes ()
   "Give the agent of the session one is on the leave it asks, for this once."

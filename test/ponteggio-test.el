@@ -1506,6 +1506,19 @@ never a terminal, which would run what it is sent."
                                    t))
                     (should (equal (funcall mode other) "auto"))
                     (should-not (string-search "> write" (funcall text other))))
+                  ;; The agent takes another mode than the one asked: it is that, and not told.
+                  (with-current-buffer parent (setq-local ponteggio-sessione-current-mode "edits"))
+                  (let ((other (car (split-string (funcall call "open-agent"
+                                                           `((where . ,name) (message . "write a.txt")))
+                                                  " is open"))))
+                    (setq opened (cons other opened))
+                    (should (equal (ponteggio-test--until
+                                    (lambda () (and (string-search "took default, not edits"
+                                                                   (funcall text other))
+                                                    t)))
+                                   t))
+                    (should (equal (funcall mode other) "default"))
+                    (should-not (string-search "> write" (funcall text other))))
                   ;; Nor does it tell one that is in another mode than it is.
                   (should (string-search "in another mode"
                                          (funcall call "tell" `((agent . ,agent) (message . "more")))))
