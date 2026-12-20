@@ -1,0 +1,88 @@
+#+title: Ricette per le viste
+#+subtitle: Modi di disporre i buffer, descritti e non prescritti
+
+Ponteggio produce buffer, e come disporli è di Emacs. Questo capitolo
+raccoglie alcuni modi di farlo: ricette da copiare nel tuo Emacs, da
+leggere e da cambiare. Ponteggio non le conosce e non ne dipende.
+
+Una ricetta non è un modello protetto. Usa ciò che Emacs ha già, e se fa
+dei gesti li fa una volta: poi lo schermo è di nuovo tuo e di Emacs, e
+se chiudi una finestra o cambi un buffer niente se ne accorge. Non c'è
+niente da difendere perché non c'è niente da tenere: la rilanci, e la
+disposizione torna.
+
+Il prefisso =my-= è l'abitudine per le funzioni che uno tiene nella
+propria configurazione: sono tue, non di Ponteggio. Di Ponteggio usano
+solo ciò che un agente dice di sé: che è un agente (la categoria
+=ponteggio=) e il suo spazio (=ponteggio-space-of=).
+
+* Un tab per spazio
+
+Come in tmux una window per sessione: ogni agente compare nel tab col
+nome del suo spazio. Se il tab c'è, Emacs ci passa; se non c'è, lo apre.
+Sei nel tab di =web=, l'agente di =api= ti aspetta, =C-c p n=: sei nel
+tab di =api=, e quello di =web= resta com'era.
+
+#+begin_src emacs-lisp
+(defun my-tab-of-space (buffer _alist)
+  "The name of the space of BUFFER, for the tab where it goes."
+  (ponteggio-space-name (ponteggio-space-of buffer)))
+
+(add-to-list 'display-buffer-alist
+             '((category . ponteggio)
+               (display-buffer-in-tab)
+               (tab-name . my-tab-of-space)))
+#+end_src
+
+=display-buffer-in-tab= e il nome del tab dato da una funzione sono di
+Emacs. I tuoi file li apri nel tab che vuoi, come sempre.
+
+* Lavoro qui
+
+Un comando per quando ti metti a lavorare in una cartella: il suo tab,
+un suo file a sinistra, il suo agente a destra.
+
+1. Va al tab col nome della cartella, o lo apre (=C-x t RET=).
+2. Se lì non lavora un agente, ne fa partire uno (=C-c p g=).
+3. Lascia una finestra sola (=C-x 1=), con il file di lì usato per
+   ultimo, o la cartella se non ne hai aperti (=C-x b=).
+4. Divide a destra (=C-x 3=) e lì mostra l'agente.
+
+#+begin_src emacs-lisp
+(defun my-work-here (directory)
+  "Lavoro qui: in DIRECTORY il suo tab, un suo file a sinistra e il suo agente a destra.
+DIRECTORY è la cartella del buffer che hai davanti; col prefisso, la chiedo.
+Sono gesti che faresti a mano.  Se la disposizione si rompe, la rilanci."
+  (interactive (list (if current-prefix-arg (read-directory-name "Lavoro in: ") default-directory)))
+  (let* ((directory (file-name-as-directory (expand-file-name directory)))
+         (agent (lambda ()
+                  (seq-find (lambda (buffer) (equal (ponteggio-space-of buffer) directory))
+                            (buffer-list))))
+         (file (seq-find (lambda (buffer)
+                           (and (buffer-file-name buffer)
+                                (string-prefix-p directory (buffer-file-name buffer))))
+                         (buffer-list))))
+    ;; Il tab col nome della cartella: ci va, o lo apre.
+    (tab-bar-switch-to-tab (ponteggio-space-name directory))
+    ;; Se lì non lavora un agente, ne parte uno.
+    (unless (funcall agent)
+      (ponteggio-garzone directory))
+    ;; Un file di lì, l'ultimo usato, o la cartella; accanto, l'agente.
+    (delete-other-windows)
+    (switch-to-buffer (or file (dired-noselect directory)))
+    (set-window-buffer (split-window-right) (funcall agent))))
+
+(keymap-global-set "C-c w" #'my-work-here)
+#+end_src
+
+=C-c w= dal file su cui sei: sei al lavoro nella sua cartella; con
+=C-u C-c w= scegli la cartella, per esempio la radice del progetto. Se
+poi la disposizione si rompe (un =C-x 1=, un buffer al posto di un
+altro), =C-c w= la rimette com'era. Un secondo agente non parte: quello
+che c'è viene riusato.
+
+Per cambiarla: un agente sotto invece che accanto è =split-window-below=;
+senza tab basta togliere la riga di =tab-bar-switch-to-tab=; l'agente di
+un altro tipo è un argomento di =ponteggio-garzone=.
+
+Il capitolo prima: [[file:07-tasti.org][tasti e opzioni]].

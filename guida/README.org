@@ -8,15 +8,20 @@ codice accanto a te.
 
 Ponteggio fa tre cose, e ognuna si usa senza le altre:
 
-- *separa*: ogni progetto ha il suo /spazio/, un tab di Emacs;
+- *separa*: ogni agente è del suo /spazio/, la cartella dove l'hai
+  aperto;
 - *apre il terminale*: quello del progetto, e gli manda una riga dal
   buffer in cui sei;
 - *fa lavorare gli agenti*: Claude Code in un terminale o in un buffer
   di Emacs, e ti dice chi di loro ti aspetta.
 
-Con un Emacs che resta acceso è ciò che di solito si chiede a tmux: una
-sessione per progetto, i pannelli, i terminali, staccarsi e
-riattaccarsi. Lo strumento è uno, ed è Emacs.
+Con un Emacs che resta acceso è ciò che di solito si chiede a tmux: i
+progetti, i pannelli, i terminali, staccarsi e riattaccarsi. Lo
+strumento è uno, ed è Emacs.
+
+Ponteggio lavora sotto, ma produce solo buffer: come disporli è di
+Emacs, e tuo. Se lo carichi e apri un file, è Emacs com'è sempre stato;
+Ponteggio comincia dove comincia un agente.
 
 * Il lavoro è nei buffer, le viste sono tue
 
@@ -27,9 +32,9 @@ Ponteggio lo segue.
 
 Come lo guardi è tuo: quante finestre, quali tab, chi a tutto schermo,
 chi da parte. Le viste le decidi tu, con i tasti di Emacs, e Ponteggio
-non le dispone e non le ricorda. Ciò che apre lo mostra accanto a ciò che
-stai guardando, come fa Emacs con ciò che un comando produce; da lì in
-poi lo schermo è tuo.
+non le dispone e non le ricorda. Decide quale buffer, mai dove: ciò che
+apre lo mostra dove sei, come =find-file= fa con un file; da lì in poi lo
+schermo è tuo.
 
 Così le due cose non si pestano i piedi: niente di ciò che fai con le
 finestre può rompere Ponteggio, perché niente di Ponteggio sta in una
@@ -42,11 +47,12 @@ Un capitolo per cosa, nell'ordine in cui di solito si comincia:
 
 1. [[file:01-averlo.org][Averlo]]: installarlo, e le righe che lo accendono.
 2. [[file:02-finestre.org][Buffer, finestre e tab]]: che cosa vedi e come lo muovi, per chi viene da tmux.
-3. [[file:03-spazi.org][Gli spazi]]: un progetto, un tab.
+3. [[file:03-spazi.org][Gli spazi]]: dove lavora un agente.
 4. [[file:04-terminali.org][I terminali]]: il terminale del progetto, mandargli la riga, lavorarci dentro.
 5. [[file:05-agenti.org][Gli agenti]]: un agente in un terminale, chi ti aspetta, chiuderlo e rilanciarlo.
 6. [[file:06-sessioni.org][Le sessioni]]: un agente senza terminale, i permessi dal buffer.
 7. [[file:07-tasti.org][Tasti e opzioni]]: tutto in una pagina, per quando lo sai già.
+8. [[file:08-ricette.org][Ricette per le viste]]: modi di disporre i buffer, da copiare e cambiare.
 
 Se vieni da tmux, comincia dal secondo: è lì che le cose funzionano
 diversamente.
@@ -57,23 +63,22 @@ Chi vuole sapere perché è fatto così, con le firme e le leggi, legge il
 * In un minuto
 
 #+begin_example
-C-c p p   api          lo spazio del progetto api: un tab
-C-c p t                il suo terminale, accanto a ciò che guardi
+C-x p p   api          il progetto api, come sempre in Emacs
+C-c p t                il suo terminale, dove sei
 C-c p l                la riga su cui sei, mandata al terminale
-C-c p g                un agente accanto, nel suo terminale
+C-c p g                un agente dove sei, nel suo terminale
 C-c p n                il prossimo agente che ti aspetta, in qualunque spazio
 C-x t b  …  C-x t 0    un agente a tutto schermo, e indietro
 #+end_example
 
-Nella riga in basso:
+Nella riga in basso, quanti ti aspettano e dove:
 
 #+begin_example
-[shell: api | claude: api*] claude: docs · web!
+!1 web
 #+end_example
 
-Gli agenti e i terminali che vedi fra parentesi quadre, poi quelli che
-non si vedono, poi gli altri spazi dove qualcuno ti aspetta. =*= lavora,
-=!= aspetta te, =~= se n'è andato.
+Ogni agente dice come sta nella sua mode line: =*= lavora, =!= aspetta
+te, =~= se n'è andato.
 
 * Una giornata
 
@@ -81,20 +86,23 @@ La mattina Emacs è già acceso, come daemon: ti ci attacchi con
 =emacsclient -t -a ''= (o il comando che usi), e trovi tutto com'era
 ieri sera.
 
-1. =C-c p p=, il progetto =api=: si apre il suo tab, sulla sua cartella.
-   Apri un file come sempre (=C-x p f=).
-2. =C-c p t=: il terminale di =api= compare a destra, il file resta a
-   sinistra. Dal file di test, sulla riga =make test=, =C-c p l=: il
-   comando gira nel terminale, e tu resti nel file.
-3. =C-c p g=: Claude Code parte in =api=, in un terminale accanto.
-   =C-x o= passa da una finestra all'altra; =C-x += le fa larghe uguali.
-4. Gli scrivi, e mentre lavora (=*= nella riga) =C-c p p=, =web=: un
-   altro tab, un altro progetto, magari un altro agente.
-5. In basso compare =· api!=: l'agente di =api= ti aspetta. =C-c p n= ti
-   porta nel tab di =api=, su di lui. Rispondi, e torni a =web= con
-   =C-c p p= (o =C-x t o=).
+1. =C-x p p=, il progetto =api=, e un suo file: Emacs come sempre.
+2. =C-x 3=, =C-x o=, =C-c p t=: il terminale di =api= compare a destra,
+   dove sei, il file resta a sinistra. Dal file di test, sulla riga
+   =make test=, =C-c p l=: il comando gira nel terminale, e tu resti nel
+   file.
+3. =C-c p g=: Claude Code parte in =api=, dove sei. =C-x b= ti riporta a
+   ciò che c'era; =C-x o= passa da una finestra all'altra.
+4. Gli scrivi, e mentre lavora (=*= nella sua mode line) =C-x p p=,
+   =web=: un altro progetto, magari un altro agente.
+5. In basso compare =!1 api=: l'agente di =api= ti aspetta. =C-c p n= te
+   lo porta dove sei. Rispondi, e torni a =web= con =C-x b=.
 6. Vuoi leggerlo a tutto schermo: =C-x t b=, il suo nome. Quando hai
-   finito, =C-x t 0=, e il tab di =api= è come l'avevi lasciato.
+   finito, =C-x t 0=, e torni allo schermo di prima com'era.
+
+Se preferisci un tab per progetto, come in tmux una window per
+sessione, è una [[file:08-ricette.org][ricetta]]: due righe tue, e
+=C-c p n= ti porta nel tab del progetto di chi aspetta.
 7. Un agente che non serve più: =/exit= dentro, e il suo buffer resta con
    =~=; =C-x k= lo chiude.
 8. La sera chiudi il terminale da cui sei attaccato. Emacs resta acceso,

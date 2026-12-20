@@ -43,6 +43,48 @@ shell. =C-c p= è un esempio: va bene qualunque prefisso.
 passando da =emacsclient=. Un Emacs lanciato come daemon (=emacs
 --daemon=) è già un server.
 
+* Dove Emacs zoppica, e come si sistema
+
+Emacs non è fatto per tutto quello che gli si chiede qui. Dove zoppica
+lo diciamo, e diciamo come si sistema: con le cose che si usano già in
+Emacs, nella tua configurazione, non dentro Ponteggio.
+
+** L'ambiente
+
+In tmux ogni pane è una shell con il suo ambiente: entri nella cartella
+di un progetto, direnv carica il suo flake, e tutto ciò che lanci di lì
+ha i suoi strumenti. Emacs invece è un processo solo, acceso per
+giorni, con un ambiente solo: quello che aveva quando è partito.
+=emacsclient= non gli porta il suo. Così, di suo, un file aperto in
+Emacs ha gli strumenti della macchina, non del suo progetto, e il
+language server o una compilazione lanciati di lì trovano quelli
+sbagliati.
+
+Si sistema con [[https://github.com/purcell/envrc][envrc]], che usa direnv:
+quando apri un file cerca il =.envrc= risalendo e dà a quel buffer
+l'ambiente del suo flake. Da lì tutto ciò che parte da quel buffer ha
+gli strumenti giusti: la compilazione, la shell, il language server, gli
+agenti.
+
+#+begin_src emacs-lisp
+(envrc-global-mode)   ; dopo gli altri modi, come dice envrc
+#+end_src
+
+e in ogni progetto un =.envrc= con =use flake= (con nix-direnv, che lo
+tiene in cache). Con Nix: =epkgs.envrc= accanto a =epkgs.ponteggio=.
+
+Ponteggio non lo conosce: un agente ha l'ambiente che Emacs dà alla sua
+cartella. Con envrc è quello del suo flake, come per i file accanto;
+senza, quello della macchina, come per i file.
+
+** Le finestre
+
+Una disposizione di finestre in Emacs non ha memoria: =C-x 1= chiude le
+altre, non le nasconde, e qualunque comando le cambia. Ponteggio non
+prova a ricordarle. Lo zoom è un tab (capitolo 2), e una disposizione per
+progetto è una [[file:08-ricette.org][ricetta]] che rilanci quando si è
+rotta.
+
 * Provarlo senza installarlo
 
 #+begin_src sh

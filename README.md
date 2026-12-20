@@ -1,8 +1,9 @@
 # Ponteggio
 
 Agenti in Emacs, e tu che vedi chi lavora e chi ti aspetta: più agenti alla volta, ognuno nel suo
-terminale o nel suo buffer, in un tab per progetto. Dentro Emacs, anche da terminale; niente
-browser.
+terminale o nel suo buffer, ognuno del suo progetto. Dentro Emacs, anche da terminale; niente
+browser. Ponteggio lavora sotto e produce solo buffer: come disporli è di Emacs. Se lo carichi e
+apri un file, è Emacs com'è sempre stato.
 
 Il ponteggio sta davanti alla parete: regge chi lavora, e a lavoro finito si smonta. Una
 *pontata* è la fascia d'affresco dipinta da un suo piano.
@@ -14,9 +15,9 @@ cos'è, chi ci lavora e come sta, di quale progetto è, se ti aspetta. È lì ch
 lì che Ponteggio lo segue.
 
 Come lo guardi è tuo: quante finestre, quali tab, chi a tutto schermo, chi da parte. Le viste le
-decidi tu, con i tasti di Emacs, e Ponteggio non le dispone e non le ricorda. Ciò che apre lo
-mostra accanto a ciò che stai guardando, come fa Emacs con ciò che un comando produce; da lì in poi
-lo schermo è tuo.
+decidi tu, con i tasti di Emacs, e Ponteggio non le dispone e non le ricorda. Decide quale buffer,
+mai dove: ciò che apre lo mostra dove sei, come `find-file` fa con un file; da lì in poi lo schermo
+è tuo.
 
 Così le due cose non si pestano i piedi: niente di ciò che fai con le finestre può rompere
 Ponteggio, perché niente di Ponteggio sta in una finestra; e niente di Ponteggio ti cambia lo
@@ -30,7 +31,7 @@ schermo alle spalle.
 (ponteggio-garzone-step '(working) '(permission "Bash"))   ; ⇒ (waiting "Bash")
 
 ;; Ciò che un comando sa del frame è un valore, letto in un punto solo.
-(ponteggio-pontata-line (ponteggio-pontata-read))           ; ⇒ "[claude: api*] shell: api · web!"
+(ponteggio-pontata-line (ponteggio-pontata-read))           ; ⇒ "!1 web": chi ti aspetta, e dove
 ```
 
 ## L'idea
@@ -51,7 +52,7 @@ con le firme, le leggi, i gradi e i limiti, è in [docs/design.org](docs/design.
 ```elisp
 (require 'ponteggio)
 (keymap-set ponteggio-mode-map "C-c p" ponteggio-command-map)
-(ponteggio-mode 1)        ; chi lavora, nella mode line: [claude: api*] shell: api · web!
+(ponteggio-mode 1)        ; chi ti aspetta, nella mode line: !1 web
 ```
 
 I tasti stanno nella mappa del modo, non in quella globale: così si sentono anche dentro un
@@ -59,22 +60,21 @@ terminale, dove gli altri tasti vanno a chi ci lavora.
 
 | Tasto     | Comando             | Che cosa fa                                                           |
 |-----------|---------------------|-----------------------------------------------------------------------|
-| `C-c p p` | `ponteggio-space` | va allo spazio di un progetto, un tab, e lo apre se non c'è |
-| `C-c p t` | `ponteggio-terminal` | va al terminale del progetto, e lo apre accanto se non c'è; col prefisso, un altro |
+| `C-c p t` | `ponteggio-terminal` | va al terminale del progetto, e lo apre dove sei se non c'è; col prefisso, un altro |
 | `C-c p l` | `ponteggio-send` | manda la riga, o la regione, al terminale del progetto; col prefisso chiede a quale garzone |
-| `C-c p g` | `ponteggio-garzone` | apre accanto un terminale con l'agente in una cartella, e ci va; col prefisso chiede quale agente |
-| `C-c p S` | `ponteggio-sessione` | apre accanto una sessione: l'agente senza terminale, in un buffer che si legge |
+| `C-c p g` | `ponteggio-garzone` | apre dove sei un terminale con l'agente in una cartella; col prefisso chiede quale agente |
+| `C-c p S` | `ponteggio-sessione` | apre dove sei una sessione: l'agente senza terminale, in un buffer che si legge |
 | `C-c p G` | `ponteggio-garzone-again` | rilancia l'agente del buffer, quando è uscito; una sessione riprende |
 | `C-c p n` | `ponteggio-next`    | va al prossimo agente che ti aspetta, in qualunque spazio              |
 | `C-c p s` | `ponteggio-show`    | va a un agente dello spazio: prima propone quelli che non si vedono   |
 
-Ciò che si apre compare in una finestra accanto, come una compilazione o un aiuto; ciò a cui si va
-compare come quando si va a un buffer, nella finestra che lo mostra o in quella in cui sei.
+Ponteggio decide quale buffer, mai dove: tutto compare come con `C-x b`, nella finestra che lo
+mostra o in quella in cui sei, anche ciò che si apre, come un file con `find-file`.
 `display-buffer-alist` dice altrimenti, come per ogni buffer.
 
-Nella riga ogni nome ha il segno del suo stato: `*` lavora, `!` aspetta te, `~` se n'è andato,
-niente se è fermo. Fra parentesi quadre gli agenti che vedi, poi gli altri dello spazio, poi gli
-altri spazi dove qualcuno aspetta.
+La riga dice quanti ti aspettano e in quali spazi (`!2 api web`), e niente se nessuno aspetta.
+Come sta ogni agente lo dice lui, nella sua mode line: `Agent` e il segno, `*` lavora, `!` aspetta
+te, `~` se n'è andato, niente se è fermo.
 
 ## Senza agenti
 
@@ -83,8 +83,8 @@ non racconta niente e a cui non si dà niente: un suo garzone è un terminale ne
 progetto, che non aspetta mai. `C-c p t` ci va, e lo apre se non c'è.
 
 Con un Emacs che resta acceso (`emacs --daemon`) e a cui ci si attacca (`emacsclient -t -a ''`) è
-ciò che di solito si chiede a tmux: un tab per progetto, le finestre come pane, i terminali, e
-chiudere il terminale stacca soltanto. Lo zoom di un pane è un tab con il solo buffer (`C-x t b`,
+ciò che di solito si chiede a tmux: i progetti, le finestre come pane, i terminali, e chiudere il
+terminale stacca soltanto. Lo zoom di un pane è un tab con il solo buffer (`C-x t b`,
 poi `C-x t 0`). Un terminale aperto da qui sa dov'è il suo Emacs, se è un server:
 `EDITOR=emacsclient` apre il file nel frame, non un Emacs dentro il terminale.
 
@@ -94,10 +94,10 @@ Ogni programma che si vuole in un terminale è un agente così:
 (push (cons 'top (ponteggio-agent '("htop") #'ponteggio-agent-plain-launch nil)) ponteggio-agents)
 ```
 
-Un progetto è uno spazio, come in tmux una window. `C-c p p` chiede quale progetto e va al suo
-tab, o lo apre sulla sua cartella. Un agente è dello spazio in cui lo apri. La riga mostra quelli
-dello spazio in cui sei, e nomina gli altri dove qualcuno aspetta (`[api] · web!`); `C-c p n` ti
-porta là. Senza tab niente cambia: c'è un posto solo.
+Ogni agente dice di sé dove lavora, il suo spazio: la cartella dove l'hai aperto, fissata quando si
+apre. I suoi strumenti sono quelli che Emacs dà a quella cartella: con envrc, quelli del flake. I file non hanno spazio: sono di Emacs, e li apri come sempre. `C-c p n`
+ti porta a chi aspetta, in qualunque spazio, dove sei. Un tab per spazio è una
+[ricetta](guida/08-ricette.org), non un comportamento.
 
 `C-c p l` manda al terminale del progetto la riga su cui sei, o la regione, come se la scrivessi
 lì, e tu resti dove sei. Col prefisso chiede a quale garzone: una riga mandata a un agente è un
@@ -111,7 +111,7 @@ Ponteggio esegue `claude`, non lo sostituisce: il ciclo resta quello di Claude C
 l'abbonamento (Pro, Max) funziona come in un terminale qualunque, perché è un terminale qualunque.
 
 1. Emacs dev'essere un server: `emacs --daemon`, o `M-x server-start`.
-2. `C-c p g`, e una cartella: lì parte `claude`, in un terminale accanto. Un altro progetto, un
+2. `C-c p g`, e una cartella: lì parte `claude`, in un terminale, dove sei. Un altro progetto, un
    altro garzone.
 3. Quando uno chiede un permesso, Emacs lo dice e nella riga compare `!`. `C-c p n` ti ci porta,
    anche se nessuna finestra lo mostra. Se il solo che aspetta è quello su cui stai, lo dice e non
@@ -188,10 +188,12 @@ buffer quando l'agente è uscito.
 
 **Gli obiettivi e gli strumenti.** Con `o` si dà un obiettivo alla sessione, e la riga in cima al
 buffer dice quali sono e quali raggiunti. Ogni sessione riceve degli strumenti di Ponteggio, in
-MCP: `spaces`, i progetti, `open-space`, che apre lo spazio di un progetto, e `goals` e
-`goal-reached`, con cui l'agente legge gli obiettivi e dice quando uno è raggiunto (è la sua
-parola: `d` mostra che cosa ha fatto). Così un agente può guardare le tue issue, chiederti su quale
-lavorare e aprirti lo spazio: basta chiederglielo. Serve che Emacs sia un server, e il pacchetto
+MCP, che sono i tuoi gesti: `projects`, i progetti che Emacs conosce, `open-agent`, che apre un
+agente come lui, nella sua modalità, in un progetto e gli dice che cosa fare, `tell`, che dice altro a
+un agente come lui, e `goals` e `goal-reached`, con cui l'agente legge gli obiettivi e dice
+quando uno è raggiunto (è la sua parola: `d` mostra che cosa ha fatto). Così un agente può guardare
+le tue issue e chiederti su quale lavorare: basta chiederglielo. Attraverso Ponteggio un agente non
+ha più permessi di quanti ne abbia da solo: non scrive nei terminali, e chi apre è come lui. Serve che Emacs sia un server, e il pacchetto
 [`mcp-server-lib`](https://github.com/laurynas-biveinis/mcp-server-lib.el).
 
 ## Da sapere

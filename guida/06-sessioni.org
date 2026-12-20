@@ -9,7 +9,7 @@ gli si parla in [[https://agentclientprotocol.com][ACP]], il protocollo con
 cui gli agenti parlano agli editor, e il buffer è di Emacs. Ci cerchi (=C-s=),
 ti muovi, copi, come in ogni altro buffer.
 
-| =C-c p S=     | apre una sessione in una cartella, accanto, e ci va |
+| =C-c p S=     | apre una sessione in una cartella, dove sei, e ci va |
 | =C-u C-c p S= | chiede anche quale agente                                  |
 
 La sessione c'è per Claude Code, con il suo adattatore
@@ -20,7 +20,7 @@ l'abbonamento), e per Qwen Code, con =qwen --acp=.
 
 Nel buffer della sessione:
 
-| =RET=      | scrivi all'agente, in un buffer sotto la sessione  |
+| =RET=      | scrivi all'agente, in un buffer dove Emacs lo mette, come il messaggio di un commit |
 | =s=        | gli dici una riga, nel minibuffer                   |
 | =y=        | gli dai il permesso che chiede, per questa volta    |
 | =a=        | glielo dai sempre, se l'agente lo offre             |
@@ -109,19 +109,20 @@ sbagliarsi, e la revisione (=d=) è lì per guardare che cosa ha fatto
 davvero. Gli obiettivi stanno nel buffer della sessione: restano se
 l'agente riparte, non se chiudi il buffer.
 
-* Gli strumenti: l'agente che apre gli spazi
+* Gli strumenti
 
 Un agente in una sessione può lavorare su Ponteggio stesso. Lo saluti,
-guarda le issue che hai aperte, ti chiede su quale lavorare, e apre lui
-lo spazio del progetto. Non è una funzione di Ponteggio: è un messaggio
-all'agente, o le istruzioni che ha già (=CLAUDE.md=, una skill), e si
-personalizza scrivendo, non programmando. Le issue le legge da sé.
+guarda le issue che hai aperte, ti chiede su quale lavorare. Non è una
+funzione di Ponteggio: è un messaggio all'agente, o le istruzioni che ha
+già (=CLAUDE.md=, una skill), e si personalizza scrivendo, non
+programmando. Le issue le legge da sé.
 
 Da Ponteggio gli servono solo degli strumenti, e ogni sessione li riceve
 quando comincia, in MCP:
 
-| =spaces=     | i progetti su cui puoi lavorare, quelli che Emacs conosce |
-| =open-space= | apre lo spazio di un progetto, il suo tab, e ci va        |
+| =projects=   | i progetti su cui puoi lavorare, quelli che Emacs conosce |
+| =open-agent= | apre un agente come lui, nella sua modalità, in un progetto o una cartella, e gli dice che cosa fare |
+| =tell=       | dice qualcosa di più a un agente aperto come lui          |
 | =goals=      | gli obiettivi di questa sessione                          |
 | =goal-reached= | dice che un obiettivo è raggiunto                       |
 
@@ -130,9 +131,38 @@ passano per =emacsclient=. Se non lo è, la sessione lavora senza.
 Usarli è una richiesta come le altre: se l'agente chiede il permesso,
 lo chiede nel buffer.
 
-Per spostarsi fra gli spazi: =C-x t RET= va al tab che scegli per nome,
-=C-x t o= e =C-x t O= al dopo e al prima, =C-c p p= allo spazio di un
-progetto.
+Gli strumenti sono i tuoi gesti, e niente di più. =open-agent= è ciò che
+fai con =C-c p S= e scrivendogli; =tell= è scrivere a un agente. Un agente aperto così è un buffer che
+non compare da nessuna parte: non ti cambia lo schermo. Se ha bisogno di
+te te lo dice lui, come ogni altro, e la riga lo nomina; l'agente che
+l'ha aperto non risponde per te. Così un agente in alto, nel flake della
+macchina, può dividere il lavoro fra agenti nei progetti, che lavorano
+con i loro strumenti.
+
+* Un agente non può più di quanto può
+
+Attraverso Ponteggio un agente non ha più permessi di quanti ne abbia da
+solo. I permessi sono tuoi: un agente può passarne una parte, non
+allargarli. Ciò che un agente può fare lo dicono l'agente che è (Claude,
+Qwen) e la modalità in cui è (=m=): in una chiede prima di cambiare
+qualcosa, in un'altra no. Ne vengono tre regole.
+
+- *Si parla a chi può dire di no.* =tell= scrive agli agenti, che
+  valutano e, se serve, ti chiedono. Un terminale non è un agente: ciò
+  che riceve lo esegue. Per eseguire comandi un agente ha già il suo,
+  con i suoi permessi; scrivere nel tuo sarebbe passare accanto.
+- *Chi nasce da un agente è come lui.* =open-agent= apre lo stesso
+  agente, e prima di dirgli qualcosa lo mette nella modalità di chi lo
+  apre. Se l'hai messo in =default=, anche il figlio chiede; se l'hai
+  lasciato in =auto=, il figlio è in =auto=, come hai voluto. Se il
+  figlio non può stare in quella modalità, si apre ma non gli si dice
+  niente, e una nota nel suo buffer lo dice.
+- *Si dice solo a chi è come te.* =tell= scrive a un agente dello stesso
+  tipo e nella stessa modalità di chi scrive. A uno che hai messo in
+  un'altra modalità parli tu.
+
+Le risposte ai permessi restano tue: nessuno strumento risponde al posto
+tuo.
 
 * Che cosa non c'è
 

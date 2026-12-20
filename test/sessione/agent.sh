@@ -21,6 +21,10 @@ while read -r line; do
       say '{"jsonrpc":"2.0","id":'"$id"',"result":{"sessionId":"s-1","modes":{"currentModeId":"auto","availableModes":[{"id":"auto","name":"Auto"},{"id":"default","name":"Default"}]}}}' ;;
     *'"method":"session/set_mode"'*'"modeId":"default"'*)
       say '{"jsonrpc":"2.0","id":'"$id"',"result":{}}' ;;
+    # As Claude's adapter does for auto on a model without it: another mode, said before the answer.
+    *'"method":"session/set_mode"'*'"modeId":"edits"'*)
+      update '{"sessionUpdate":"current_mode_update","currentModeId":"default"}'
+      say '{"jsonrpc":"2.0","id":'"$id"',"result":{}}' ;;
     *'"method":"session/set_mode"'*)
       say '{"jsonrpc":"2.0","id":'"$id"',"error":{"code":-32602,"message":"No such mode"}}' ;;
     *'"method":"session/load"'*'"sessionId":"s-1"'*)

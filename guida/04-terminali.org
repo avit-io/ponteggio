@@ -6,7 +6,7 @@
 | =C-c p t=     | va al terminale del progetto in cui sei, e lo apre se non c'è |
 | =C-u C-c p t= | ne apre un altro                                                |
 
-Si apre accanto a ciò che guardi: una shell nella cartella del progetto,
+Si apre dove sei, come un file: una shell nella cartella del progetto,
 con l'ambiente che Emacs dà a quella cartella (con envrc, il devShell
 del suo =.envrc=). Non ha segno nella riga e non ti aspetta mai: dentro
 non c'è nessun agente.
@@ -66,7 +66,7 @@ a tmux:
 | la sessione che sopravvive | =emacs --daemon=                                    |
 | attaccarsi                 | =emacsclient -t -a ''= (lo avvia se non c'è)         |
 | staccarsi                  | chiudere il terminale, o =C-x 5 0=                  |
-| una window per progetto    | uno spazio, un tab: =C-c p p=                       |
+| una window per progetto    | un progetto: =C-x p p=; un tab, se lo vuoi (cap. 8) |
 | i pane                     | le finestre: =C-x 3=, =C-x 2=, =C-x o=, =C-x 0=      |
 | lo zoom (=prefix z=)       | un tab con il solo buffer: =C-x t b=, poi =C-x t 0= |
 | una shell nel pane         | =C-c p t=                                           |

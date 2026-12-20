@@ -7,7 +7,7 @@ Un /garzone/ è un terminale dove lavora un agente: Claude Code, Qwen
 Code, o un altro. Ponteggio lo lancia e non lo sostituisce: l'agente è
 quello di sempre, entra con il tuo account, e il terminale è suo.
 
-| =C-c p g=     | apre un garzone in una cartella, accanto a ciò che guardi, e ci va |
+| =C-c p g=     | apre un garzone in una cartella, dove sei, e ci va |
 | =C-u C-c p g= | chiede anche quale agente                                          |
 | =C-c p G=     | lo rilancia, quando è uscito                                        |
 
@@ -26,13 +26,18 @@ Quando lancia l'agente, Ponteggio gli dà degli /hook/: a ogni evento
 finito) l'agente lo racconta a Emacs. Da lì viene il segno nella riga:
 
 #+begin_example
-[claude: api* | claude: web!] shell: api
+!1 api
 #+end_example
 
-Quando un garzone comincia ad aspettarti, Emacs lo dice. =C-c p n= ti
+La riga dice quanti ti aspettano e dove (=!1 api=); il buffer
+dell'agente dice come sta, nella sua mode line, come ogni modo dice ciò
+che è: =Agent= e il segno, per esempio =(Term: char run Agent!)=.
+
+Quando un garzone comincia ad aspettarti, Emacs lo dice nell'echo area,
+con ciò che chiede. =C-c p n= ti
 porta al prossimo che aspetta: se una finestra lo mostra va lì, se no lo
-mostra in quella in cui sei; se è in un altro spazio va prima là. Le
-altre finestre restano come sono.
+mostra in quella in cui sei, anche se è di un altro progetto. Le altre
+finestre restano come sono.
 
 Perché funzioni, Emacs dev'essere un server: =M-x server-start=, o un
 daemon. Gli hook glieli dà Ponteggio al lancio, con =--settings=: nei
@@ -42,6 +47,19 @@ hook ci sono ancora, accanto a questi.
 
 Dopo il tuo sì a un permesso, il garzone resta =!= finché lo strumento
 non ha finito: l'agente dice quando chiede, non quando riceve.
+
+Il messaggio e la riga sono due che ascoltano il buffer: quando lo stato
+di un agente cambia, Ponteggio chiama le funzioni di
+=ponteggio-state-functions=, con il buffer, lo stato di prima e quello
+dopo. Chi vuole una notifica del sistema ne aggiunge una:
+
+#+begin_src emacs-lisp
+(require 'notifications)
+(add-hook 'ponteggio-state-functions
+          (lambda (buffer before after)
+            (when (and (eq (car after) 'waiting) (not (eq (car before) 'waiting)))
+              (notifications-notify :title (buffer-name buffer) :body "ti aspetta"))))
+#+end_src
 
 * Chiuderlo, rilanciarlo
 

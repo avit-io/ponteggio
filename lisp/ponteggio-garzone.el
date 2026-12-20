@@ -190,14 +190,11 @@ An agent without a codec tells nothing: nobody reads what is handed for it."
     (_ (sinopia-err "No codec reads what this agent tells"))))
 
 (defun ponteggio-garzone--advance (buffer event)
-  "Move the garzone in BUFFER by EVENT; when it begins to wait, it is said."
-  (let* ((before (buffer-local-value 'ponteggio-buffer-state buffer))
-         (after (ponteggio-garzone-step (or before (ponteggio-state-idle)) event)))
-    (with-current-buffer buffer
-      (setq-local ponteggio-buffer-state after))
-    (when (and (eq (car after) 'waiting) (not (eq (car before) 'waiting)))
-      (message "%s waits for you" (buffer-name buffer)))
-    (force-mode-line-update t)))
+  "Move the garzone in BUFFER by EVENT; the buffer tells it."
+  (ponteggio-state-set buffer (ponteggio-garzone-step
+                               (or (buffer-local-value 'ponteggio-buffer-state buffer)
+                                   (ponteggio-state-idle))
+                               event)))
 
 (defun ponteggio-garzone-event (token payload)
   "Take an event from the garzone that says TOKEN: PAYLOAD is its JSON, in base64.
@@ -287,14 +284,14 @@ Emacs; nothing is written in the files of Qwen Code."
                                        ;; plan to tell, and it tells its helpers.
                                        (ponteggio-session
                                         '("claude-agent-acp")
-                                        '(ready said reply use result note ask answered done end
+                                        '(ready mode said reply use result note ask answered done end
                                                 change helper aside helped goal reached))))
         (cons 'qwen (ponteggio-agent '("qwen") #'ponteggio-agent-qwen-launch
                                      ponteggio-event-codec
                                      ;; Its helpers it does not say whose they are.
                                      (ponteggio-session
                                       '("qwen" "--acp")
-                                      '(ready said reply use result note ask answered done end
+                                      '(ready mode said reply use result note ask answered done end
                                               change plan goal reached))))
         ;; The agent that is not there: a shell, which tells nothing and is given nothing.
         (cons 'shell (ponteggio-agent (list shell-file-name) #'ponteggio-agent-plain-launch
@@ -416,13 +413,13 @@ be a server."
                            (funcall ponteggio-garzone-terminal name arguments)))))
     (with-current-buffer buffer
       (setq-local ponteggio-garzone-token token)
-      (setq-local ponteggio-buffer-what what)
-      (setq-local ponteggio-buffer-state (ponteggio-state-idle)))
+      (ponteggio-pontata-mark what))
+    (ponteggio-state-set buffer (ponteggio-state-idle))
     buffer))
 
 ;;;###autoload
 (defun ponteggio-garzone (directory &optional agent)
-  "Open a garzone in DIRECTORY: a terminal with AGENT, beside; go to it.
+  "Open a garzone in DIRECTORY: a terminal with AGENT; go to it.
 AGENT is a name of `ponteggio-agents', and `ponteggio-garzone-agent' when it is
 not said.  Interactively it asks where, and the project one is in is proposed;
 with a prefix argument it asks which agent too."
@@ -435,8 +432,7 @@ with a prefix argument it asks which agent too."
          (agent (or agent ponteggio-garzone-agent))
          (name (format "%s: %s" agent (file-name-nondirectory (directory-file-name directory)))))
     (with-current-buffer (ponteggio-garzone-open name (ponteggio-what-garzone agent directory))
-      (ponteggio-pontata-join)
-      (ponteggio-go-beside (current-buffer)))))
+      (ponteggio-go (current-buffer)))))
 
 (defun ponteggio-terminal--here ()
   "The directory whose terminal one means: the project one is in, or where one is."
@@ -510,13 +506,11 @@ session: the agent takes it up again, in the buffer it was in."
     (`(sessione . ,_) (ponteggio-sessione-run (current-buffer)))
     ((and `(garzone . ,_) what)
      (let ((old (current-buffer))
-           (name (buffer-name))
-           (space ponteggio-buffer-space))
+           (name (buffer-name)))
        (with-current-buffer (ponteggio-garzone-open name what)
          (ponteggio-go (current-buffer))
          (kill-buffer old)
-         (rename-buffer name)
-         (ponteggio-pontata-join space))))
+         (rename-buffer name))))
     (_ (user-error "No agent to start again here"))))
 
 (keymap-set ponteggio-command-map "g" #'ponteggio-garzone)
