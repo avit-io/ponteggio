@@ -206,9 +206,11 @@ the empty string."
 
 (defun ponteggio-go (buffer)
   "Be on BUFFER as Emacs goes to a buffer: where a window shows it, or here.
-Also one just opened, as `find-file' does.  `display-buffer-alist' says
-otherwise if one wants."
-  (pop-to-buffer buffer '((display-buffer-reuse-window display-buffer-same-window))))
+Also one just opened, as `find-file' does.  The buffer is of the category
+`ponteggio', so that `display-buffer-alist' can say otherwise for all the
+buffers of Ponteggio at once, as with (category . ponteggio)."
+  (pop-to-buffer buffer '((display-buffer-reuse-window display-buffer-same-window)
+                          (category . ponteggio))))
 
 (defun ponteggio--names-table (names)
   "A completion table of NAMES, names of buffers, which keeps them in their order.

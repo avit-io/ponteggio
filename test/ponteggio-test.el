@@ -117,6 +117,32 @@ shows a file, in the window one is in, and the other windows stay."
      (ponteggio-show "agent")
      (should (equal (ponteggio-test--windows) '("agent" "file"))))))
 
+(ert-deftest ponteggio-buffers-are-of-a-category ()
+  "What Ponteggio shows is of the category `ponteggio': a rule of the user says where."
+  (skip-unless (ponteggio-test--frame))
+  (let ((display-buffer-alist
+         (list (list (lambda (_name action) (eq (alist-get 'category (cdr action)) 'ponteggio))
+                     #'display-buffer-in-direction '(direction . below)))))
+    (ponteggio-test--on-frame
+     '("file" "agent")
+     (lambda ()
+       (switch-to-buffer "file")
+       (ponteggio-test--agent "agent" (ponteggio-state-idle))
+       (ponteggio-go (get-buffer "agent"))
+       ;; The rule comes first: the agent is below, and the file stays.
+       (should (equal (ponteggio-test--windows) '("file" "agent")))
+       (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "agent")))))
+  ;; As Emacs 30 says it, with the category itself as the condition.
+  (when (version<= "30" emacs-version)
+    (let ((display-buffer-alist '(((category . ponteggio) (display-buffer-in-direction)
+                                   (direction . below)))))
+      (ponteggio-test--on-frame
+       '("file" "agent")
+       (lambda ()
+         (switch-to-buffer "file")
+         (ponteggio-go (get-buffer "agent"))
+         (should (equal (ponteggio-test--windows) '("file" "agent"))))))))
+
 (ert-deftest ponteggio-names-are-completed-in-their-order ()
   "What `ponteggio-show' asks with: the names as they are given, and as buffers."
   (let ((table (ponteggio--names-table '("web" "api" "docs"))))
