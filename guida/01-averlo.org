@@ -38,14 +38,14 @@ Emacs 30.1 o più recente.
 (keymap-set ponteggio-mode-map "C-c p" ponteggio-command-map)
 (ponteggio-mode 1)
 (setopt ponteggio-garzone-terminal #'ponteggio-garzone-vterm)  ; se hai vterm
-(server-start)                                                 ; per gli agenti
+(server-start)                                                 ; per i garzoni
 #+end_src
 
 I tasti stanno nella mappa del modo, non in quella globale: è questo che
 li fa sentire anche dentro un terminale, dove gli altri tasti vanno alla
 shell. =C-c p= è un esempio: va bene qualunque prefisso.
 
-=server-start= serve agli agenti, che raccontano a Emacs come stanno
+=server-start= serve ai garzoni, che raccontano a Emacs come stanno
 passando da =emacsclient=. Un Emacs lanciato come daemon (=emacs
 --daemon=) è già un server.
 
@@ -69,8 +69,8 @@ sbagliati.
 Si sistema con [[https://github.com/purcell/envrc][envrc]], che usa direnv:
 quando apri un file cerca il =.envrc= risalendo e dà a quel buffer
 l'ambiente del suo flake. Da lì tutto ciò che parte da quel buffer ha
-gli strumenti giusti: la compilazione, la shell, il language server, gli
-agenti.
+gli strumenti giusti: la compilazione, la shell, il language server, i
+garzoni.
 
 #+begin_src emacs-lisp
 (envrc-global-mode)   ; dopo gli altri modi, come dice envrc
@@ -79,7 +79,7 @@ agenti.
 e in ogni progetto un =.envrc= con =use flake= (con nix-direnv, che lo
 tiene in cache). Con Nix: =epkgs.envrc= accanto a =epkgs.ponteggio=.
 
-Ponteggio non lo conosce: un agente ha l'ambiente che Emacs dà alla sua
+Ponteggio non lo conosce: un garzone ha l'ambiente che Emacs dà alla sua
 cartella. Con envrc è quello del suo flake, come per i file accanto;
 senza, quello della macchina, come per i file.
 

@@ -13,14 +13,15 @@ disposizione torna.
 
 Il prefisso =my-= è l'abitudine per le funzioni che uno tiene nella
 propria configurazione: sono tue, non di Ponteggio. Di Ponteggio usano
-solo ciò che un agente dice di sé: che è un agente (la categoria
-=ponteggio=) e il suo spazio (=ponteggio-space-of=).
+solo ciò che un garzone dice di sé: che è un garzone (la categoria
+=ponteggio=) e il suo cantiere (=ponteggio-space-of=: il codice dice
+ancora «space»).
 
-* Un tab per spazio
+* Un tab per cantiere
 
-Come in tmux una window per sessione: ogni agente compare nel tab col
-nome del suo spazio. Se il tab c'è, Emacs ci passa; se non c'è, lo apre.
-Sei nel tab di =web=, l'agente di =api= ti aspetta, =C-c p n=: sei nel
+Come in tmux una window per sessione: ogni garzone compare nel tab col
+nome del suo cantiere. Se il tab c'è, Emacs ci passa; se non c'è, lo
+apre. Sei nel tab di =web=, il garzone di =api= ti aspetta, =C-c p n=: sei nel
 tab di =api=, e quello di =web= resta com'era.
 
 #+begin_src emacs-lisp
@@ -40,21 +41,21 @@ Emacs. I tuoi file li apri nel tab che vuoi, come sempre.
 * Lavoro qui
 
 Un comando per quando ti metti a lavorare in una cartella: il suo tab,
-un suo file a sinistra, il suo agente a destra.
+un suo file a sinistra, il suo garzone a destra.
 
 1. Va al tab col nome della cartella, o lo apre (=C-x t RET=).
 2. Lascia una finestra sola (=C-x 1=), con il file di lì usato per
    ultimo, o la cartella se non ne hai aperti (=C-x b=).
-3. Divide a destra (=C-x 3=) e lì mostra l'agente della cartella; se non
-   c'è, lo fa partire lì (=C-c p g=).
+3. Divide a destra (=C-x 3=) e lì mostra il garzone della cartella; se
+   non c'è, lo fa partire lì (=C-c p g=).
 
-L'agente parte nella finestra dove si vedrà, e non prima: un terminale
+Il garzone parte nella finestra dove si vedrà, e non prima: un terminale
 prende la sua larghezza quando parte, e spostato dopo in una finestra
 più stretta resterebbe largo quanto quella di prima.
 
 #+begin_src emacs-lisp
 (defun my-work-here (directory)
-  "Lavoro qui: in DIRECTORY il suo tab, un suo file a sinistra e il suo agente a destra.
+  "Lavoro qui: in DIRECTORY il suo tab, un suo file a sinistra e il suo garzone a destra.
 DIRECTORY è la cartella del buffer che hai davanti; col prefisso, la chiedo.
 Sono gesti che faresti a mano.  Se la disposizione si rompe, la rilanci."
   (interactive (list (if current-prefix-arg (read-directory-name "Lavoro in: ") default-directory)))
@@ -71,7 +72,7 @@ Sono gesti che faresti a mano.  Se la disposizione si rompe, la rilanci."
     ;; Un file di lì, l'ultimo usato, o la cartella.
     (delete-other-windows)
     (switch-to-buffer (or file (dired-noselect directory)))
-    ;; Accanto, l'agente: quello che c'è, o uno che parte lì, in quella finestra.
+    ;; Accanto, il garzone: quello che c'è, o uno che parte lì, in quella finestra.
     (with-selected-window (split-window-right)
       (let ((display-buffer-overriding-action '(display-buffer-same-window)))
         (if-let* ((buffer (funcall agent)))
@@ -84,11 +85,11 @@ Sono gesti che faresti a mano.  Se la disposizione si rompe, la rilanci."
 =C-c w= dal file su cui sei: sei al lavoro nella sua cartella; con
 =C-u C-c w= scegli la cartella, per esempio la radice del progetto. Se
 poi la disposizione si rompe (un =C-x 1=, un buffer al posto di un
-altro), =C-c w= la rimette com'era. Un secondo agente non parte: quello
+altro), =C-c w= la rimette com'era. Un secondo garzone non parte: quello
 che c'è viene riusato.
 
-Per cambiarla: un agente sotto invece che accanto è =split-window-below=;
-senza tab basta togliere la riga di =tab-bar-switch-to-tab=; l'agente di
-un altro tipo è un argomento di =ponteggio-garzone=.
+Per cambiarla: un garzone sotto invece che accanto è =split-window-below=;
+senza tab basta togliere la riga di =tab-bar-switch-to-tab=; un garzone
+di un altro agente è un argomento di =ponteggio-garzone=.
 
 Il capitolo prima: [[file:07-tasti.org][tasti e opzioni]].

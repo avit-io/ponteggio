@@ -9,7 +9,7 @@ lavorarci tutto il giorno, detto per chi viene da tmux.
 
 | in Emacs    | che cos'è                                     | in tmux             |
 |-------------+-----------------------------------------------+---------------------|
-| /buffer/    | il contenuto: un file, un terminale, un agente | il programma        |
+| /buffer/    | il contenuto: un file, un terminale, un garzone | il programma       |
 | /finestra/  | un riquadro dello schermo che mostra un buffer | il pane             |
 | /tab/       | uno schermo intero di finestre, con un nome    | la window           |
 | il daemon   | l'Emacs che resta acceso                      | la sessione         |
@@ -67,15 +67,15 @@ quella che usi.
 
 * Lo zoom
 
-Hai il file a sinistra e un agente a destra, e per un po' vuoi l'agente
-a tutto schermo:
+Hai il file a sinistra e un garzone a destra, e per un po' vuoi il
+garzone a tutto schermo:
 
-1. =C-x t b=, il nome dell'agente: un tab con solo lui, largo quanto lo
+1. =C-x t b=, il nome del garzone: un tab con solo lui, largo quanto lo
    schermo.
-2. Lavori lì. È lo stesso agente: nel tab di prima continua a vedersi,
+2. Lavori lì. È lo stesso garzone: nel tab di prima continua a vedersi,
    nel suo riquadro.
 3. =C-x t 0=: chiudi lo zoom. Sei di nuovo nel tab di prima, con il file
-   e l'agente come li avevi lasciati.
+   e il garzone come li avevi lasciati.
 
 Un terminale si adatta alla finestra che lo mostra: nello zoom è largo,
 tornato al progetto torna stretto, e l'agente si ridisegna.
@@ -84,12 +84,12 @@ tornato al progetto torna stretto, e l'agente si ridisegna.
 
 Ponteggio decide quale buffer, mai dove. Tutto ciò che mostra lo mostra
 come =C-x b=: se una finestra lo mostra vai lì, se no compare in quella in
-cui sei. Anche ciò che apre di nuovo (un agente, una sessione, un
-terminale), come =find-file= fa con un file. Le altre finestre non le
+cui sei. Anche ciò che apre di nuovo (un garzone, un terminale), come
+=find-file= fa con un file. Le altre finestre non le
 tocca; ciò che guardavi è a un =C-x b= di distanza.
 
-Se vuoi l'agente accanto al file, la finestra la fai tu: =C-x 3=, =C-x o=,
-e lì =C-c p g=.
+Se vuoi il garzone accanto al file, la finestra la fai tu: =C-x 3=,
+=C-x o=, e lì =C-c p g=. Intonaco lo fa da sé, con una regola qui sotto.
 
 Se lo vuoi sempre altrove, lo dice =display-buffer-alist=, come per ogni
 buffer di Emacs. Ciò che Ponteggio mostra è della categoria =ponteggio=,
@@ -105,21 +105,30 @@ basso:
 * La riga
 
 Con =ponteggio-mode= la riga in basso dice quanti ti aspettano, e in
-quali spazi:
+quali cantieri:
 
 #+begin_example
 !2 api web
 #+end_example
 
 Se nessuno ti aspetta non dice niente. Un file o un buffer qualunque non
-c'è mai: la riga è dell'attenzione.
+c'è mai: la riga è dell'attenzione. Deciso, non ancora fatto: dirà
+sempre tutti i garzoni, per cantiere, ognuno col suo stato, e un elenco
+li dirà per intero (capitolo 5, «Il colpo d'occhio»).
 
-Come sta ogni agente lo dice lui, nella sua mode line, dopo il modo:
+La riga è testo: Ponteggio la scrive dove i modi minori mettono ciò che
+vale per tutto Emacs (=global-mode-string=), e dove si vede lo decide la
+tua configurazione. Di serie è in fondo a ogni finestra, e in una
+finestra stretta si taglia; Emacs la sa mettere anche una volta sola, in
+alto, nella barra dei tab (=tab-bar-format-global=), come la barra di
+tmux.
+
+Come sta ogni garzone lo dice lui, nella sua mode line, dopo il modo:
 =Agent= e il segno del suo stato.
 
-| =*=    | lavora              |
-| =!=    | aspetta te          |
-| =~=    | se n'è andato       |
-| niente | è fermo             |
+| =*=    | lavora     |
+| =!=    | ti aspetta |
+| =~=    | è uscito   |
+| niente | è fermo    |
 
-Il capitolo dopo: [[file:03-spazi.org][gli spazi]].
+Il capitolo dopo: [[file:03-cantieri.org][i cantieri]].

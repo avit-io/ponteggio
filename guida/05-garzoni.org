@@ -1,0 +1,156 @@
+#+title: I garzoni
+#+subtitle: Aprirli, chi ti aspetta, chiuderli e rilanciarli; il canale terminale
+
+* Un garzone
+
+Un /garzone/ è un agente al lavoro: Claude Code, Qwen Code, o un altro,
+aperto da te nel suo cantiere, nel suo buffer. Ponteggio lo lancia e non
+lo sostituisce: l'agente è quello di sempre, ed entra con il tuo
+account.
+
+Gli parli in uno di due /canali/:
+
+- *terminale*: l'agente con la sua interfaccia, in un terminale. Hai
+  tutto ciò che l'agente ha, e i suoi permessi e la sua revisione li fa
+  lui, a modo suo. Ponteggio ne vede lo stato, non ciò che disegna;
+- *testo*: l'agente in un buffer di Emacs, che si legge, si cerca e si
+  copia come ogni testo; i permessi, la revisione e gli obiettivi sono
+  tasti di Emacs. È il [[file:06-testo.org][capitolo dopo]].
+
+È sempre un garzone: la riga, =C-c p n=, =C-c p s= e il rilancio valgono
+per l'uno e per l'altro.
+
+| =C-c p g=     | apre un garzone nel canale terminale, in una cartella, dove sei |
+| =C-c p S=     | apre un garzone nel canale testo, in una cartella, dove sei     |
+| =C-u= davanti | chiede anche quale agente                                       |
+| =C-c p G=     | lo rilancia, quando è uscito                                    |
+
+Senza dirgli altro l'agente è =claude=. Un altro progetto, un altro
+garzone; e nello stesso progetto quanti ne vuoi.
+
+Il garzone ha l'ambiente che Emacs dà a un buffer della sua cartella,
+da qualunque buffer lo apri: se usi envrc, quello del suo =.envrc=, cioè
+gli strumenti del devShell del progetto.
+
+* Chi ti aspetta
+
+Nel canale terminale, quando lancia l'agente, Ponteggio gli dà degli
+/hook/: a ogni evento (un tuo messaggio, uno strumento usato, un permesso
+chiesto, il turno finito) l'agente lo racconta a Emacs. Nel canale testo
+lo racconta il protocollo stesso. Da lì viene lo stato del garzone.
+
+Il buffer del garzone dice come sta, nella sua mode line, come ogni modo
+dice ciò che è: =Agent= e il segno, per esempio =(Term: char run
+Agent!)=.
+
+| =*=    | lavora     |
+| =!=    | ti aspetta |
+| =~=    | è uscito   |
+| niente | è fermo    |
+
+Quando un garzone comincia ad aspettarti, Emacs lo dice nell'echo area,
+con ciò che chiede. =C-c p n= ti porta al prossimo che aspetta: se una
+finestra lo mostra va lì, se no lo mostra in quella in cui sei, anche se
+è di un altro cantiere. Le altre finestre restano come sono.
+
+Perché funzioni, Emacs dev'essere un server: =M-x server-start=, o un
+daemon. Gli hook glieli dà Ponteggio al lancio, con =--settings=: nei
+file dell'agente non scrive niente, e raccontano solo i garzoni partiti
+da qui. La prima volta, =/hooks= dentro il garzone mostra che i tuoi
+hook ci sono ancora, accanto a questi.
+
+Dopo il tuo sì a un permesso, un garzone nel canale terminale resta =!=
+finché lo strumento non ha finito: l'agente dice quando chiede, non
+quando riceve.
+
+Il messaggio e la riga sono due che ascoltano il buffer: quando lo stato
+di un garzone cambia, Ponteggio chiama le funzioni di
+=ponteggio-state-functions=, con il buffer, lo stato di prima e quello
+dopo. Chi vuole una notifica del sistema ne aggiunge una:
+
+#+begin_src emacs-lisp
+(require 'notifications)
+(add-hook 'ponteggio-state-functions
+          (lambda (buffer before after)
+            (when (and (eq (car after) 'waiting) (not (eq (car before) 'waiting)))
+              (notifications-notify :title (buffer-name buffer) :body "ti aspetta"))))
+#+end_src
+
+* Il colpo d'occhio
+
+Con più garzoni aperti conta sapere, senza andarci, chi lavora, chi ha
+finito e chi ti aspetta.
+
+/Oggi/ la riga dice solo quanti ti aspettano e in quali cantieri, e
+niente se nessuno aspetta:
+
+#+begin_example
+!1 api
+#+end_example
+
+/Deciso, non ancora fatto/: la riga dirà sempre tutti i garzoni, per
+cantiere, ognuno col suo stato; ed =*Ponteggio*= sarà un elenco, un
+buffer come quello di =C-x C-b=, con un garzone per riga.
+
+#+begin_example
+api: claude* qwen!  ·  web: claude~
+#+end_example
+
+#+begin_example
+ Cantiere  Garzone       Stato       Chiede
+ api       claude: api   ! aspetta   Bash: rm -rf build/
+ api       qwen: api     * lavora
+ web       claude: web   ~ uscito
+#+end_example
+
+Nell'elenco =RET= va al garzone, =g= aggiorna, =q= chiude. Né la riga
+né l'elenco aprono finestre o tab: la riga è testo, dove la tua
+configurazione la mostra (in Intonaco, in alto); l'elenco è un buffer,
+che compare dove Emacs mette i buffer.
+
+* Chiuderlo, rilanciarlo
+
+| dentro, =/exit= | l'agente esce: il buffer resta, con =~=                       |
+| =C-c p G=       | lo rilancia lì, stesso agente e stessa cartella: nel canale terminale una conversazione nuova, nel canale testo la stessa |
+| =C-x k=         | chiude il buffer; se l'agente è vivo, Emacs chiede prima      |
+
+Chiudere la finestra (=C-x 0=, =C-x 1=) non chiude il garzone: lavora
+ancora, e se ti aspetta la riga lo dice. =C-c p s= o =C-x b= lo
+rimostrano.
+
+Per leggerlo a tutto schermo: =C-x t b=, il suo nome; =C-x t 0= per
+tornare (capitolo 2).
+
+* Gli agenti che ci sono
+
+| =claude= | Claude Code: canale terminale e canale testo                    |
+| =qwen=   | Qwen Code: canale terminale (non provato) e canale testo        |
+
+=shell= è nello stesso elenco, ma non è un agente: è come Ponteggio apre
+il [[file:04-terminali.org][terminale del progetto]].
+
+Un altro agente, o uno di questi con altri argomenti, è un'altra voce:
+
+#+begin_src emacs-lisp
+(push (cons 'claude-opus
+            (ponteggio-agent '("claude" "--model" "opus")
+                             #'ponteggio-agent-claude-launch ponteggio-event-codec))
+      ponteggio-agents)
+#+end_src
+
+=ponteggio-garzone-agent= dice quale parte se non lo chiedi.
+
+* L'abbonamento
+
+Ponteggio esegue =claude=, non lo sostituisce: il ciclo resta quello di
+Claude Code, e l'abbonamento (Pro, Max) funziona come in un terminale
+qualunque, perché nel canale terminale è un terminale qualunque. Due
+cose da sapere:
+
+- Se l'Emacs da cui parte ha =ANTHROPIC_API_KEY= nell'ambiente, il
+  garzone può usare quella chiave e non l'abbonamento (=/status= lo
+  dice). Con =(setopt ponteggio-garzone-environment '("ANTHROPIC_API_KEY"))=
+  un garzone non la trova.
+- Più garzoni in parallelo consumano lo stesso limite del piano.
+
+Il capitolo dopo: [[file:06-testo.org][il canale testo]].
