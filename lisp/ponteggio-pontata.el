@@ -203,25 +203,17 @@ the empty string."
 ;; They change no window but the one Emacs would: one goes to an agent as to a buffer, and a
 ;; new one is shown beside, as Emacs shows what a command makes.
 
-(defun ponteggio--fit-terminals ()
-  "Tell the terminals the size of their windows.
-A terminal measures the window that is selected when it is made, and Emacs tells
-it otherwise only when a window changes size."
-  (window--adjust-process-windows))
-
 (defun ponteggio-go (buffer)
   "Be on BUFFER as Emacs goes to a buffer: where a window shows it, or here.
 `display-buffer-alist' says otherwise if one wants."
-  (pop-to-buffer buffer '((display-buffer-reuse-window display-buffer-same-window)))
-  (ponteggio--fit-terminals))
+  (pop-to-buffer buffer '((display-buffer-reuse-window display-buffer-same-window))))
 
 (defun ponteggio-go-beside (buffer)
   "Be on BUFFER, just made, in a window beside: the one one is in stays as it was.
 As Emacs shows what a command makes, a compilation or a help; where there is no
 room, here.  `display-buffer-alist' says otherwise if one wants."
   (pop-to-buffer buffer '((display-buffer-in-direction display-buffer-use-some-window)
-                          (direction . right)))
-  (ponteggio--fit-terminals))
+                          (direction . right))))
 
 (defun ponteggio--names-table (names)
   "A completion table of NAMES, names of buffers, which keeps them in their order.

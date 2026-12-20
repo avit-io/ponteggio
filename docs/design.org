@@ -110,10 +110,11 @@ ponteggio-space            : radice → effetto     ; al tab di quello spazio, o
 
 Le sole uscite verso le finestre sono =ponteggio-go= e
 =ponteggio-go-beside=, ed entrambe passano da =pop-to-buffer=: ciò che
-=display-buffer-alist= dice vale anche per gli agenti. Dopo, dicono ai
-terminali la misura della loro finestra: un terminale misura la finestra
-selezionata quando nasce, ed Emacs glielo ridice solo quando una
-finestra cambia misura.
+=display-buffer-alist= dice vale anche per gli agenti. La misura di un
+terminale la tiene Emacs: glielo dice quando una finestra cambia, e
+ciò che si apre accanto è una finestra nuova. =ponteggio-next=, quando
+chi aspetta è in un altro spazio, prima va al suo tab, come
+=ponteggio-space=, e lì mostra il buffer allo stesso modo.
 
 *** I tipi di buffer
 
