@@ -17,11 +17,10 @@ Un comando per quando ti metti a lavorare: nello spazio di lavoro del
 buffer che hai davanti, il suo tab, un suo file a sinistra, il suo
 agente a destra.
 
-Lo spazio di lavoro è il flake più vicino, risalendo dalla cartella del
-buffer: spesso è un progetto, ma conta il flake, perché sono i suoi gli
-strumenti. Dove sopra non c'è un flake, lo spazio è quello che gestisce
-la macchina, e gli strumenti sono i suoi: per quelli di un progetto, si
-apre il buffer lì.
+Lo spazio di un buffer lo sa Ponteggio, e lo dice =ponteggio-space-of=:
+il flake più vicino alla sua cartella, o quello della macchina
+(=ponteggio-machine-flake=) dove sopra non ce n'è. La ricetta lo chiede, e
+non lo calcola.
 
 1. Va al tab col nome dello spazio, o lo apre (=C-x t RET=).
 2. Se nello spazio non lavora un agente, ne fa partire uno alla sua
@@ -30,27 +29,17 @@ apre il buffer lì.
    per ultimo, o la sua cartella se non ne hai aperti (=C-x b=).
 4. Divide a destra (=C-x 3=) e lì mostra l'agente.
 
-Sono i quattro gesti scritti uno dopo l'altro:
+Sono i quattro gesti scritti uno dopo l'altro. Il prefisso =my-= è
+l'abitudine per le funzioni che uno tiene nella propria configurazione:
+questa è tua, non di Ponteggio.
 
 #+begin_src emacs-lisp
-(defvar my-spazio-della-macchina "~/nixos/"
-  "Il flake che gestisce la macchina: lo spazio dove sopra non c'è un flake.")
-
-(defun my-spazio (directory)
-  "Lo spazio di lavoro di DIRECTORY: il flake più vicino, o quello della macchina."
-  (file-name-as-directory
-   (expand-file-name (or (locate-dominating-file directory "flake.nix")
-                         my-spazio-della-macchina))))
-
-(defun my-lavoro-qui (space)
-  "Lavoro nello SPACE: il suo tab, un suo file a sinistra, il suo agente a destra.
-SPACE è lo spazio di lavoro del buffer che hai davanti; col prefisso, lo chiede.
+(defun my-work-here ()
+  "Lavoro qui: lo spazio del buffer che ho davanti, il suo tab, un suo file e il suo agente.
 Sono gesti che faresti a mano.  Se la disposizione si rompe, la rilanci."
-  (interactive (list (if current-prefix-arg
-                         (my-spazio (read-directory-name "Spazio di: "))
-                       (my-spazio default-directory))))
-  (let* ((here (lambda (buffer)
-                 (equal (my-spazio (buffer-local-value 'default-directory buffer)) space)))
+  (interactive)
+  (let* ((space (ponteggio-space-of (current-buffer)))
+         (here (lambda (buffer) (equal (ponteggio-space-of buffer) space)))
          (agent (lambda ()
                   (seq-find (lambda (buffer)
                               (and (buffer-local-value 'ponteggio-buffer-what buffer)
@@ -59,8 +48,8 @@ Sono gesti che faresti a mano.  Se la disposizione si rompe, la rilanci."
          (file (seq-find (lambda (buffer) (and (buffer-file-name buffer) (funcall here buffer)))
                          (buffer-list))))
     ;; Il tab col nome dello spazio: ci va, o lo apre.
-    (tab-bar-switch-to-tab (file-name-nondirectory (directory-file-name space)))
-    ;; Se lo spazio non ha un agente, ne parte uno, alla sua radice.
+    (tab-bar-switch-to-tab (ponteggio-space-name space))
+    ;; Se nello spazio non lavora un agente, ne parte uno, alla sua radice.
     (unless (funcall agent)
       (ponteggio-garzone space))
     ;; Un file dello spazio, l'ultimo usato, o la sua cartella; accanto, l'agente.
@@ -68,18 +57,19 @@ Sono gesti che faresti a mano.  Se la disposizione si rompe, la rilanci."
     (switch-to-buffer (or file (dired-noselect space)))
     (set-window-buffer (split-window-right) (funcall agent))))
 
-(keymap-global-set "C-c w" #'my-lavoro-qui)
+(keymap-global-set "C-c w" #'my-work-here)
 #+end_src
 
-=C-c w=: sei al lavoro, nello spazio di ciò che hai davanti; col
-prefisso, scegli la cartella. Se poi la disposizione si rompe (un =C-x
-1=, un buffer al posto di un altro), =C-c w= la rimette com'era. Un
-secondo agente non parte: quello che c'è viene riusato.
+=C-c w=: sei al lavoro, nello spazio di ciò che hai davanti. Se poi la
+disposizione si rompe (un =C-x 1=, un buffer al posto di un altro),
+=C-c w= la rimette com'era. Un secondo agente non parte: quello che c'è
+viene riusato.
 
-Quello che usa è di Emacs (=locate-dominating-file=, =tab-bar=, le
-finestre), più una cosa sola di Ponteggio: sapere quali buffer sono
-agenti. =my-spazio-della-macchina= va messo dove hai il flake della tua
-macchina.
+Quello che usa è di Emacs (=tab-bar=, le finestre), più due cose di
+Ponteggio: lo spazio di un buffer, e quali buffer sono agenti.
+
+/=ponteggio-space-of= arriva con il passo «lo spazio è il flake più
+vicino» del [[https://github.com/avit-io/ponteggio/blob/main/docs/design.org][disegno]]: fino ad allora questa ricetta non funziona./
 
 Per cambiarla: un agente sotto invece che accanto è =split-window-below=;
 senza tab basta togliere la riga di =tab-bar-switch-to-tab=; l'agente di
