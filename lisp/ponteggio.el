@@ -13,12 +13,12 @@
 ;; - `ponteggio-sessione': an agent without its terminal, and what one reads of it
 ;; - `ponteggio-strumenti': what an agent can do with Ponteggio, the tools it is given
 ;;
-;; The commands are `ponteggio-space' for the space of a project, `ponteggio-garzone' to
-;; open an agent in a terminal, `ponteggio-sessione' to open it in a session,
-;; `ponteggio-terminal' for a shell, `ponteggio-show' to go to an agent, and `ponteggio-next'
-;; to the one that waits.  `ponteggio-command-map' has them, to bind to a prefix, and
-;; `ponteggio-mode' shows who works in the mode line.  The windows are Emacs's: none is
-;; arranged here.
+;; The commands are `ponteggio-garzone' to open an agent in a terminal, `ponteggio-sessione'
+;; to open it in a session, `ponteggio-terminal' for a shell, `ponteggio-show' to go to an
+;; agent, and `ponteggio-next' to the one that waits.  `ponteggio-command-map' has them, to
+;; bind to a prefix, and `ponteggio-mode' shows in the mode line who waits and who works.
+;; Ponteggio makes buffers and says which, never where: the windows are Emacs's.  A space is a
+;; project as Emacs sees it; one changes it with C-x p p.
 
 ;;; Code:
 

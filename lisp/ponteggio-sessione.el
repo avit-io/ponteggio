@@ -845,10 +845,7 @@ with a prefix argument it asks which agent too."
   (let* ((directory (expand-file-name directory))
          (agent (or agent ponteggio-garzone-agent))
          (name (format "%s: %s" agent (file-name-nondirectory (directory-file-name directory)))))
-    (with-current-buffer
-        (ponteggio-sessione-open name (ponteggio-what-sessione agent directory nil))
-      (ponteggio-pontata-join)
-      (ponteggio-go (current-buffer)))))
+    (ponteggio-go (ponteggio-sessione-open name (ponteggio-what-sessione agent directory nil)))))
 
 (keymap-set ponteggio-command-map "S" #'ponteggio-sessione)
 

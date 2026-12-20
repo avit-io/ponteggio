@@ -432,7 +432,6 @@ with a prefix argument it asks which agent too."
          (agent (or agent ponteggio-garzone-agent))
          (name (format "%s: %s" agent (file-name-nondirectory (directory-file-name directory)))))
     (with-current-buffer (ponteggio-garzone-open name (ponteggio-what-garzone agent directory))
-      (ponteggio-pontata-join)
       (ponteggio-go (current-buffer)))))
 
 (defun ponteggio-terminal--here ()
@@ -507,13 +506,11 @@ session: the agent takes it up again, in the buffer it was in."
     (`(sessione . ,_) (ponteggio-sessione-run (current-buffer)))
     ((and `(garzone . ,_) what)
      (let ((old (current-buffer))
-           (name (buffer-name))
-           (space ponteggio-buffer-space))
+           (name (buffer-name)))
        (with-current-buffer (ponteggio-garzone-open name what)
          (ponteggio-go (current-buffer))
          (kill-buffer old)
-         (rename-buffer name)
-         (ponteggio-pontata-join space))))
+         (rename-buffer name))))
     (_ (user-error "No agent to start again here"))))
 
 (keymap-set ponteggio-command-map "g" #'ponteggio-garzone)

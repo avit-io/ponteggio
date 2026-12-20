@@ -15,13 +15,16 @@
 ;; Emacs does not, but for the one each tab keeps.  Split, close, `C-x 1': nothing of Ponteggio
 ;; is lost, since nothing of it is in a window.
 ;;
-;; Nothing is kept here between one command and the next: Emacs keeps it.  What a buffer is,
-;; its state and its space are on the buffer; which ones are shown are the windows.  A command
-;; reads them into a value, `ponteggio-pontata-read', and what it decides is a function of that
-;; value.  A space is the root of a project, and a tab says which space it shows; a tab that
-;; says none shows the agents that say none, so without tabs everything is as it was.  Who
-;; waits is of all the spaces: the line names the others where someone does, and
-;; `ponteggio-next' goes there.
+;; Nothing is kept here between one command and the next: Emacs keeps it.  What a buffer is and
+;; its state are on the buffer; which ones are shown are the windows.  A command reads them into
+;; a value, `ponteggio-pontata-read', and what it decides is a function of that value.
+;;
+;; An agent's buffer says three things of itself: what it is, where it works, and how it is.
+;; Where it works is its space: the directory where it was opened, fixed when the buffer is.
+;; Its tools are those Emacs gives that directory, with envrc those of its flake: Ponteggio
+;; does not choose them.  A file, or any other buffer, is Emacs's: it has no
+;; space, and Ponteggio does not know it.  Who waits is read from the agents, of every space:
+;; the line says how many and where, and `ponteggio-next' goes there.
 
 ;;; Code:
 
@@ -29,9 +32,6 @@
 (require 'seq)
 (require 'subr-x)
 (require 'sinopia-sum)
-(require 'tab-bar)
-
-(declare-function project-prompt-project-dir "project")
 
 (defgroup ponteggio nil
   "Agents in Emacs buffers, and who waits for you."
@@ -78,14 +78,9 @@ Who opens the buffer sets it, as `ponteggio-garzone-open' does.")
   "The state of who works in the buffer, a `ponteggio-state'; nil if nobody does.
 It changes where the events of its agent are taken, and only there.")
 
-(defvar-local ponteggio-buffer-space nil
-  "The space of the buffer: the root of a project, or nil for none.
-`ponteggio-pontata-join' sets it, to the space of the tab one is on.")
-
 ;; What a buffer is does not change with its mode.
 (put 'ponteggio-buffer-what 'permanent-local t)
 (put 'ponteggio-buffer-state 'permanent-local t)
-(put 'ponteggio-buffer-space 'permanent-local t)
 
 ;;;; The buffer tells
 ;;
@@ -114,10 +109,20 @@ turned on by who opens the buffer, with `ponteggio-pontata-mark'."
 
 (put 'ponteggio-agent-mode 'permanent-local t)
 
+(defvar-local ponteggio-buffer-space nil
+  "Where the agent in the buffer works: the directory where it was opened.
+Fixed when it opens.")
+
+(put 'ponteggio-buffer-space 'permanent-local t)
+
 (defun ponteggio-pontata-mark (what)
   "Make the current buffer an agent's: it is WHAT, and says so.
-WHAT is a `ponteggio-what'."
+WHAT is a `ponteggio-what'.  It works where WHAT says: its space is fixed
+here, once."
   (setq-local ponteggio-buffer-what what)
+  (setq-local ponteggio-buffer-space
+              (pcase what
+                (`(,_ ,_ ,folder . ,_) (file-name-as-directory (expand-file-name folder)))))
   (ponteggio-agent-mode 1))
 
 (defun ponteggio-state-redraw (_buffer _before _after)
@@ -149,54 +154,39 @@ This is the one place where the state of an agent changes."
 
 ;;;; Spaces
 
+(defun ponteggio-space-of (buffer)
+  "The space of the agent in BUFFER: the directory where it was opened.
+nil for a buffer that is no agent: a file is Emacs's, and has none."
+  (buffer-local-value 'ponteggio-buffer-space buffer))
+
 (defun ponteggio-space-name (space)
-  "The name of SPACE, as a tab and the line say it: of a root, its last part.
-The space that is none is \"-\"."
+  "The name of SPACE, a directory, as the line says it: its last part."
   (if space (file-name-nondirectory (directory-file-name space)) "-"))
-
-(defun ponteggio-space--of (tab)
-  "The space that TAB says, a tab of the tab bar; nil if it says none."
-  (alist-get 'ponteggio-space (cdr tab)))
-
-(defun ponteggio-space-current ()
-  "The space of the tab one is on, in the selected frame; nil if it says none."
-  (ponteggio-space--of (seq-find (lambda (tab) (eq (car tab) 'current-tab)) (tab-bar-tabs))))
-
-(defun ponteggio-pontata-join (&optional space)
-  "Make the current buffer of SPACE, or of the space of the tab one is on."
-  (setq-local ponteggio-buffer-space (or space (ponteggio-space-current)))
-  (force-mode-line-update t))
 
 ;;;; Reading
 
 (cl-defstruct (ponteggio-snapshot
-               (:constructor ponteggio-snapshot
-                             (&key agents shown selected states space elsewhere))
+               (:constructor ponteggio-snapshot (&key agents shown selected states spaces))
                (:copier nil))
   "What a command may know of the frame, as a value.
-AGENTS are the names of the buffers of the space where an agent works: first
+AGENTS are the names of the buffers where an agent works, of every space: first
 those shown, as the windows are from the top left, then the others, as
 `buffer-list' has them for the frame, the one seen last first.  SHOWN are the
 names of the buffers the windows show.  SELECTED is the name of the buffer one
-is on.  STATES has (NAME . STATE) for the agents that have one.  SPACE is the
-space of the tab one is on.  ELSEWHERE are the other spaces where an agent
-waits for you."
+is on.  STATES has (NAME . STATE) for the agents that have one.  SPACES has
+(NAME . SPACE) for the agents, as `ponteggio-space-of' gives it."
   (agents nil :read-only t)
   (shown nil :read-only t)
   (selected nil :read-only t)
   (states nil :read-only t)
-  (space nil :read-only t)
-  (elsewhere nil :read-only t))
+  (spaces nil :read-only t))
 
 (defun ponteggio-pontata-read ()
   "Read the selected frame into a snapshot.
 This is where the windows and the agents are read, and only here."
   (let* ((windows (seq-map #'window-buffer (window-list nil 'no-minibuffer (frame-first-window))))
-         (space (ponteggio-space-current))
-         (here (lambda (buffer) (equal (buffer-local-value 'ponteggio-buffer-space buffer) space)))
-         (all (seq-filter (lambda (buffer) (buffer-local-value 'ponteggio-buffer-what buffer))
-                          (seq-uniq (append windows (buffer-list (selected-frame))))))
-         (agents (seq-filter here all)))
+         (agents (seq-filter (lambda (buffer) (buffer-local-value 'ponteggio-buffer-what buffer))
+                             (seq-uniq (append windows (buffer-list (selected-frame)))))))
     (ponteggio-snapshot
      :agents (seq-map #'buffer-name agents)
      :shown (seq-map #'buffer-name windows)
@@ -205,13 +195,8 @@ This is where the windows and the agents are read, and only here."
                          (let ((state (buffer-local-value 'ponteggio-buffer-state buffer)))
                            (and state (cons (buffer-name buffer) state))))
                        agents)
-     :space space
-     :elsewhere (seq-uniq
-                 (seq-map (lambda (buffer) (buffer-local-value 'ponteggio-buffer-space buffer))
-                          (seq-filter (lambda (buffer)
-                                        (eq (car (buffer-local-value 'ponteggio-buffer-state buffer))
-                                            'waiting))
-                                      (seq-remove here all)))))))
+     :spaces (seq-map (lambda (buffer) (cons (buffer-name buffer) (ponteggio-space-of buffer)))
+                      agents))))
 
 (defun ponteggio-snapshot-hidden (snapshot)
   "The agents of SNAPSHOT that no window shows, in their order."
@@ -232,32 +217,24 @@ going to the first, again and again, goes to them all."
     (seq-filter (lambda (name) (eq (car (ponteggio-snapshot-state snapshot name)) 'waiting))
                 around)))
 
+(defun ponteggio-snapshot-space (snapshot name)
+  "The space of the agent named NAME in SNAPSHOT."
+  (alist-get name (ponteggio-snapshot-spaces snapshot) nil nil #'equal))
+
 (defun ponteggio-pontata-line (snapshot)
-  "SNAPSHOT in a line: the agents one sees in brackets, then the others.
-As in \"[api* | web] docs!, tests\": each name with the mark of its state, as
-`ponteggio-state-mark' gives it.  Then the other spaces where someone waits, as
-in \"[api] · web!\".  Without agents and with nobody waiting elsewhere it is
-the empty string."
-  (let* ((names (lambda (agents separator)
-                  (mapconcat (lambda (name)
-                               (concat name (ponteggio-state-mark
-                                             (ponteggio-snapshot-state snapshot name))))
-                             agents separator)))
-         (hidden (ponteggio-snapshot-hidden snapshot))
-         (shown (seq-remove (lambda (name) (member name hidden))
-                            (ponteggio-snapshot-agents snapshot)))
-         (elsewhere (ponteggio-snapshot-elsewhere snapshot)))
-    (string-join
-     (append (and shown (list (concat "[" (funcall names shown " | ") "]")))
-             (and hidden (list (funcall names hidden ", ")))
-             (and elsewhere
-                  (list (concat "· "
-                                (mapconcat (lambda (space)
-                                             (concat (ponteggio-space-name space)
-                                                     (ponteggio-state-mark
-                                                      (ponteggio-state-waiting nil))))
-                                           elsewhere " ")))))
-     " ")))
+  "SNAPSHOT in a line: how many wait for you, and in which spaces.
+As in \"!2 api web\": the count in the face of waiting, then the names of the
+spaces, in the order of who waits.  With nobody waiting, the empty string: the
+agents that work say it in their own mode line."
+  (let ((waiting (ponteggio-snapshot-waiting snapshot)))
+    (if waiting
+        (string-join
+         (cons (propertize (format "!%d" (length waiting)) 'face 'ponteggio-waiting)
+               (seq-uniq (seq-map (lambda (name)
+                                    (ponteggio-space-name (ponteggio-snapshot-space snapshot name)))
+                                  waiting)))
+         " ")
+      "")))
 
 ;;;; Commands
 ;;
@@ -286,15 +263,14 @@ whoever acts on what is completed."
 ;;;###autoload
 (defun ponteggio-show (name)
   "Go to the agent named NAME, as `ponteggio-go' does.
-Interactively it asks which, of the space one is in: the ones no window shows
-come first."
+Interactively it asks which: the ones no window shows come first."
   (interactive
    (let* ((snapshot (ponteggio-pontata-read))
           (hidden (ponteggio-snapshot-hidden snapshot))
           (names (append hidden (seq-remove (lambda (name) (member name hidden))
                                             (ponteggio-snapshot-agents snapshot)))))
      (unless names
-       (user-error "No agent in this space: C-c p g opens one"))
+       (user-error "No agent: C-c p g opens one"))
      (list (completing-read (format-prompt "Agent" (car names))
                             (ponteggio--names-table names)
                             nil t nil nil (car names)))))
@@ -302,48 +278,19 @@ come first."
 
 ;;;###autoload
 (defun ponteggio-next ()
-  "Go to the next agent that waits for you, and say so if none does.
-One goes to it as `ponteggio-go' does.  If none waits in the space one is in and
-one does in another, one goes to that space, and there to the agent."
+  "Go to the next agent that waits for you, in any space, and say so if none does.
+One goes to it as `ponteggio-go' does."
   (interactive)
   (let ((snapshot (ponteggio-pontata-read)))
     (pcase (ponteggio-snapshot-waiting snapshot)
-      ('nil (pcase (ponteggio-snapshot-elsewhere snapshot)
-              (`(,space . ,_)
-               (ponteggio-space space)
-               (when-let* ((name (car (ponteggio-snapshot-waiting (ponteggio-pontata-read)))))
-                 (ponteggio-go name)))
-              (_ (message "Nobody waits for you"))))
+      ('nil (message "Nobody waits for you"))
       ;; The only one that waits is the one one is on: nothing would move, so it is said.
       ((and `(,name) (guard (equal name (ponteggio-snapshot-selected snapshot))))
        (message "Only this one waits for you"))
       (`(,name . ,_) (ponteggio-go name)))))
 
-;;;###autoload
-(defun ponteggio-space (root)
-  "Go to the space of ROOT, the root of a project: its tab, in this frame.
-If no tab shows it, one is opened on its directory, with the name of the
-project.  With ROOT nil it is a tab that says no space.  Interactively it asks
-which project."
-  (interactive (list (project-prompt-project-dir)))
-  (let* ((space (and root (file-name-as-directory (expand-file-name root))))
-         (at (seq-position (seq-map #'ponteggio-space--of (tab-bar-tabs)) space)))
-    (cond (at (tab-bar-select-tab (1+ at)))
-          (space
-           (let ((tab-bar-new-tab-choice space))
-             (tab-bar-new-tab))
-           (tab-bar-rename-tab (ponteggio-space-name space))
-           (tab-bar-tabs-set
-            (seq-map (lambda (tab)
-                       (if (eq (car tab) 'current-tab)
-                           (append tab (list (cons 'ponteggio-space space)))
-                         tab))
-                     (tab-bar-tabs))))
-          (t (tab-bar-new-tab)))))
-
 (defvar-keymap ponteggio-command-map
   :doc "The commands of Ponteggio, to bind to a prefix."
-  "p" #'ponteggio-space
   "n" #'ponteggio-next
   "s" #'ponteggio-show)
 
@@ -358,14 +305,15 @@ terminal, where the other keys go to who works there.")
 
 ;;;###autoload
 (define-minor-mode ponteggio-mode
-  "Show the agents of the space in the mode line: those one sees, then others.
-Each name has the mark of its state.  The keys are those of
+  "Show in the mode line how many agents wait for you, and in which spaces.
+Each agent says how it is in its own mode line.  The keys are those of
 `ponteggio-mode-map'."
   :global t
   :group 'ponteggio
   :keymap ponteggio-mode-map
+  ;; Turned off, the line is as it was: nothing of the mode is left in it.
   (setq global-mode-string
-        (append (remove ponteggio--line (or global-mode-string (list "")))
+        (append (remove ponteggio--line global-mode-string)
                 (and ponteggio-mode (list ponteggio--line)))))
 
 (provide 'ponteggio-pontata)
