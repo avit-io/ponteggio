@@ -66,7 +66,7 @@ terminale, dove gli altri tasti vanno a chi ci lavora.
 | `C-c p S` | `ponteggio-sessione` | apre dove sei una sessione: l'agente senza terminale, in un buffer che si legge |
 | `C-c p G` | `ponteggio-garzone-again` | rilancia l'agente del buffer, quando è uscito; una sessione riprende |
 | `C-c p n` | `ponteggio-next`    | va al prossimo agente che ti aspetta, in qualunque spazio              |
-| `C-c p s` | `ponteggio-show`    | va a un agente dello spazio: prima propone quelli che non si vedono   |
+| `C-c p s` | `ponteggio-show`    | va a un agente, di qualunque spazio: prima propone quelli che non si vedono |
 
 Ponteggio decide quale buffer, mai dove: tutto compare come con `C-x b`, nella finestra che lo
 mostra o in quella in cui sei, anche ciò che si apre, come un file con `find-file`.

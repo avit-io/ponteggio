@@ -42,6 +42,17 @@ Con =vterm= (in Intonaco c'è):
 Un tasto con =C-c= che vterm non conosce (=C-c C-k=) Emacs lo dice
 «undefined»: non va al programma.
 
+Un terminale è largo quanto la sua finestra, ma vterm, di suo, non
+scende sotto le 80 colonne. In una finestra più stretta, per esempio un
+agente accanto a un file, il programma disegna righe più larghe della
+finestra, e lo schermo si rompe. Si abbassa il minimo:
+
+#+begin_src emacs-lisp
+(setopt vterm-min-window-width 20)
+#+end_src
+
+In Intonaco è già così.
+
 * Copiare
 
 Il terminale cambia di continuo, e per prenderne un pezzo lo fermi: il

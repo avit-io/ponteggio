@@ -12,8 +12,9 @@ Ponteggio fa tre cose, e ognuna si usa senza le altre:
   aperto;
 - *apre il terminale*: quello del progetto, e gli manda una riga dal
   buffer in cui sei;
-- *fa lavorare gli agenti*: Claude Code in un terminale o in un buffer
-  di Emacs, e ti dice chi di loro ti aspetta.
+- *fa lavorare gli agenti*: qualunque agente nel suo terminale (Claude
+  Code, Qwen Code, o un altro), o in un buffer di Emacs, e ti dice chi di
+  loro ti aspetta.
 
 Con un Emacs che resta acceso è ciò che di solito si chiede a tmux: i
 progetti, i pannelli, i terminali, staccarsi e riattaccarsi. Lo
@@ -99,11 +100,11 @@ ieri sera.
    lo porta dove sei. Rispondi, e torni a =web= con =C-x b=.
 6. Vuoi leggerlo a tutto schermo: =C-x t b=, il suo nome. Quando hai
    finito, =C-x t 0=, e torni allo schermo di prima com'era.
-
-Se preferisci un tab per progetto, come in tmux una window per
-sessione, è una [[file:08-ricette.org][ricetta]]: due righe tue, e
-=C-c p n= ti porta nel tab del progetto di chi aspetta.
 7. Un agente che non serve più: =/exit= dentro, e il suo buffer resta con
    =~=; =C-x k= lo chiude.
 8. La sera chiudi il terminale da cui sei attaccato. Emacs resta acceso,
    con i terminali, gli agenti e i tab; domani ti riattacchi.
+
+Se preferisci un tab per progetto, come in tmux una window per
+sessione, è una [[file:08-ricette.org][ricetta]]: due righe tue, e
+=C-c p n= ti porta nel tab del progetto di chi aspetta.

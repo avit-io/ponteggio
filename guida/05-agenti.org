@@ -68,8 +68,8 @@ dopo. Chi vuole una notifica del sistema ne aggiunge una:
 | =C-x k=         | chiude il buffer; se l'agente è vivo, Emacs chiede prima |
 
 Chiudere la finestra (=C-x 0=, =C-x 1=) non chiude il garzone: lavora
-ancora, e la riga lo mostra fuori dalle parentesi. =C-c p s= o =C-x b=
-lo rimostrano.
+ancora, e se ti aspetta la riga lo dice. =C-c p s= o =C-x b= lo
+rimostrano.
 
 Per leggerlo a tutto schermo: =C-x t b=, il suo nome; =C-x t 0= per
 tornare (capitolo 2).

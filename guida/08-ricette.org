@@ -43,10 +43,14 @@ Un comando per quando ti metti a lavorare in una cartella: il suo tab,
 un suo file a sinistra, il suo agente a destra.
 
 1. Va al tab col nome della cartella, o lo apre (=C-x t RET=).
-2. Se lì non lavora un agente, ne fa partire uno (=C-c p g=).
-3. Lascia una finestra sola (=C-x 1=), con il file di lì usato per
+2. Lascia una finestra sola (=C-x 1=), con il file di lì usato per
    ultimo, o la cartella se non ne hai aperti (=C-x b=).
-4. Divide a destra (=C-x 3=) e lì mostra l'agente.
+3. Divide a destra (=C-x 3=) e lì mostra l'agente della cartella; se non
+   c'è, lo fa partire lì (=C-c p g=).
+
+L'agente parte nella finestra dove si vedrà, e non prima: un terminale
+prende la sua larghezza quando parte, e spostato dopo in una finestra
+più stretta resterebbe largo quanto quella di prima.
 
 #+begin_src emacs-lisp
 (defun my-work-here (directory)
@@ -64,13 +68,15 @@ Sono gesti che faresti a mano.  Se la disposizione si rompe, la rilanci."
                          (buffer-list))))
     ;; Il tab col nome della cartella: ci va, o lo apre.
     (tab-bar-switch-to-tab (ponteggio-space-name directory))
-    ;; Se lì non lavora un agente, ne parte uno.
-    (unless (funcall agent)
-      (ponteggio-garzone directory))
-    ;; Un file di lì, l'ultimo usato, o la cartella; accanto, l'agente.
+    ;; Un file di lì, l'ultimo usato, o la cartella.
     (delete-other-windows)
     (switch-to-buffer (or file (dired-noselect directory)))
-    (set-window-buffer (split-window-right) (funcall agent))))
+    ;; Accanto, l'agente: quello che c'è, o uno che parte lì, in quella finestra.
+    (with-selected-window (split-window-right)
+      (let ((display-buffer-overriding-action '(display-buffer-same-window)))
+        (if-let* ((buffer (funcall agent)))
+            (switch-to-buffer buffer)
+          (ponteggio-garzone directory))))))
 
 (keymap-global-set "C-c w" #'my-work-here)
 #+end_src
