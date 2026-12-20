@@ -182,7 +182,7 @@ fatto con =tabulated-list-mode=, che Emacs ha già.
 
 ** La revisione su un worktree
 
-/Proposta, da approvare: niente codice prima./
+/Le scelte sono decise; il resto ne segue. Da approvare prima del codice./
 
 Oggi la revisione è ciò che l'agente racconta: le patch che arrivano con
 gli strumenti di modifica, nel canale testo. Non basta, e la prova con
@@ -199,23 +199,62 @@ strumenti o con la shell, in qualunque canale; la tua copia non la
 tocca. La revisione è ciò che nel worktree differisce dal punto da cui
 è partito. Quando hai visto, lo prendi o lo butti.
 
-1. *Aprire.* Ponteggio crea il worktree dal commit su cui sei
-   (=git worktree add -b ponteggio/NOME CARTELLA HEAD=), si segna quel
-   commit come base, e apre il garzone lì.
-2. *Rivedere.* =d= mostra in =diff-mode= tutto ciò che il worktree ha di
-   diverso dalla base: i commit del garzone, ciò che non ha committato,
-   i file nuovi. Git lo calcola con un indice temporaneo, senza toccare
-   l'indice del garzone. Vale per i due canali: nel canale terminale con
-   un tasto di =C-c p=.
-3. *Prendere.* Ciò che non è committato si committa sul ramo del
-   garzone, e il ramo resta lì: lo unisci tu, con gli strumenti di
-   sempre (=vc=, =magit=, =git merge=).
-4. *Buttare.* Il worktree e il suo ramo si rimuovono, dopo una domanda.
+*** Le scelte
 
-Chiudere il buffer non tocca il worktree: il lavoro resta finché non lo
-prendi o lo butti. =C-c p G= rilancia il garzone nello stesso worktree.
+1. *A richiesta.* Aprendo un garzone o una sessione (=C-c p g=,
+   =C-c p S=) in una cartella che è in git, Ponteggio chiede «In a
+   worktree? (y or n)», sempre, dopo la cartella. Fuori da git non chiede.
+2. *Dove.* Accanto al repository, in =REPO.ponteggio/NOME=, non dentro:
+   git e gli strumenti non vedono un repository nel repository.
+3. *Il cantiere* resta la cartella che hai scelto: la riga raggruppa per
+   progetto. Il worktree è dove il garzone lavora, e l'elenco lo dice in
+   una colonna =Worktree=.
+4. *La parola* è /worktree/, quella di git, senza tradurla.
+5. *La revisione* è tutto ciò che differisce dalla base. L'ultimo turno
+   chiederebbe una fotografia a ogni turno: si aggiunge dopo, se serve.
+6. *L'ambiente.* Ponteggio non fa =direnv allow=: è un permesso tuo. Il
+   garzone parte, e envrc dice che il worktree aspetta il permesso.
+7. *I figli.* Un agente aperto con =open-agent= da uno che è in un
+   worktree, nello stesso repository, ha un worktree suo, fatto dal ramo
+   del padre. Non chiede niente: chi apre è l'agente, e la domanda è tua.
+8. *Senza worktree* =d= dice che non c'è: «No worktree here: open the
+   garzone in one to review it». La revisione sulle patch raccontate si
+   toglie: un modo solo.
 
-La revisione di oggi, sulle patch raccontate, si toglie: un modo solo.
+*** Come va
+
+- *Aprire.* Il nome è =AGENTE-N=, col primo =N= che non ha già un ramo
+  =ponteggio/AGENTE-N=: =claude-1=, =claude-2=. Ponteggio fa
+  =git worktree add -b ponteggio/NOME REPO.ponteggio/NOME HEAD=, e
+  scrive la base, il commit di =HEAD=, nella configurazione del ramo
+  (=branch.ponteggio/NOME.ponteggio-base=): sta in git, sopravvive a
+  Emacs, e se ne va col ramo. Se hai scelto una sottocartella del
+  repository, il garzone lavora nella stessa sottocartella del worktree.
+  Il nome del buffer è quello di sempre (=claude: api=).
+- *Rivedere:* =C-c p d=, nei due canali; nel buffer del canale testo
+  anche =d=, come oggi. Mostra in =diff-mode= tutto ciò che il worktree
+  ha di diverso dalla base: i commit del garzone, ciò che non ha
+  committato, i file nuovi. Git lo calcola con un indice temporaneo
+  (=GIT_INDEX_FILE=), senza toccare l'indice del garzone. Il diff è nel
+  worktree: =RET= su un pezzo apre il file del garzone. =C-u d=, l'intera
+  sessione, se ne va: è già ciò che =d= fa.
+- *Prendere:* =C-c p c=, la /c/ di commit. Ciò che il garzone non ha
+  committato si committa sul suo ramo, con un messaggio che scrivi tu nel
+  buffer di commit di Emacs (=log-edit=, =C-c C-c= lo conferma), come ogni
+  commit. Il ramo resta: lo unisci tu, con gli strumenti di sempre. Se non
+  c'è niente da committare lo dice. Il garzone può continuare a lavorare.
+- *Buttare:* =C-c p k=, la /k/ di kill. Dopo una domanda che dice se il
+  ramo è già unito al tuo =HEAD= o no, Ponteggio ferma il garzone, chiude
+  il suo buffer, e toglie il worktree e il ramo. Dopo che hai unito il
+  ramo, è anche il modo di fare pulizia.
+- *Chiudere il buffer* non tocca il worktree: il lavoro resta finché non
+  lo prendi o lo butti. =C-c p G= rilancia il garzone nello stesso
+  worktree.
+- *Ritrovarlo.* Dopo aver chiuso il buffer o Emacs, si riapre un garzone
+  scegliendo con =C-c p g= la cartella del worktree: Ponteggio lo
+  riconosce dal ramo =ponteggio/= e non chiede niente. Il cantiere è la
+  cartella corrispondente nel repository.
+
 La riga =+ file= nel buffer del canale testo resta, come notizia.
 
 *** Che cosa non fa
@@ -223,34 +262,24 @@ La riga =+ file= nel buffer del canale testo resta, come notizia.
 - Non copia nel worktree ciò che git ignora: =node_modules=, una build,
   un =.envrc= non committato. Il worktree è ciò che git sa.
 - Non unisce da sé: il ramo è tuo.
+- Un figlio parte dall'ultimo commit del padre: ciò che il padre non ha
+  committato non c'è.
+- Un figlio aperto in un altro repository, o da un padre senza worktree,
+  si apre come oggi, senza worktree.
 - Una cartella che non è in git non ha worktree: il garzone si apre come
   oggi, e =d= lo dice.
 
-*** Da decidere
+*** La prova
 
-Ognuna ha una proposta, nessuna è decisa.
-
-- *Sempre o a richiesta.* Ogni garzone in un progetto git nel suo
-  worktree, o solo quando lo chiedi all'apertura. Proposta: a richiesta,
-  perché cambia dove il garzone lavora; col tempo si vede se diventa il
-  modo normale.
-- *Dove.* Proposta: accanto al repository, in =REPO.ponteggio/NOME=, non
-  dentro (git e gli strumenti non vedono un repository nel repository).
-- *Il cantiere.* Il glossario dice «la cartella in cui lavora»: qui è il
-  worktree, ma nella riga e nell'elenco conta il progetto. Proposta: il
-  cantiere resta la cartella che hai scelto, e il worktree è dove il
-  garzone lavora, detto nell'elenco.
-- *Una parola.* Il glossario vuole un termine per il worktree di un
-  garzone. Proposta: /worktree/, la parola di git, senza tradurla.
-- *Per turno o tutto.* Oggi =d= è l'ultimo turno e =C-u d= tutto. Con il
-  worktree la cosa naturale è tutto dalla base; l'ultimo turno chiede una
-  fotografia a ogni turno (nel canale terminale arriva dall'hook del tuo
-  messaggio). Proposta: =d= tutto, e l'ultimo turno dopo, se serve.
-- *L'ambiente.* Con envrc un worktree è una cartella nuova, e direnv
-  chiede =direnv allow= prima di caricarla. Proposta: Ponteggio non lo
-  fa da sé, perché è un permesso tuo; il garzone parte, e envrc lo dice.
-- *I figli.* Un garzone aperto con =open-agent= da uno che è in un
-  worktree. Proposta: ha un worktree suo, dal ramo del padre.
+- Test, su un repository di git fatto nel test: aprire in un worktree
+  (ramo, cartella, base); la revisione vede un file nuovo fatto dalla
+  shell, una modifica e un commit, e lascia stare l'indice del garzone;
+  prendere committa; buttare toglie worktree e ramo; senza worktree
+  =d= lo dice.
+- Con un agente vero, prima del push: un garzone claude nel canale
+  terminale e uno nel canale testo, ognuno in un worktree; un file
+  scritto con =Write= e uno dalla shell compaiono in =d=; =C-c p c= e
+  =C-c p k= nel repository vero di prova.
 
 ** Come si usa
 
