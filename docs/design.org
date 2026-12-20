@@ -180,6 +180,78 @@ fatto con =tabulated-list-mode=, che Emacs ha già.
 - Non distingue garzoni e sessioni: per il colpo d'occhio un agente è un
   agente, in un terminale o in un buffer di testo.
 
+** La revisione su un worktree
+
+/Proposta, da approvare: niente codice prima./
+
+Oggi la revisione è ciò che l'agente racconta: le patch che arrivano con
+gli strumenti di modifica, nel canale testo. Non basta, e la prova con
+=claude-agent-acp= 0.107.0 lo mostra: un file creato con =Write= ha il
+diff in un messaggio e la fine dello strumento in un altro, e Ponteggio
+lo perde; ciò che cambia la shell non arriva mai; nel canale terminale
+non c'è niente. La revisione deve guardare i file, non il racconto.
+
+*** L'idea
+
+Un garzone può lavorare in un worktree suo: una copia di lavoro di git,
+con un ramo suo, accanto alla tua. Lì cambia ciò che vuole, con gli
+strumenti o con la shell, in qualunque canale; la tua copia non la
+tocca. La revisione è ciò che nel worktree differisce dal punto da cui
+è partito. Quando hai visto, lo prendi o lo butti.
+
+1. *Aprire.* Ponteggio crea il worktree dal commit su cui sei
+   (=git worktree add -b ponteggio/NOME CARTELLA HEAD=), si segna quel
+   commit come base, e apre il garzone lì.
+2. *Rivedere.* =d= mostra in =diff-mode= tutto ciò che il worktree ha di
+   diverso dalla base: i commit del garzone, ciò che non ha committato,
+   i file nuovi. Git lo calcola con un indice temporaneo, senza toccare
+   l'indice del garzone. Vale per i due canali: nel canale terminale con
+   un tasto di =C-c p=.
+3. *Prendere.* Ciò che non è committato si committa sul ramo del
+   garzone, e il ramo resta lì: lo unisci tu, con gli strumenti di
+   sempre (=vc=, =magit=, =git merge=).
+4. *Buttare.* Il worktree e il suo ramo si rimuovono, dopo una domanda.
+
+Chiudere il buffer non tocca il worktree: il lavoro resta finché non lo
+prendi o lo butti. =C-c p G= rilancia il garzone nello stesso worktree.
+
+La revisione di oggi, sulle patch raccontate, si toglie: un modo solo.
+La riga =+ file= nel buffer del canale testo resta, come notizia.
+
+*** Che cosa non fa
+
+- Non copia nel worktree ciò che git ignora: =node_modules=, una build,
+  un =.envrc= non committato. Il worktree è ciò che git sa.
+- Non unisce da sé: il ramo è tuo.
+- Una cartella che non è in git non ha worktree: il garzone si apre come
+  oggi, e =d= lo dice.
+
+*** Da decidere
+
+Ognuna ha una proposta, nessuna è decisa.
+
+- *Sempre o a richiesta.* Ogni garzone in un progetto git nel suo
+  worktree, o solo quando lo chiedi all'apertura. Proposta: a richiesta,
+  perché cambia dove il garzone lavora; col tempo si vede se diventa il
+  modo normale.
+- *Dove.* Proposta: accanto al repository, in =REPO.ponteggio/NOME=, non
+  dentro (git e gli strumenti non vedono un repository nel repository).
+- *Il cantiere.* Il glossario dice «la cartella in cui lavora»: qui è il
+  worktree, ma nella riga e nell'elenco conta il progetto. Proposta: il
+  cantiere resta la cartella che hai scelto, e il worktree è dove il
+  garzone lavora, detto nell'elenco.
+- *Una parola.* Il glossario vuole un termine per il worktree di un
+  garzone. Proposta: /worktree/, la parola di git, senza tradurla.
+- *Per turno o tutto.* Oggi =d= è l'ultimo turno e =C-u d= tutto. Con il
+  worktree la cosa naturale è tutto dalla base; l'ultimo turno chiede una
+  fotografia a ogni turno (nel canale terminale arriva dall'hook del tuo
+  messaggio). Proposta: =d= tutto, e l'ultimo turno dopo, se serve.
+- *L'ambiente.* Con envrc un worktree è una cartella nuova, e direnv
+  chiede =direnv allow= prima di caricarla. Proposta: Ponteggio non lo
+  fa da sé, perché è un permesso tuo; il garzone parte, e envrc lo dice.
+- *I figli.* Un garzone aperto con =open-agent= da uno che è in un
+  worktree. Proposta: ha un worktree suo, dal ramo del padre.
+
 ** Come si usa
 
 Apri un file, come sempre; =C-x 3= se vuoi due finestre; =C-c p g=
