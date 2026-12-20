@@ -217,7 +217,7 @@ tocca. La revisione è ciò che nel worktree differisce dal punto da cui
 7. *I figli.* Un agente aperto con =open-agent= da uno che è in un
    worktree, nello stesso repository, ha un worktree suo, fatto dal ramo
    del padre. Non chiede niente: chi apre è l'agente, e la domanda è tua.
-8. *Senza worktree* =d= dice che non c'è: «No worktree here: open the
+8. *Senza worktree* ~C-c p =~ dice che non c'è: «No worktree here: open the
    garzone in one to review it». La revisione sulle patch raccontate si
    toglie: un modo solo.
 
@@ -231,22 +231,25 @@ tocca. La revisione è ciò che nel worktree differisce dal punto da cui
   Emacs, e se ne va col ramo. Se hai scelto una sottocartella del
   repository, il garzone lavora nella stessa sottocartella del worktree.
   Il nome del buffer è quello di sempre (=claude: api=).
-- *Rivedere:* =C-c p d=, nei due canali; nel buffer del canale testo
-  anche =d=, come oggi. Mostra in =diff-mode= tutto ciò che il worktree
-  ha di diverso dalla base: i commit del garzone, ciò che non ha
-  committato, i file nuovi. Git lo calcola con un indice temporaneo
-  (=GIT_INDEX_FILE=), senza toccare l'indice del garzone. Il diff è nel
-  worktree: =RET= su un pezzo apre il file del garzone. =C-u d=, l'intera
-  sessione, se ne va: è già ciò che =d= fa.
-- *Prendere:* =C-c p c=, la /c/ di commit. Ciò che il garzone non ha
-  committato si committa sul suo ramo, con un messaggio che scrivi tu nel
-  buffer di commit di Emacs (=log-edit=, =C-c C-c= lo conferma), come ogni
-  commit. Il ramo resta: lo unisci tu, con gli strumenti di sempre. Se non
-  c'è niente da committare lo dice. Il garzone può continuare a lavorare.
-- *Buttare:* =C-c p k=, la /k/ di kill. Dopo una domanda che dice se il
-  ramo è già unito al tuo =HEAD= o no, Ponteggio ferma il garzone, chiude
-  il suo buffer, e toglie il worktree e il ramo. Dopo che hai unito il
-  ramo, è anche il modo di fare pulizia.
+- *Rivedere:* ~C-c p =~, nei due canali: ~=~ è il tasto del diff in
+  Emacs (~C-x v =~, e ~=~ in dired e in =vc-dir=). Nel buffer del canale
+  testo anche ~=~, al posto del =d= di oggi. Mostra in =diff-mode= tutto
+  ciò che il worktree ha di diverso dalla base: i commit del garzone, ciò
+  che non ha committato, i file nuovi. Git lo calcola con un indice
+  temporaneo (=GIT_INDEX_FILE=), senza toccare l'indice del garzone. Il
+  diff è nel worktree: =RET= su un pezzo apre il file del garzone. Il
+  =C-u d= di oggi, l'intera sessione, se ne va: è già ciò che ~=~ fa.
+- *Prendere:* =C-c p v=, il tasto del commit in Emacs (=C-x v v=, =v= in
+  =vc-dir=). Ciò che il garzone non ha committato si committa sul suo
+  ramo, con un messaggio che scrivi tu nel buffer di commit di Emacs
+  (=log-edit=, =C-c C-c= lo conferma), come ogni commit. Il ramo resta:
+  lo unisci tu, con gli strumenti di sempre. Se non c'è niente da
+  committare lo dice. Il garzone può continuare a lavorare.
+- *Buttare:* =C-c p D=, il tasto di ciò che si cancella davvero (=D= in
+  dired e in ibuffer). Dopo una domanda che dice se il ramo è già unito
+  al tuo =HEAD= o no, Ponteggio ferma il garzone, chiude il suo buffer, e
+  toglie il worktree e il ramo. Dopo che hai unito il ramo, è anche il
+  modo di fare pulizia.
 - *Chiudere il buffer* non tocca il worktree: il lavoro resta finché non
   lo prendi o lo butti. =C-c p G= rilancia il garzone nello stesso
   worktree.
@@ -267,7 +270,7 @@ La riga =+ file= nel buffer del canale testo resta, come notizia.
 - Un figlio aperto in un altro repository, o da un padre senza worktree,
   si apre come oggi, senza worktree.
 - Una cartella che non è in git non ha worktree: il garzone si apre come
-  oggi, e =d= lo dice.
+  oggi, e ~C-c p =~ lo dice.
 
 *** La prova
 
@@ -275,11 +278,11 @@ La riga =+ file= nel buffer del canale testo resta, come notizia.
   (ramo, cartella, base); la revisione vede un file nuovo fatto dalla
   shell, una modifica e un commit, e lascia stare l'indice del garzone;
   prendere committa; buttare toglie worktree e ramo; senza worktree
-  =d= lo dice.
+  ~C-c p =~ lo dice.
 - Con un agente vero, prima del push: un garzone claude nel canale
   terminale e uno nel canale testo, ognuno in un worktree; un file
-  scritto con =Write= e uno dalla shell compaiono in =d=; =C-c p c= e
-  =C-c p k= nel repository vero di prova.
+  scritto con =Write= e uno dalla shell compaiono in ~C-c p =~; =C-c p v= e
+  =C-c p D= nel repository vero di prova.
 
 ** Come si usa
 
