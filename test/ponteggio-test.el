@@ -1420,20 +1420,75 @@ ARGUMENTS) calls TOOL and gives the text it answers.  The script is ended after.
       (delete-process script))))
 
 (ert-deftest ponteggio-strumenti-are-served-as-an-agent-calls-them ()
-  "The script the agent runs, with what a session gives it: the projects."
+  "The script the agent runs, with what a session gives it: one's own gestures, and no more.
+The projects; an agent opened in one and told what to do, shown nowhere, which
+then tells the user itself that it waits; and told more, as one writes to it."
   (skip-unless (ponteggio-test--frame))
   (let* ((root (file-name-as-directory (make-temp-file "proj" t)))
          (name (ponteggio-space-name root))
-         (project--list (list (list root))))
+         (project--list (list (list root)))
+         (ponteggio-agents
+          (list (cons 'stand-in
+                      (ponteggio-agent
+                       '("true") #'ponteggio-agent-plain-launch nil
+                       (ponteggio-session
+                        (list "sh" (expand-file-name "test/sessione/agent.sh" ponteggio-test--root))
+                        '(ready said reply use result note ask answered done end change))))
+                (cons 'shell (ponteggio-agent '("sh") #'ponteggio-agent-plain-launch nil))))
+         (ponteggio-garzone-agent 'stand-in)
+         (agent (format "stand-in: %s" name))
+         (terminal (format "shell: %s" name)))
     (should
      (ponteggio-test--with-server
       (lambda ()
         (unwind-protect
-            (ponteggio-test--mcp
-             (ponteggio-strumenti-servers)
-             (lambda (tools call)
-               (should (equal tools '("projects")))
-               (should (equal (funcall call "projects" nil) (format "%s %s" name root)))))
+            (ponteggio-test--on-frame
+             '("file")
+             (lambda ()
+               (switch-to-buffer "file")
+               (ponteggio-test--mcp
+                (ponteggio-strumenti-servers)
+                (lambda (tools call)
+                  (should (equal tools '("projects" "open-agent" "tell")))
+                  (should (equal (funcall call "projects" nil) (format "%s %s" name root)))
+                  ;; Opened in a project and told: shown nowhere, the user's windows stay.
+                  (should (string-prefix-p (format "%s is open in %s" agent root)
+                                           (funcall call "open-agent"
+                                                    `((where . ,name) (message . "write a.txt")))))
+                  (should (equal (ponteggio-test--windows) '("file")))
+                  ;; It was told: it works, and asks leave; it waits for the user, not for the
+                  ;; agent that opened it.
+                  (should (equal (ponteggio-test--until
+                                  (lambda () (equal (buffer-local-value 'ponteggio-buffer-state
+                                                                        (get-buffer agent))
+                                                    '(waiting "Write"))))
+                                 t))
+                  (should (string-search "> write a.txt"
+                                         (with-current-buffer agent (buffer-string))))
+                  ;; Told more while it is in a turn: what one is told, it is told.
+                  (should (string-search "The agent is in a turn"
+                                         (funcall call "tell" `((agent . ,agent) (message . "more")))))
+                  ;; A terminal is told as one types in it.
+                  (with-current-buffer "file" (setq-local default-directory root))
+                  (ponteggio-terminal root)
+                  (switch-to-buffer "file")
+                  (should (equal (funcall call "tell" `((agent . ,terminal) (message . "echo hi > out")))
+                                 (format "%s is told" terminal)))
+                  (should (equal (ponteggio-test--until
+                                  (lambda () (file-exists-p (expand-file-name "out" root))))
+                                 t))
+                  ;; Nowhere, and nobody.
+                  (should (string-search "No project or directory nowhere"
+                                         (funcall call "open-agent"
+                                                  '((where . "nowhere") (message . "x")))))
+                  (should (string-search "No agent nobody"
+                                         (funcall call "tell" '((agent . "nobody") (message . "x")))))))))
+          (seq-do (lambda (buffer)
+                    (when (get-buffer buffer)
+                      (when-let* ((process (get-buffer-process buffer)))
+                        (set-process-query-on-exit-flag process nil))
+                      (kill-buffer buffer)))
+                  (list agent terminal))
           (delete-directory root t)))))))
 
 (ert-deftest ponteggio-sessione-goals-are-yours-and-the-agent-reaches-them ()
@@ -1461,7 +1516,7 @@ ARGUMENTS) calls TOOL and gives the text it answers.  The script is ended after.
             (ponteggio-test--mcp
              (ponteggio-sessione--servers (current-buffer))
              (lambda (tools call)
-               (should (equal tools '("projects" "goals" "goal-reached")))
+               (should (equal tools '("projects" "open-agent" "tell" "goals" "goal-reached")))
                (should (equal (funcall call "goals" nil)
                               "1 [ ] the tests pass\n2 [ ] the docs say so"))
                (should (equal (funcall call "goal-reached" '((number . "2")))

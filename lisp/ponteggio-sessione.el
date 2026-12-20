@@ -421,6 +421,9 @@ The buffer tells it, and what is asked, in words."
                      (string-trim (ponteggio-sessione--shown (assq 'ask pending)))))
     (ponteggio-state-set (current-buffer) after)))
 
+(defvar-local ponteggio-sessione-first nil
+  "What the session is told as soon as it has begun, once; nil for nothing.")
+
 (defun ponteggio-sessione-event (buffer event)
   "Take EVENT, a `ponteggio-told', for the session in BUFFER.
 This is where the buffer of a session changes, and only here: its state and what
@@ -433,7 +436,11 @@ header says, and its text, to which what the event shows is added."
         (`(ready ,id ,modes)
          (pcase-let ((`(sessione ,agent ,folder ,_) ponteggio-buffer-what))
            (setq-local ponteggio-buffer-what (ponteggio-what-sessione agent folder id))
-           (setq-local ponteggio-sessione-modes modes))))
+           (setq-local ponteggio-sessione-modes modes))
+         ;; What it was opened to be told, it is told as soon as it can hear.
+         (when-let* ((first ponteggio-sessione-first))
+           (setq-local ponteggio-sessione-first nil)
+           (ponteggio-sessione-say first))))
       (setq-local ponteggio-sessione-goals (ponteggio-sessione-goals ponteggio-sessione-goals event))
       (setq-local header-line-format (ponteggio-sessione-goals-line ponteggio-sessione-goals))
       (ponteggio-sessione--keeping-the-end
@@ -572,9 +579,10 @@ One does not write in it: its keys are commands.
   (setq-local truncate-lines nil)
   (setq-local word-wrap t))
 
-(defun ponteggio-sessione-open (name what)
+(defun ponteggio-sessione-open (name what &optional first)
   "Open WHAT, a session, in a buffer named NAME, and give the buffer.
-The buffer says what it is, as `ponteggio-pontata-read' reads it."
+The buffer says what it is, as `ponteggio-pontata-read' reads it.  FIRST, if
+given, is said as soon as the session has begun."
   (pcase-let* ((`(sessione ,_ ,directory ,_) what)
                (buffer (generate-new-buffer name)))
     (with-current-buffer buffer
@@ -582,6 +590,7 @@ The buffer says what it is, as `ponteggio-pontata-read' reads it."
       (setq-local default-directory (file-name-as-directory directory))
       (ponteggio-sessione-mode)
       (ponteggio-pontata-mark what)
+      (setq-local ponteggio-sessione-first first)
       (setq-local ponteggio-sessione-key (format "ponteggio-%x" (random most-positive-fixnum)))
       (add-hook 'kill-buffer-hook
                 (lambda () (ignore-errors (mcp-server-lib-unregister-server ponteggio-sessione-key)))
@@ -831,6 +840,17 @@ session."
   (interactive nil ponteggio-sessione-mode)
   (ponteggio-sessione--answer nil))
 
+(defun ponteggio-sessione-start (directory &optional agent first)
+  "Open a session in DIRECTORY with AGENT, and give its buffer; show it nowhere.
+AGENT is a name of `ponteggio-agents', and `ponteggio-garzone-agent' when it is
+not said.  FIRST, if given, is said to the agent as soon as the session has
+begun, as one would write it."
+  (let* ((directory (expand-file-name directory))
+         (agent (or agent ponteggio-garzone-agent))
+         (name (format "%s: %s" agent (file-name-nondirectory (directory-file-name directory))))
+         (what (ponteggio-what-sessione agent directory nil)))
+    (ponteggio-sessione-open name what first)))
+
 ;;;###autoload
 (defun ponteggio-sessione (directory &optional agent)
   "Open a session in DIRECTORY: AGENT without its terminal; go to it.
@@ -842,10 +862,7 @@ with a prefix argument it asks which agent too."
                               (if-let* ((project (project-current))) (project-root project)))
          (and current-prefix-arg
               (intern (completing-read "Agent: " (seq-map #'car ponteggio-agents) nil t)))))
-  (let* ((directory (expand-file-name directory))
-         (agent (or agent ponteggio-garzone-agent))
-         (name (format "%s: %s" agent (file-name-nondirectory (directory-file-name directory)))))
-    (ponteggio-go (ponteggio-sessione-open name (ponteggio-what-sessione agent directory nil)))))
+  (ponteggio-go (ponteggio-sessione-start directory agent)))
 
 (keymap-set ponteggio-command-map "S" #'ponteggio-sessione)
 
