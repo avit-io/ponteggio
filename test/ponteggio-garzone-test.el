@@ -83,36 +83,27 @@ EVENT is a pair: what is told in a terminal, and in text."
     ((tool) . (helper 1 "x")) ((stop) . (note "x")))
   "What a garzone can tell: in a terminal, and in text.")
 
-(defun ponteggio-garzone-test--apart (gen)
-  "GEN, with a seed that says nothing of the ones beside it."
-  ;; shortcut: in Sinopia the parts of a tuple, and of a list, have seeds a constant apart, and
-  ;; of two choices among four only half of the pairs come out; when it mixes them, this goes.
-  (lambda (seed size)
-    (sinopia-gen-run gen
-                     (string-to-number (substring (secure-hash 'sha256 (number-to-string seed)) 0 14)
-                                       16)
-                     size)))
-
 (defun ponteggio-garzone-test--gen-steps ()
   "A generator of what happens, after two garzoni are opened, one in each channel.
 A step has the place of the garzone it happens to, among those opened."
   (let* ((one (lambda (tag &rest gens)
-                (sinopia-gen-tuple
-                 (cons (sinopia-gen-element (list tag))
-                       (seq-map #'ponteggio-garzone-test--apart
-                                (cons (sinopia-gen-element '(0 1 2 3)) gens))))))
+                (sinopia-gen-tuple (append (list (sinopia-gen-element (list tag))
+                                                 (sinopia-gen-element '(0 1 2 3)))
+                                           gens))))
          (tell (funcall one 'tell (sinopia-gen-element ponteggio-garzone-test--events))))
     (sinopia-gen-map
-     (lambda (steps) (append '((open 0 terminale "/w/api/") (open 0 testo "/w/web/")) steps))
-     (sinopia-gen-list
-      (ponteggio-garzone-test--apart
-       (sinopia-gen-one-of
-        (list tell tell tell tell
-              (funcall one 'open (sinopia-gen-element '(terminale testo))
-                       (sinopia-gen-element '("/w/api/" "/w/web/")))
-              (funcall one 'rename (sinopia-gen-element '("fattura" "review" "quiet")))
-              (funcall one 'again)
-              (funcall one 'close))))))))
+     (lambda (parts)
+       (append '((open 0 terminale "/w/api/") (open 0 testo "/w/web/")) (apply #'append parts)))
+     ;; Two lists: with one, few garzoni have the time to wait, or to be gone.
+     (sinopia-gen-tuple
+      (make-list 2 (sinopia-gen-list
+                    (sinopia-gen-one-of
+                     (list tell tell tell tell
+                           (funcall one 'open (sinopia-gen-element '(terminale testo))
+                                    (sinopia-gen-element '("/w/api/" "/w/web/")))
+                           (funcall one 'rename (sinopia-gen-element '("fattura" "review" "quiet")))
+                           (funcall one 'again)
+                           (funcall one 'close)))))))))
 
 (defun ponteggio-garzone-test--step (ids step)
   "Make STEP happen, and give the ids of the garzoni opened so far, IDS or one more."
