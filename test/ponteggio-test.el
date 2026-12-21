@@ -573,6 +573,22 @@ Its size is taken once, as it starts: what the window does before is lost."
           (should (equal (ponteggio-test--until
                           (lambda () (file-exists-p (expand-file-name "out" directory))))
                          t))
+          ;; A tab one comes back to has the point where it was: the window goes to the
+          ;; cursor again, unless one is reading back.
+          (with-current-buffer buffer
+            (let ((inhibit-read-only t)
+                  (window (selected-window))
+                  (cursor (lambda () (marker-position (eat-term-display-cursor eat-terminal)))))
+              (set-window-buffer window buffer)
+              (eat-term-process-output eat-terminal "one\r\ntwo")
+              (set-window-point window (point-min))
+              (eat-emacs-mode)
+              (ponteggio-garzone-eat-follow window)
+              (should (equal (window-point window) (point-min)))
+              (eat-semi-char-mode)
+              (ponteggio-garzone-eat-follow window)
+              (should (equal (window-point window) (funcall cursor)))
+              (should (equal (> (funcall cursor) (point-min)) t))))
           (process-send-string (get-buffer-process buffer) "\n")
           (should (equal (ponteggio-test--until (lambda () (not (get-buffer-process buffer)))) t))
           (should (equal (buffer-live-p buffer) t)))
