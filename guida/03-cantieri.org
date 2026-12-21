@@ -50,11 +50,7 @@ non ci mette mano.
 
 * Chi aspetta, e dove
 
-La riga dice i garzoni per cantiere, e chi ti aspetta ha =!=:
-
-#+begin_example
-api: claude* qwen!  ·  web: claude~
-#+end_example
+La riga dice quanti garzoni ti aspettano, in qualunque cantiere: =! 2=.
 
 | =C-c p n= | va al prossimo garzone che ti aspetta, in qualunque cantiere |
 | =C-c p s= | va a un garzone: prima quelli che non si vedono              |

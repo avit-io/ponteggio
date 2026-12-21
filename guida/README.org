@@ -82,14 +82,8 @@ C-c p n                il prossimo garzone che ti aspetta, in qualunque cantiere
 C-x t b  …  C-x t 0    un garzone a tutto schermo, e indietro
 #+end_example
 
-Nella riga in basso, tutti i garzoni per cantiere, e come stanno: =*=
-lavora, =!= ti aspetta, =~= è uscito.
-
-#+begin_example
-api: claude*  ·  web: claude!
-#+end_example
-
-=C-c p e= li dice per intero, in un elenco.
+Nella riga in basso, quanti garzoni ti aspettano: =! 2=. =C-c p e= dice
+come stanno tutti, in un elenco.
 
 * Una giornata
 

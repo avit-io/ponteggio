@@ -63,7 +63,9 @@ Dentro un terminale vterm:
 | =ponteggio-garzone-environment= | niente                    | che cosa togliere o mettere nell'ambiente di un garzone |
 | =display-buffer-alist=          | di Emacs                  | dove compare un buffer, anche un garzone (capitolo 2)   |
 
-* I segni nella riga
+* I segni di un garzone
+
+Nella sua mode line e nell'elenco.
 
 | =*= | lavora     |
 | =!= | ti aspetta |
