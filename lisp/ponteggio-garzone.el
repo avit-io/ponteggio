@@ -394,10 +394,13 @@ starts, to show it: the terminal is born as large as the window it is in."
                 (or (ponteggio-garzone--agent what)
                     (user-error "No agent named %s in `ponteggio-agents'" agent)))
                (`(,arguments . ,environment)
-                (if (and codec (not server-process))
-                    (user-error
-                     "Emacs is not a server, so the agent could not tell: M-x server-start")
-                  (funcall launch command)))
+                (cond
+                 ((not launch)
+                  (user-error "The agent %s has no terminal: C-c p S opens it in text" agent))
+                 ((and codec (not server-process))
+                  (user-error
+                   "Emacs is not a server, so the agent could not tell: M-x server-start"))
+                 (t (funcall launch command))))
                (token (format "%d-%s" (emacs-pid) (format-time-string "%s%N")))
                (environment (append environment
                                     (ponteggio-garzone--environment token directory)))

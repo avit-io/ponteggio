@@ -1650,5 +1650,202 @@ The check is Sinopia's, and is loaded from there: without it this is skipped."
                                               t "\\.el\\'"))
                  nil)))
 
+;;;; Ponteggio's own harness
+
+(ert-deftest ponteggio-harness-asks-the-model-in-its-language ()
+  (pcase-let* ((model (nth 4 (ponteggio-model "http://localhost:9/v1/" "qwen"
+                                              ponteggio-harness-lettore)))
+               (`(,url ,headers ,body)
+                (ponteggio-harness-request model '(((role . "user") (content . "è?"))) nil))
+               (sent (json-parse-string (decode-coding-string body 'utf-8) :object-type 'alist
+                                        :array-type 'list :false-object nil)))
+    (should (equal url "http://localhost:9/v1/chat/completions"))
+    (should (equal headers '(("Content-Type" . "application/json"))))
+    (should (equal (alist-get 'model sent) "qwen"))
+    (should (equal (alist-get 'stream sent) nil))
+    (should (equal (alist-get 'messages sent) '(((role . "user") (content . "è?")))))
+    (should (equal (seq-map (lambda (tool) (alist-get 'name (alist-get 'function tool)))
+                            (alist-get 'tools sent))
+                   '("read_file" "list_files" "search")))
+    ;; The key, when there is one, goes in a header.
+    (should (equal (cadr (ponteggio-harness-request model nil "k"))
+                   '(("Content-Type" . "application/json") ("Authorization" . "Bearer k"))))))
+
+(ert-deftest ponteggio-harness-reads-what-the-model-answers ()
+  (should (equal (ponteggio-harness-read
+                  '((choices ((message (role . "assistant") (content . " Here. ")
+                                       (reasoning . "I think"))))))
+                 (sinopia-ok (list (list (ponteggio-told-reply "Here.")) nil
+                                   '((role . "assistant") (content . " Here. "))))))
+  (pcase-let ((`(ok (,events ,calls ,message))
+               (ponteggio-harness-read
+                '((choices ((message (role . "assistant") (content . "")
+                                     (tool_calls ((id . "c1") (index . 0) (type . "function")
+                                                  (function (name . "read_file")
+                                                            (arguments . "{\"path\":\"a\"}")))))))))))
+    (should (equal events (list (ponteggio-told-use "read_file" "{\"path\":\"a\"}"))))
+    (should (equal calls '(("c1" "read_file" "{\"path\":\"a\"}"))))
+    (should (equal (alist-get 'tool_calls message)
+                   [((id . "c1") (type . "function")
+                     (function (name . "read_file") (arguments . "{\"path\":\"a\"}")))])))
+  (should (equal (car (ponteggio-harness-read '((error (message . "no such model")))))
+                 'err)))
+
+(ert-deftest ponteggio-harness-a-model-has-only-its-tools-and-its-folder ()
+  (let* ((folder (file-name-as-directory (make-temp-file "cantiere" t)))
+         (outside (make-temp-file "fuori"))
+         (plan (lambda (name arguments)
+                 (ponteggio-harness-plan ponteggio-harness-lettore (list "c" name arguments)
+                                         folder))))
+    (unwind-protect
+        (progn
+          (make-symbolic-link outside (expand-file-name "link" folder))
+          (should (equal (funcall plan "write_file" "{}")
+                         (sinopia-err "You have no tool write_file.")))
+          (should (eq (car (funcall plan "read_file" "not json")) 'err))
+          (should (eq (car (funcall plan "read_file" "[1]")) 'err))
+          (should (eq (car (funcall plan "read_file" "{\"path\":\"../x\"}")) 'err))
+          (should (eq (car (funcall plan "read_file" "{\"path\":\"/etc/passwd\"}")) 'err))
+          (should (eq (car (funcall plan "read_file" "{\"path\":\"link\"}")) 'err))
+          (should (eq (car (funcall plan "search" "{}")) 'err))
+          (should (eq (car (funcall plan "read_file" "{\"path\":\"a\"}")) 'ok)))
+      (delete-directory folder t)
+      (delete-file outside))))
+
+(ert-deftest ponteggio-harness-the-reader-reads-and-changes-nothing ()
+  "Its tools read the folder; held to reading, their plans mean the same."
+  (let ((folder (file-name-as-directory (make-temp-file "cantiere" t))))
+    (unwind-protect
+        (let ((tell (lambda (name arguments)
+                      (pcase-let ((`(ok ,plan) (ponteggio-harness-plan
+                                                ponteggio-harness-lettore
+                                                (list "c" name arguments) folder)))
+                        (should (equal (sinopia-effect-denote (sinopia-effect-reading plan))
+                                       (sinopia-effect-denote plan)))
+                        (let ((default-directory folder))
+                          (car (sinopia-effect-perform plan)))))))
+          (make-directory (expand-file-name "src" folder))
+          (write-region "uno\ndue\n" nil (expand-file-name "src/a.txt" folder))
+          (write-region "tre\n" nil (expand-file-name "b.txt" folder))
+          (should (equal (funcall tell "read_file" "{\"path\":\"src/a.txt\"}") "uno\ndue\n"))
+          (should (equal (funcall tell "read_file" "{\"path\":\"c.txt\"}") "No file c.txt."))
+          (when (executable-find "rg")
+            (should (equal (funcall tell "list_files" "{}") "b.txt\nsrc/a.txt\n"))
+            (should (equal (funcall tell "search" "{\"pattern\":\"du\"}") "src/a.txt:2:due\n"))
+            (should (equal (funcall tell "search" "{\"pattern\":\"zz\"}") "Nothing found."))))
+      (delete-directory folder t))))
+
+(defun ponteggio-test--model (answers)
+  "A stand-in of a model at a port of this machine, which gives ANSWERS in order.
+The answer is (PORT . HEARD): HEARD gives what it was sent, each parsed, in order.
+It speaks HTTP as little as a client of `url' needs."
+  (let* ((heard (generate-new-buffer " heard"))
+         (server
+          (make-network-process
+           :name "stand-in model" :server t :host 'local :service t :noquery t
+           :coding 'binary
+           :filter
+           (lambda (connection chunk)
+             (let ((got (concat (or (process-get connection 'got) "") chunk)))
+               (process-put connection 'got got)
+               (when-let* ((end (string-search "\r\n\r\n" got))
+                           (length (and (string-match "Content-Length: \\([0-9]+\\)" got)
+                                        (string-to-number (match-string 1 got))))
+                           ((>= (- (length got) end 4) length)))
+                 (let* ((sent (json-parse-string
+                               (decode-coding-string (substring got (+ end 4)) 'utf-8)
+                               :object-type 'alist :array-type 'list :false-object nil))
+                        (count (with-current-buffer heard
+                                 (setq-local ponteggio-test--heard
+                                             (append (bound-and-true-p ponteggio-test--heard)
+                                                     (list sent)))
+                                 (length ponteggio-test--heard)))
+                        (body (encode-coding-string
+                               (json-serialize (or (nth (1- count) answers)
+                                                   '((error (message . "no more")))))
+                               'utf-8)))
+                   (process-send-string
+                    connection
+                    (format "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s"
+                            (length body) body))
+                   (process-send-eof connection)))))))
+         (port (process-contact server :service)))
+    (process-put server 'heard heard)
+    (cons port (lambda () (buffer-local-value 'ponteggio-test--heard heard)))))
+
+(defvar ponteggio-test--heard)
+
+(ert-deftest ponteggio-harness-a-turn-reads-and-answers ()
+  "From what you say to the answer: the model calls a tool, is told, and answers."
+  (let* ((folder (file-name-as-directory (make-temp-file "cantiere" t)))
+         (call '((choices . [((message (role . "assistant") (content . "")
+                                         (tool_calls . [((id . "c1") (type . "function")
+                                                         (function (name . "read_file")
+                                                                   (arguments . "{\"path\":\"README\"}")))])))])))
+         (reply '((choices . [((message (role . "assistant") (content . "It says ciao.")))])))
+         (model (ponteggio-test--model (list call reply)))
+         (ponteggio-agents
+          (list (cons 'qwen (ponteggio-model (format "http://127.0.0.1:%d/v1" (car model))
+                                             "qwen" ponteggio-harness-lettore))))
+         (buffer nil))
+    (unwind-protect
+        (progn
+          (write-region "ciao\n" nil (expand-file-name "README" folder))
+          (write-region "Be kind.\n" nil (expand-file-name "AGENTS.md" folder))
+          (should-error (ponteggio-garzone folder 'qwen) :type 'user-error)
+          (setq buffer (ponteggio-sessione-start folder 'qwen))
+          (should (equal (ponteggio-sessione-tells (buffer-local-value 'ponteggio-buffer-what buffer))
+                         '(ready said reply use result note done)))
+          (with-current-buffer buffer (ponteggio-sessione-say "What does README say?"))
+          (should (equal (buffer-local-value 'ponteggio-buffer-state buffer)
+                         (ponteggio-state-working)))
+          (should (ponteggio-test--until
+                   (lambda () (equal (buffer-local-value 'ponteggio-buffer-state buffer)
+                                     (ponteggio-state-idle)))))
+          (let ((text (with-current-buffer buffer (buffer-string)))
+                (heard (funcall (cdr model))))
+            (should (string-search "> What does README say?" text))
+            (should (string-search "[read_file] {\"path\":\"README\"}" text))
+            (should (string-search "= ciao" text))
+            (should (string-search "It says ciao." text))
+            (should (= (length heard) 2))
+            (should (string-search "Be kind." (alist-get 'content (car (alist-get 'messages
+                                                                                 (car heard))))))
+            ;; The second time the model hears its call and what the tool gave.
+            (should (equal (seq-map (lambda (message) (alist-get 'role message))
+                                    (alist-get 'messages (cadr heard)))
+                           '("system" "user" "assistant" "tool")))
+            (should (equal (alist-get 'content (car (last (alist-get 'messages (cadr heard)))))
+                           "ciao\n"))
+            ;; The conversation keeps the turn, and a new one goes on from it.
+            (should (equal (length (buffer-local-value 'ponteggio-harness-messages buffer)) 5))))
+      (when (buffer-live-p buffer) (kill-buffer buffer))
+      (seq-do #'delete-process (seq-filter (lambda (process)
+                                            (string-prefix-p "stand-in model" (process-name process)))
+                                          (process-list)))
+      (delete-directory folder t))))
+
+(ert-deftest ponteggio-harness-a-turn-can-be-stopped ()
+  "A model that does not answer: the turn is stopped, and what comes later is dropped."
+  (let* ((folder (file-name-as-directory (make-temp-file "cantiere" t)))
+         (mute (make-network-process :name "mute model" :server t :host 'local :service t
+                                     :noquery t :filter #'ignore))
+         (ponteggio-agents
+          (list (cons 'qwen (ponteggio-model (format "http://127.0.0.1:%d/v1"
+                                                     (process-contact mute :service))
+                                             "qwen" ponteggio-harness-lettore))))
+         (buffer (ponteggio-sessione-start folder 'qwen)))
+    (unwind-protect
+        (with-current-buffer buffer
+          (ponteggio-sessione-say "hello")
+          (should-error (ponteggio-sessione-say "again") :type 'user-error)
+          (ponteggio-sessione-stop)
+          (should (equal ponteggio-buffer-state (ponteggio-state-idle)))
+          (should (string-search "# you stopped the turn" (buffer-string)))
+          (should-error (ponteggio-sessione-stop) :type 'user-error))
+      (kill-buffer buffer)
+      (delete-process mute)
+      (delete-directory folder t))))
+
 (provide 'ponteggio-test)
 ;;; ponteggio-test.el ends here
