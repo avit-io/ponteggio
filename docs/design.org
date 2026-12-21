@@ -348,7 +348,8 @@ non si cerca.
 * Le leggi
 
 Ogni legge ha un nome, ed è un test con quel nome. Un difetto comincia da
-qui: prima la legge che lo vede, poi il codice.
+qui: prima la legge che lo vede, poi il codice. Un test legge questa
+sezione: una legge nominata qui è un test, o [[file:passi.org][passi]] dice che cosa manca.
 
 ** Il garzone
 

@@ -18,7 +18,7 @@ MCP     ?= ../mcp-server-lib.el
 # The laws, as tests of ERT. The ones of the effect give the frame of the batch a size.
 test:
 	$(EMACS) --batch -Q -L lisp -L $(ACP) -L $(MCP) -L $(SINOPIA)/lisp -l $(SINOPIA)/tools/good-parts.el \
-	  -l test/ponteggio-test.el -f ert-run-tests-batch-and-exit
+	  -l test/ponteggio-test.el -l test/ponteggio-disegno-test.el -f ert-run-tests-batch-and-exit
 
 # No warning is let through.
 compile:

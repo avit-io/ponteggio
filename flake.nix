@@ -64,7 +64,8 @@
           {
             src = pkgs.lib.fileset.toSource {
               root = ./.;
-              fileset = pkgs.lib.fileset.unions [ ./lisp ./test ];
+              # docs: a test holds the design and the laws together.
+              fileset = pkgs.lib.fileset.unions [ ./lisp ./test ./docs ];
             };
             # ripgrep: the tools of the reader search with it.
             nativeBuildInputs = [ emacs pkgs.ripgrep ];
@@ -75,7 +76,7 @@
             -f batch-byte-compile lisp/*.el
           rm -f lisp/*.elc
           emacs --batch -Q -L lisp -L ${sinopia}/lisp -l ${sinopia}/tools/good-parts.el \
-            -l test/ponteggio-test.el -f ert-run-tests-batch-and-exit
+            -l test/ponteggio-test.el -l test/ponteggio-disegno-test.el -f ert-run-tests-batch-and-exit
           touch $out
         '';
 
