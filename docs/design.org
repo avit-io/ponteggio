@@ -409,6 +409,15 @@ Il codice di oggi non è ancora questo. Per arrivarci:
   =C-x x r= si vede col nome nuovo. Il capocantiere, quando apre un
   garzone con =open_agent=, può dargli il nome dell'attività che gli
   affida.
+- *A chi si manda una riga.* (da fare) Un file non ha legame con un
+  terminale: ogni regola che lo ricava (il progetto, l'ultimo
+  terminale, quello che si vede) prima o poi sbaglia, e manda una riga
+  dove non volevi senza che tu lo veda. Per questo =C-c p l= non
+  indovina: chiede ogni volta a quale terminale o garzone, fra quelli
+  aperti, e propone quello scelto l'ultima volta da quel buffer; =RET=
+  lo conferma. È la convenzione di =M-x compile=, che chiede il comando
+  e propone l'ultimo. Il prefisso non serve più, e il progetto esce da
+  =ponteggio-send=.
 - *Cantiere, nel codice.* (da fare) =ponteggio-buffer-space=,
   =ponteggio-space-of= e =ponteggio-space-name= diventano del cantiere,
   e «spazio» esce anche da qui: resta, in intonaco, lo spazio di lavoro,
@@ -1223,8 +1232,8 @@ non una promessa.
   da cui Ponteggio dipende. =eat= non è stato provato.
 - Ciò che si manda a un terminale sono righe, ognuna col suo invio: a
   una shell sono comandi, uno dopo l'altro; a un agente nel suo
-  terminale più righe sono più messaggi, non uno solo. Se il terminale
-  del progetto non c'è, =ponteggio-send= lo dice e non lo apre.
+  terminale più righe sono più messaggi, non uno solo. A chi mandarle
+  lo dici tu: vedi «A chi si manda una riga», nei punti da fare.
 - Una shell che esce non lo racconta: il suo buffer resta fermo, senza
   =~=. =ponteggio-garzone-again= la rilancia lo stesso, perché guarda il
   processo.

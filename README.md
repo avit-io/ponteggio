@@ -86,7 +86,7 @@ terminale, dove gli altri tasti vanno a chi ci lavora.
 | `C-c p n` | `ponteggio-next`    | va al prossimo garzone che ti aspetta, in qualunque cantiere          |
 | `C-c p s` | `ponteggio-show`    | va a un garzone, di qualunque cantiere: prima propone quelli che non si vedono |
 | `C-c p t` | `ponteggio-terminal` | va al terminale del progetto, e lo apre dove sei se non c'è; col prefisso, un altro |
-| `C-c p l` | `ponteggio-send` | manda la riga, o la regione, al terminale del progetto; col prefisso chiede a quale |
+| `C-c p l` | `ponteggio-send` | manda la riga, o la regione, al terminale del progetto; col prefisso chiede a quale (diventerà: chiede sempre, e propone l'ultimo) |
 
 Ponteggio decide quale buffer, mai dove: tutto compare come con `C-x b`, nella finestra che lo
 mostra o in quella in cui sei, anche ciò che si apre, come un file con `find-file`.
