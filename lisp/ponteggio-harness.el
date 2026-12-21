@@ -181,6 +181,10 @@ A folder that is not there is made first, with mkdir -p, which is asked too."
          (let ((written (list (sinopia-effect-write file content)
                               (sinopia-effect-out (format "Written %s." (alist-get 'path arguments)))))
                (parent (file-name-directory file)))
+           ;; A write that fails after a command fails where nobody hears it: it is seen before.
+           (when (or (file-directory-p file)
+                     (and (file-directory-p parent) (not (file-writable-p file))))
+             (error "%s cannot be written" (alist-get 'path arguments)))
            (list (sinopia-effect-ask
                   (list "test" "-d" parent)
                   (lambda (there)
@@ -385,12 +389,24 @@ named, in the mode it begins in: it asks the user itself what it must."
     (`(,(or 'run 'live) ,command ,_)
      (concat "run " (combine-and-quote-strings (sinopia-effect--argv command))))))
 
+(defconst ponteggio-harness-runners
+  '("sh" "bash" "dash" "zsh" "ksh" "fish" "env" "sudo" "xargs" "nix" "python" "perl" "ruby"
+    "node" "emacs")
+  "The programs that run whatever they are told: leave for one is for a command.")
+
 (defun ponteggio-harness-always-of (question)
   "What saying always to QUESTION gives leave for: every write, or one program.
+Of a program that runs others, `ponteggio-harness-runners', only that command.
 QUESTION is as `ponteggio-harness-question' gives it."
-  (pcase (split-string-and-unquote question)
-    (`("write" . ,_) "write")
-    (`("run" ,program . ,_) (concat "run " program))))
+  ;; shortcut: the runners are a list, and one that is not there is a program like the others;
+  ;; leave for the whole command, always, if the list is found short.
+  (if (string-prefix-p "write " question)
+      "write"
+    (pcase-let ((`(,_ ,program . ,_) (split-string-and-unquote question)))
+      (if (member (string-trim-right (file-name-nondirectory program) "[0-9.]+")
+                  ponteggio-harness-runners)
+          question
+        (concat "run " program)))))
 
 (defun ponteggio-harness-guard (plan always)
   "PLAN, with a question to the user before each change it makes.
@@ -505,7 +521,11 @@ JSON, are an error the model is told."
       (`(tool ,_ ,_ ,_ ,plan)
        (pcase (sinopia-try (lambda () (json-parse-string arguments :object-type 'alist :array-type 'list
                                                          :null-object nil :false-object nil)))
-         (`(ok ,(and parsed (pred listp) (guard (seq-every-p #'consp parsed)))) (funcall plan parsed folder))
+         (`(ok ,(and parsed (pred listp) (guard (seq-every-p #'consp parsed))))
+          (pcase (sinopia-try (lambda () (funcall plan parsed folder)))
+            (`(ok ,planned) planned)
+            (`(err ,failure) (sinopia-err (format "%s cannot be done so: %s" name
+                                                  (error-message-string failure))))))
          (_ (sinopia-err (format "The arguments of %s are no JSON object: %s" name arguments))))))))
 
 ;;;; The effect
@@ -562,6 +582,7 @@ There is no process: the garzone is ready at once."
                           (content . ,(ponteggio-harness-system
                                        harness default-directory
                                        (ponteggio-harness--agents-text default-directory)))))))
+    (add-hook 'kill-buffer-hook #'ponteggio-harness--drop nil t)
     (setq-local ponteggio-sessione-pending nil)
     (ponteggio-state-set buffer (ponteggio-state-idle))
     (ponteggio-sessione-event buffer (ponteggio-told-ready nil nil))
@@ -583,19 +604,30 @@ There is no process: the garzone is ready at once."
   "Whether TURN is still the turn at work in BUFFER."
   (and (buffer-live-p buffer) (eq (buffer-local-value 'ponteggio-harness-turn buffer) turn)))
 
+(defun ponteggio-harness--drop ()
+  "Drop the turn of the garzone one is on, and what it waits for.
+That is a call to the model, or a plan and its command."
+  (let ((doing ponteggio-harness-doing))
+    (setq-local ponteggio-harness-turn nil)
+    (setq-local ponteggio-harness-doing nil)
+    (setq-local ponteggio-harness-asking nil)
+    (when (buffer-live-p doing)
+      (when (get-buffer-process doing) (delete-process (get-buffer-process doing)))
+      (kill-buffer doing))))
+
+(defun ponteggio-harness--or-end (buffer turn step)
+  "Call STEP, a step of TURN in BUFFER; if it fails the turn ends, and says why.
+Emacs calls a step when the model or a command has ended, and what fails there
+nobody hears: the garzone would work for ever."
+  (condition-case failure (funcall step)
+    (error (ponteggio-harness--end buffer turn nil (format "it could not be done: %s"
+                                                           (error-message-string failure))))))
+
 (defun ponteggio-harness--end (buffer turn ok &optional note)
   "End TURN of BUFFER, well if OK, after NOTE if given."
   (when (ponteggio-harness--ours buffer turn)
-    (let ((doing (buffer-local-value 'ponteggio-harness-doing buffer))
-          (asking (buffer-local-value 'ponteggio-harness-asking buffer)))
-      (with-current-buffer buffer
-        (setq-local ponteggio-harness-turn nil)
-        (setq-local ponteggio-harness-doing nil)
-        (setq-local ponteggio-harness-asking nil))
-      ;; What the turn waited for is dropped: a call to the model, or a plan and its command.
-      (when (buffer-live-p doing)
-        (when (get-buffer-process doing) (delete-process (get-buffer-process doing)))
-        (kill-buffer doing))
+    (let ((asking (buffer-local-value 'ponteggio-harness-asking buffer)))
+      (with-current-buffer buffer (ponteggio-harness--drop))
       (when asking (ponteggio-sessione-event buffer (ponteggio-told-answered (car asking) nil))))
     (when note (ponteggio-sessione-event buffer (ponteggio-told-note note)))
     (ponteggio-sessione-event buffer (ponteggio-told-done ok))))
@@ -642,19 +674,26 @@ STEPS is how many more times the turn may call it."
                        (let ((answer (ponteggio-harness--answer status)))
                          (kill-buffer (current-buffer))
                          (when (ponteggio-harness--ours buffer turn)
-                           (pcase (pcase answer
-                                    (`(ok ,answer) (ponteggio-harness-read answer))
-                                    (failed failed))
-                             (`(err ,text) (ponteggio-harness--end buffer turn nil text))
-                             (`(ok (,events ,calls ,message))
-                              (seq-do (lambda (event) (ponteggio-sessione-event buffer event)) events)
-                              (if calls
-                                  (ponteggio-harness--do buffer turn calls message nil steps)
-                                (with-current-buffer buffer
-                                  (setq-local ponteggio-harness-messages
-                                              (append ponteggio-harness-messages (list message))))
-                                (ponteggio-harness--end buffer turn t)))))))
+                           (ponteggio-harness--or-end
+                            buffer turn
+                            (lambda () (ponteggio-harness--hear buffer turn answer steps))))))
                      nil t t))))))
+
+(defun ponteggio-harness--hear (buffer turn answer steps)
+  "Go on with TURN of BUFFER after ANSWER of the model, a result.
+STEPS is how many more times the turn may call it."
+  (pcase (pcase answer
+           (`(ok ,answer) (ponteggio-harness-read answer))
+           (failed failed))
+    (`(err ,text) (ponteggio-harness--end buffer turn nil text))
+    (`(ok (,events ,calls ,message))
+     (seq-do (lambda (event) (ponteggio-sessione-event buffer event)) events)
+     (if calls
+         (ponteggio-harness--do buffer turn calls message nil steps)
+       (with-current-buffer buffer
+         (setq-local ponteggio-harness-messages
+                     (append ponteggio-harness-messages (list message))))
+       (ponteggio-harness--end buffer turn t)))))
 
 (defun ponteggio-harness--do (buffer turn calls message told steps)
   "Do CALLS of the model of BUFFER, in order, for TURN; then call it again.
@@ -672,20 +711,22 @@ a turn stopped in between leaves no call without its answer."
                                                                          buffer))))
             (answered (lambda (ok text)
                         (when (ponteggio-harness--ours buffer turn)
-                          (ponteggio-sessione-event buffer (ponteggio-told-result ok text))
-                          (ponteggio-harness--do
-                           buffer turn rest message
-                           (append told `(((role . "tool") (tool_call_id . ,id) (name . ,name)
-                                           (content . ,text))))
-                           steps)))))
+                          (ponteggio-harness--or-end
+                           buffer turn
+                           (lambda ()
+                             (ponteggio-sessione-event buffer (ponteggio-told-result ok text))
+                             (ponteggio-harness--do
+                              buffer turn rest message
+                              (append told `(((role . "tool") (tool_call_id . ,id) (name . ,name)
+                                              (content . ,text))))
+                              steps)))))))
        ;; In the garzone: a gesture is done on it as its plan is made.
        (pcase (with-current-buffer buffer
                 (ponteggio-harness-plan harness (car calls) default-directory))
          (`(err ,text) (funcall answered nil text))
          (`(ok ,plan)
           (with-current-buffer buffer
-            (setq-local ponteggio-harness-doing
-                        (sinopia-effect-perform-later
+            (let ((work (sinopia-effect-perform-later
                          (ponteggio-harness-guard plan ponteggio-harness-always)
                          (pcase-lambda (`(,out ,_ ,code ,_))
                            (funcall answered (equal code 0) out))
@@ -693,7 +734,10 @@ a turn stopped in between leaves no call without its answer."
                            (when (and (eq kind 'say) (buffer-live-p buffer))
                              (with-current-buffer buffer
                                (setq-local ponteggio-harness-said (string-trim text)))))
-                         (lambda (then) (ponteggio-harness--ask buffer turn then)))))))))))
+                         (lambda (then) (ponteggio-harness--ask buffer turn then)))))
+              ;; A plan that only reads is over by now, and the turn waits for what follows.
+              (when (buffer-live-p work)
+                (setq-local ponteggio-harness-doing work))))))))))
 
 (defun ponteggio-harness--ask (buffer turn then)
   "Ask the user, in BUFFER, what the plan of TURN said last; THEN takes the answer.
@@ -720,11 +764,9 @@ says so, and y, a or n answer it."
      (ponteggio-sessione-event buffer (ponteggio-told-answered id yes))
      (let ((turn (buffer-local-value 'ponteggio-harness-turn buffer)))
        ;; What the plan does next is done here, in this command: if it fails, the turn ends.
-       (condition-case failure
-           (funcall then (sinopia-ok (pcase yes ('always "a") ('nil "n") (_ "y"))))
-         (error (ponteggio-harness--end buffer turn nil
-                                        (format "it could not be done: %s"
-                                                (error-message-string failure)))))))))
+       (ponteggio-harness--or-end
+        buffer turn
+        (lambda () (funcall then (sinopia-ok (pcase yes ('always "a") ('nil "n") (_ "y"))))))))))
 
 (defun ponteggio-harness-stop (buffer)
   "Stop the turn of the garzone BUFFER is: what it waits for is dropped."
