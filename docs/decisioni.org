@@ -1,0 +1,256 @@
+#+title: Ponteggio: le decisioni
+#+subtitle: Perché è così, e che cosa si è provato prima
+
+Una voce per decisione: che cosa si è scelto, perché, che cosa si è
+scartato. Una voce non si riscrive: se si cambia idea se ne aggiunge
+un'altra, e la vecchia dice da chi è superata. Che cosa Ponteggio è oggi lo
+dice il [[file:design.org][disegno]].
+
+* Il modello
+
+** Le finestre sono di Emacs (2026-12-19)
+
+La prima versione disponeva i garzoni in /tessere/, con una /pontata/ per
+schermo e una /riserva/ di chi non ci stava. Tenevano lo stato nelle
+finestre, dove Emacs non lo conserva: bastava un =C-x 1=. Ora i fatti sono
+sui buffer, e di disposizione Ponteggio non sa niente. Chi ne vuole una la
+trova nelle ricette della guida.
+
+Magit può decidere le finestre perché è una parentesi: lo apri, fai, =q=.
+Ponteggio è acceso tutto il giorno accanto al resto, e un'idea delle
+finestre che non si chiude mai sarebbe un altro editor.
+
+** Il cantiere è una cartella, fissata all'apertura (2026-12-20)
+
+Prima lo spazio era un tab, poi il progetto di =project.el=, con il flake
+annotato. Un tab è una vista e se ne va col suo frame; il flake non lo
+leggeva nessuno. Gli strumenti li dà l'ambiente che Emacs dà a quella
+cartella: con envrc, quello del flake. Ponteggio non fa =direnv allow=: è un
+permesso tuo.
+
+Uno spazio di lavoro che tenga insieme garzoni di più cantieri non esiste.
+
+** Il nome dice che cosa fa, il cantiere dove (2026-12-21)
+
+Sono due fatti, e non si ricavano l'uno dall'altro. Un garzone nasce
+=claude: api=, e il nome dell'attività glielo dai quando la sai, con
+=C-x x r=. Aprire non chiede un nome: nei casi semplici non serve, e non
+deve rallentare.
+
+** L'identità è l'id, non il nome (2026-12-21)
+
+Il codice riconosceva un garzone dal nome del buffer, che si può cambiare.
+Ne venivano voci dell'elenco che non c'erano più, e un =RET= che creava un
+buffer vuoto. L'id si dà all'apertura e resta.
+
+Il gettone che gli hook riportano è un'altra cosa: dice l'/avvio/. Se
+fosse l'id, la fine di un processo vecchio, arrivata tardi, farebbe uscire
+quello appena rilanciato.
+
+** Un garzone ha un canale, non è un tipo di canale (2026-12-20)
+
+Il garzone nel terminale e la sessione sono nati in momenti diversi, come
+due tipi con due funzioni di stato. Per chi guarda sono la stessa cosa: un
+agente al lavoro, che può aspettare.
+
+** Canale e fonte sono due parole (2026-12-21)
+
+«Canale» diceva due cose: come parli con un garzone (terminale o testo), e
+chi c'è dall'altra parte di quello in testo (ACP o un modello). La seconda
+ora è la /fonte/, parola che il disegno usava già. Gli hook sono una fonte
+come le altre.
+
+* L'attenzione
+
+** La riga dice quanti (2026-12-21)
+
+Prima diceva tutti i garzoni, ognuno col cantiere e il segno. Con quattro
+riempiva la barra, si tagliava, e dei tab accanto restava solo il numero.
+Chi sono lo dice l'elenco. Supera l'idea di dirli per nome, dello stesso
+giorno.
+
+** L'elenco è una parentesi (2026-12-20)
+
+Si apre, si guarda, si chiude. È =tabulated-list-mode=, che Emacs ha già,
+e non una vista che Ponteggio tiene in piedi.
+
+** L'ordine è per cantiere e nome (2026-12-21)
+
+L'elenco seguiva l'ordine delle finestre e dei buffer visti per ultimi:
+le voci si spostavano a ogni aggiornamento. Un ordine suo si impara con
+gli occhi. =ponteggio-next= usa lo stesso.
+
+* Gli agenti
+
+** Ponteggio esegue l'agente, non lo sostituisce (2026-12-18)
+
+Lo spunto è [[https://www.masteringemacs.org/article/announcing-dreamcoder][DreamCoder]], di Mickey Petersen: di lì viene il colpo d'occhio,
+non l'architettura. DreamCoder ha un ciclo suo; qui il binario è quello
+pubblicato, in un buffer. Niente server e niente browser.
+
+** Con Claude Code e l'abbonamento Max
+
+Ne segue che l'abbonamento funziona come in un terminale qualunque. Ciò
+che dice la documentazione di Claude Code, letta a dicembre 2026:
+
+- Il login con l'account claude.ai è per l'uso ordinario di Claude Code e
+  delle applicazioni di Anthropic. Chi costruisce prodotti usa una chiave
+  API; a terzi non è permesso offrire quel login, far passare richieste per
+  le credenziali di un abbonamento, o custodirle. Non è impedito a una
+  persona di entrare col proprio abbonamento nel binario non modificato.
+  ([[https://code.claude.com/docs/en/legal-and-compliance][Legal and compliance]])
+- =ANTHROPIC_API_KEY= nell'ambiente viene prima dell'abbonamento; =/status=
+  dice quale è in uso. ([[https://code.claude.com/docs/en/authentication][Authentication]])
+- =claude -p= usa l'abbonamento; con =--bare= serve una chiave, e =--bare= è
+  annunciato come futuro default di =-p=. ([[https://code.claude.com/docs/en/headless][Run Claude Code programmatically]])
+- I limiti di un piano presuppongono un uso ordinario e individuale.
+
+Non è un parere legale: è come si è letto, e l'ultima parola è di quelle
+pagine e di Anthropic. Che cosa se ne è fatto:
+
+1. Ponteggio non legge le credenziali, non chiama l'API per Claude, non
+   passa token.
+2. L'harness di Ponteggio non è per l'abbonamento: è per un modello
+   locale, o con una chiave.
+3. =ponteggio-garzone-environment= toglie =ANTHROPIC_API_KEY= a chi non deve
+   trovarla.
+4. Più garzoni consumano lo stesso limite, più in fretta.
+5. =claude-agent-acp= lancia Claude Code col suo login: visto entrare con
+   l'abbonamento, senza chiavi nell'ambiente.
+
+** Un agente è un valore (2026-12-18)
+
+Il comando, come lo si lancia perché racconti, chi legge ciò che racconta.
+Un altro agente è un'altra voce di =ponteggio-agents=, non altro codice.
+
+** Gli hook si danno al lancio (2026-12-18)
+
+Con =--settings= per Claude Code, con =QWEN_CODE_SYSTEM_DEFAULTS_PATH= per
+Qwen Code: nei file dell'agente non si scrive niente, e raccontano solo i
+garzoni partiti da qui. Il JSON viaggia in base64, che in una stringa di
+Lisp non ha caratteri da proteggere.
+
+** Un terminale prima si mostra, poi parte (2026-12-20)
+
+Prende la misura una volta, dalla finestra scelta. Partito prima, in una
+finestra più larga di quella dove compare, terrebbe quella sbagliata.
+
+* Il canale testo
+
+** Accanto al terminale, non al suo posto (2026-12-18)
+
+Il terminale è l'agente intero, permessi compresi. Il testo è ciò che
+Emacs sa leggere. Servono tutti e due.
+
+** Un protocollo, non un adattatore per agente (2026-12-19)
+
+Prima si leggeva lo =stream-json= di Claude Code, e ogni altro agente ne
+avrebbe voluto uno suo. ACP è lo standard che c'è.
+
+** Il buffer è gli eventi, mostrati (2026-12-18)
+
+Non si tiene una lista a parte: aggiungere in coda è tutto l'effetto. Si
+scrive in un buffer a parte, come il messaggio di un commit, e non in
+fondo come in un comint, perché qui i tasti sono comandi.
+
+** I permessi li decide l'agente (2026-12-18)
+
+Una politica di Ponteggio sopra la sua sarebbe la seconda. «Sempre»
+sceglie l'opzione dell'agente, riconosciuta dal tipo (=allow_always=) e non
+dall'id, che ogni agente ha il suo.
+
+** La revisione è un diff (2026-12-19)
+
+Ogni modifica tiene la sua patch sulla sua riga, e =d= le raccoglie in
+=diff-mode=. Di Claude Code si prendono i suoi blocchi, perché come testo
+vecchio dà solo le righe attorno. Mostra ciò che l'agente racconta: il
+rimedio è in [[file:proposte/worktree.org][un worktree]].
+
+** Fermare un turno è dirlo all'agente (2026-12-19)
+
+Si manda =session/cancel= e l'agente chiude da sé. Un turno fermato non è
+un turno fallito, e il processo resta.
+
+** La fonte dà eventi, e il canale non sa quale sia (2026-12-21)
+
+Il canale testo chiedeva «è un modello?» a ogni comando, e i due file si
+chiamavano a vicenda. Ora ogni fonte dice come fa cinque gesti, con le
+funzioni generiche di Emacs, che scelgono dall'etichetta della lista:
+niente registro, niente oggetti nuovi.
+
+Agente, strumento e harness non sono somme di Sinopia: hanno dentro delle
+funzioni, e su una funzione non c'è legge da provare.
+
+* Agenti che aprono agenti
+
+** Gli strumenti sono i tuoi gesti (2026-12-19)
+
+Un agente che guarda le issue e chiede su quale lavorare non è una
+funzione: è un messaggio. Ponteggio gli dà i gesti che faresti tu, in MCP
+con =mcp-server-lib=, e ogni garzone ha il suo server, perché gli obiettivi
+sono suoi.
+
+** Nessuno può più di quanto può da solo (2026-12-20)
+
+Un agente può passare una parte dei tuoi permessi, non allargarli. Per
+questo apre solo chi è come lui, nella sua modalità, e non scrive ai
+terminali, che eseguono senza chiedere.
+
+Il capocantiere è un'altra cosa: non ha modalità da passare, e «lo stesso
+agente» aprirebbe solo altri capocantieri. Apre ogni agente, in quella con
+cui comincia, e così chiede da sé ciò che va chiesto.
+
+** «Raggiunto» è la parola dell'agente (2026-12-19)
+
+La verifica è la revisione. Gli obiettivi non dipendono dal piano, che non
+tutti gli agenti danno.
+
+* L'harness
+
+** Un harness di Ponteggio (2026-12-20)
+
+Qwen Code manda 11.362 token di prompt suo a ogni turno, e un Qwen 3.5 da
+9 miliardi, su una macchina che li legge a 9 al secondo, non arriva in
+fondo. Un prompt corto sì: 556 token col lettore.
+
+** Una lingua sola: le chat completion di OpenAI (2026-12-20)
+
+È quella di llama-server, Ollama, vLLM, LM Studio e molti servizi.
+Un'altra si scrive quando serve. La chiamata è =url-retrieve=, che non
+blocca e non vuole dipendenze; per la risposta a pezzi non basterà.
+
+** I permessi dal costruttore (2026-12-20)
+
+Qui non c'è un agente che decide per sé. Un comando scelto dal modello è
+sempre =run=, anche se legge soltanto: chi lo scrive non lo può garantire.
+=list_files= e =search= hanno comandi fissi, scritti qui, e per questo sono
+=ask=.
+
+** =AGENTS.md= sì, =CLAUDE.md= no (2026-12-20)
+
+Il primo lo leggono più agenti, il secondo è di Claude Code.
+
+** Che cosa si è visto coi modelli veri (2026-12-21)
+
+- Lettore, =qwen3.5:0.8b=: un turno con due strumenti in 64 secondi, su CPU.
+- Operaio, =qwen3.5:0.8b=: una scrittura e un comando, chiesti e permessi.
+  Dà il comando come una stringa sola, che si divide in parole.
+- Capocantiere, =qwen3.5:9b=: apre un operaio e segna l'obiettivo, in 11
+  minuti. Lo =0.8b= non regge: lo segna prima di aprire chi lo fa.
+- Ollama dà 4096 token di contesto se non gli si dice altro
+  (=OLLAMA_CONTEXT_LENGTH=): con un file letto non bastano.
+
+* Come si lavora
+
+** Le parole, le leggi, il codice (2026-12-21)
+
+Il disegno raccontava le sue versioni: la riga era descritta in quattro
+modi. Ora sta al presente, e la storia è qui. Una modifica va in
+quest'ordine: la parola nel glossario, la legge rossa, il codice, la legge
+verde. Un difetto comincia dalla legge che lo vede.
+
+** Il dominio in italiano, la meccanica in inglese (2026-12-21)
+
+Le parole del glossario restano quelle anche nel codice, stati compresi,
+così disegno, guida e codice si leggono insieme. =open=, =read=, =show= sono
+la lingua di Emacs.
