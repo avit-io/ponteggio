@@ -1,5 +1,5 @@
 {
-  description = "Ponteggio: tiles on a frame of Emacs, read, arranged and applied, with laws as tests";
+  description = "Ponteggio: agents and terminals in buffers of Emacs, and a line that says which one waits for you";
 
   # Sinopia is the library this is written on, and the check of the subset it is written in
   # (tools/good-parts.el). Its nixpkgs is ours: one Emacs for both.
