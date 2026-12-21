@@ -1037,10 +1037,25 @@ mondo.
 
 E i tuoi gesti, come oggi in MCP ma chiamati direttamente, perché qui
 l'harness è Emacs: =projects=, =open-agent=, =tell=, =goals=,
-=goal-reached=. Non chiedono, come oggi: un garzone aperto con
-=open-agent= ha lo stesso modello e lo stesso harness di chi lo apre, e
-chiede da sé ciò che va chiesto. =review= vuole il worktree, disegnato
-sopra.
+=goal-reached=. Non chiedono, come oggi. =review= vuole il worktree,
+disegnato sopra.
+
+- *Il capocantiere apre ogni agente*: quello che nomina fra
+  =ponteggio-agents= (Claude Code, Qwen Code, un modello con un harness),
+  e =ponteggio-garzone-agent= se non ne nomina uno, come =C-c p S=. Parte
+  nella modalità con cui l'agente comincia, mai in una che lascia di più.
+  Così chiede da sé ciò che va chiesto: Claude Code nei suoi modi, un
+  harness di Ponteggio con la guardia. Il capocantiere non ha modalità
+  da passargli: la regola di MCP («lo stesso agente, nella stessa
+  modalità») qui aprirebbe solo altri capocantieri.
+- *Dice solo a chi ha aperto lui*: =tell= va ai garzoni che ha aperto, e
+  a nessun altro; gli altri sono tuoi. Un agente che non c'è, o un
+  garzone non suo, è un errore che torna al modello, con i nomi che ci
+  sono.
+- *Un gesto si fa mentre si fa il piano*, sul garzone: tocca Emacs, non
+  il mondo di un piano, e il suo piano dice soltanto che cosa ha dato.
+  Nel modello si chiamano =open_agent= e =goal_reached=: i nomi degli
+  strumenti di OpenAI vogliono il trattino basso.
 
 - *Il cantiere è il confine.* Un percorso fuori dal cantiere (o dal suo
   worktree) è un errore che torna al modello, e non diventa un piano.
@@ -1091,6 +1106,8 @@ la risposta di un tasto.
   nuovo.
 - Niente ripresa dopo Emacs: la conversazione muore col buffer.
 - Niente aiutanti, oltre a =open-agent=; niente immagini.
+- Il capocantiere non legge che cosa hanno fatto i suoi garzoni, e non
+  sa quando hanno finito: lo vedi tu, nella riga e nei loro buffer.
 - Claude con l'abbonamento Max no. Con una chiave, Anthropic ha un
   endpoint compatibile con OpenAI: non è provato.
 
@@ -1143,7 +1160,10 @@ Ogni passo è una PR, provata col modello vero prima del push.
    =qwen3.5:0.8b=, una scrittura e un comando, ognuno chiesto e permesso.
    Un comando detto come una stringa sola si divide in parole, senza
    shell: il modello piccolo lo dice così.)
-4. Il capocantiere: i tuoi gesti e gli obiettivi.
+4. Il capocantiere: i tuoi gesti e gli obiettivi. (fatto: con
+   =qwen3.5:9b= apre un operaio, che chiede e scrive, e segna
+   l'obiettivo, in 11 minuti su CPU. Il =0.8b= non regge: segna
+   l'obiettivo prima di aprire chi lo fa.)
 5. Il revisore, dopo il worktree.
 
 * I gradi

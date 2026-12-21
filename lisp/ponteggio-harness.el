@@ -37,6 +37,7 @@
 (require 'sinopia-effect)
 (require 'ponteggio-pontata)
 (require 'ponteggio-sessione)
+(require 'ponteggio-strumenti)
 
 ;;;; Values
 
@@ -276,6 +277,104 @@ one word, and run without a shell: a small model often says it so."
            "after, if there are any.  At the end say briefly what you did.")
    (append ponteggio-harness-tools-reading ponteggio-harness-tools-changing))
   "The worker: it reads, writes and runs in its folder; each change is asked.")
+
+;;;; Your gestures
+
+;; A gesture acts on Emacs, not on the world of a plan: it is done as its plan is made, on the
+;; garzone that is current, and its plan only says what it gave.  It asks nothing, as your
+;; gestures over MCP: what it opens asks the user itself.
+
+(defvar-local ponteggio-harness-opened nil
+  "The garzoni this one opened, their buffers: it tells only those.")
+
+(defun ponteggio-harness--gesture (gesture)
+  "The plan of a tool that does GESTURE, a function of the arguments.
+GESTURE gives (ok TEXT) or (err TEXT); an error of Emacs is the model's too."
+  (lambda (arguments _folder)
+    (pcase (condition-case failure (funcall gesture arguments)
+             (error (sinopia-err (error-message-string failure))))
+      (`(ok ,text) (sinopia-ok (list (sinopia-effect-out text))))
+      (failed failed))))
+
+(defun ponteggio-harness-open-agent (arguments)
+  "Open the agent the ARGUMENTS name where they say, and tell it their message.
+It is any agent of `ponteggio-agents', `ponteggio-garzone-agent' if none is
+named, in the mode it begins in: it asks the user itself what it must."
+  (let* ((where (or (alist-get 'where arguments) ""))
+         (directory (ponteggio-strumenti--directory where))
+         (name (alist-get 'agent arguments))
+         (agent (if (seq-empty-p name) ponteggio-garzone-agent (intern name)))
+         (from (current-buffer)))
+    (cond ((not directory)
+           (sinopia-err (format "No project or directory %s: the tool projects gives those there are"
+                                where)))
+          ((not (assq agent ponteggio-agents))
+           (sinopia-err (format "No agent %s: there are %s" agent
+                                (mapconcat (lambda (agent) (symbol-name (car agent)))
+                                           ponteggio-agents ", "))))
+          (t (let ((buffer (ponteggio-sessione-start directory agent
+                                                     (alist-get 'message arguments))))
+               (with-current-buffer from
+                 (setq-local ponteggio-harness-opened (cons buffer ponteggio-harness-opened)))
+               (sinopia-ok (format (concat "%s is open in %s and told what you said; it tells "
+                                           "the user itself when it waits")
+                                   (buffer-name buffer) directory)))))))
+
+(defun ponteggio-harness-tell (arguments)
+  "Tell the agent the ARGUMENTS name their message: one this garzone opened."
+  (let ((buffer (get-buffer (or (alist-get 'agent arguments) ""))))
+    (if (not (and buffer (memq buffer ponteggio-harness-opened)))
+        (sinopia-err (format "You did not open %s: the user tells it.  You opened: %s"
+                             (alist-get 'agent arguments)
+                             (mapconcat #'buffer-name
+                                        (seq-filter #'buffer-live-p ponteggio-harness-opened)
+                                        ", ")))
+      (with-current-buffer buffer (ponteggio-sessione-say (alist-get 'message arguments)))
+      (sinopia-ok (format "%s is told" (buffer-name buffer))))))
+
+(defconst ponteggio-harness-tools-gestures
+  (list (ponteggio-tool "projects" "The projects of the user, a line each: name and root."
+                        (ponteggio-harness--schema nil nil)
+                        (ponteggio-harness--gesture
+                         (lambda (_) (sinopia-ok (ponteggio-strumenti-projects)))))
+        (ponteggio-tool "open_agent"
+                        "Open an agent in a project or directory and tell it what to do first."
+                        (ponteggio-harness--schema
+                         '((where . "A project, as projects gives it, or a path.")
+                           (message . "What the agent is told first, as the user would write it.")
+                           (agent . "The name of the agent to open; leave it out for the default one."))
+                         '("where" "message"))
+                        (ponteggio-harness--gesture #'ponteggio-harness-open-agent))
+        (ponteggio-tool "tell" "Tell an agent you opened something more."
+                        (ponteggio-harness--schema
+                         '((agent . "Its name, as open_agent gives it.")
+                           (message . "What it is told."))
+                         '("agent" "message"))
+                        (ponteggio-harness--gesture #'ponteggio-harness-tell))
+        (ponteggio-tool "goals" "The goals the user set for you: number, reached or not, what."
+                        (ponteggio-harness--schema nil nil)
+                        (ponteggio-harness--gesture
+                         (lambda (_) (sinopia-ok (ponteggio-sessione-goals-text
+                                                  ponteggio-sessione-goals)))))
+        (ponteggio-tool "goal_reached" "Say that a goal of the user is reached, when it is."
+                        (ponteggio-harness--schema
+                         '((number . "The number of the goal, as goals gives it.")) '("number"))
+                        (ponteggio-harness--gesture
+                         (lambda (arguments)
+                           (ponteggio-sessione-reach (current-buffer)
+                                                     (alist-get 'number arguments))))))
+  "Your gestures, for a model: done at once, on the garzone, without asking.")
+
+(defconst ponteggio-harness-capocantiere
+  (ponteggio-harness
+   (concat "You lead the work in the user's projects, and touch no file yourself.  With "
+           "projects you see the projects; with open_agent you open an agent in one and tell "
+           "it what to do; with tell you tell an agent you opened more.  Each agent asks the "
+           "user itself what it must: you cannot answer for the user.  If the user set goals, "
+           "read them with goals, and say each one reached with goal_reached when it is.  At "
+           "the end say briefly what you did.")
+   ponteggio-harness-tools-gestures)
+  "The foreman: it opens garzoni, tells them their work, and follows the goals.")
 
 ;;;; Leave, by the constructor
 
@@ -579,8 +678,9 @@ a turn stopped in between leaves no call without its answer."
                            (append told `(((role . "tool") (tool_call_id . ,id) (name . ,name)
                                            (content . ,text))))
                            steps)))))
-       (pcase (ponteggio-harness-plan harness (car calls)
-                                      (buffer-local-value 'default-directory buffer))
+       ;; In the garzone: a gesture is done on it as its plan is made.
+       (pcase (with-current-buffer buffer
+                (ponteggio-harness-plan harness (car calls) default-directory))
          (`(err ,text) (funcall answered nil text))
          (`(ok ,plan)
           (with-current-buffer buffer

@@ -241,7 +241,11 @@ sempre. Oggi ci sono due harness:
 - il lettore (`ponteggio-harness-lettore`): elenca, cerca (con `rg`) e legge i file del cantiere, e
   risponde; non cambia niente, quindi non chiede mai;
 - l'operaio (`ponteggio-harness-operaio`): in più scrive un file, ne cambia un testo che c'è una
-  volta sola, e lancia un comando, senza shell.
+  volta sola, e lancia un comando, senza shell;
+- il capocantiere (`ponteggio-harness-capocantiere`): non tocca file; ha i tuoi gesti
+  (`projects`, `open_agent`, `tell`, `goals`, `goal_reached`). Apre l'agente che nomina fra
+  `ponteggio-agents`, anche Claude Code, nella modalità con cui comincia, e dice solo ai garzoni
+  che ha aperto lui.
 
 Ciò che cambia il mondo si riconosce dal costruttore del piano: prima di ogni scrittura e di ogni
 comando il garzone chiede (`y`, `a`, `n`), la riga dice `!`, e `C-c p n` ti ci porta. «Sempre» vale
@@ -313,7 +317,7 @@ Senza Nix bastano le due `lisp/` nel `load-path`.
 | 4     | i permessi come effetti di Sinopia; la revisione su un worktree | disegnato |
 | –     | gli strumenti e gli obiettivi: il garzone che lavora su Ponteggio | qui, nel canale testo |
 | –     | il colpo d'occhio: la riga di tutti i garzoni, l'elenco | qui              |
-| 5     | l'harness di Ponteggio: un modello, un prompt, degli strumenti | il lettore e l'operaio qui; il capocantiere e il revisore disegnati |
+| 5     | l'harness di Ponteggio: un modello, un prompt, degli strumenti | il lettore, l'operaio e il capocantiere qui; il revisore disegnato |
 
 ## I parenti
 
