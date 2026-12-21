@@ -29,6 +29,7 @@
 
 ;;; Code:
 
+(require 'cl-lib)
 (require 'seq)
 (require 'subr-x)
 (require 'url)
@@ -457,11 +458,12 @@ AGENTS is the text of AGENTS.md of the folder, or nil."
 (defun ponteggio-harness-request (model messages key)
   "What is sent to MODEL for MESSAGES: (URL HEADERS BODY).
 MESSAGES are those of the conversation, as the model wants them.  KEY, if
-given, is the secret that opens the service.  BODY is a string of UTF-8."
+given, is the secret that opens the service, a `sinopia-secret': HEADERS has it
+as it is, and who sends them opens it.  BODY is a string of UTF-8."
   (pcase-let ((`(model ,url ,name (harness ,_ ,tools)) model))
     (list (concat (string-remove-suffix "/" url) "/chat/completions")
           (append '(("Content-Type" . "application/json"))
-                  (and key (list (cons "Authorization" (concat "Bearer " key)))))
+                  (and key (list (cons "Authorization" key))))
           (encode-coding-string
            (json-serialize
             `((model . ,name)
@@ -476,6 +478,14 @@ given, is the secret that opens the service.  BODY is a string of UTF-8."
                                                          (parameters . ,schema))))
                                            tools)))))))
            'utf-8))))
+
+(defun ponteggio-harness--open (headers)
+  "HEADERS as they are sent, with the secret in them as its text."
+  (seq-map (pcase-lambda (`(,name . ,value))
+             (cons name (if (sinopia-secret-p value)
+                            (concat "Bearer " (sinopia-secret-text value))
+                          value)))
+           headers))
 
 (defun ponteggio-harness-read (answer)
   "What ANSWER of the model says: (EVENTS CALLS MESSAGE), or (err TEXT).
@@ -562,7 +572,8 @@ What comes back from the model or from a tool for another turn is dropped.")
   "The secret of the service at URL, from `auth-source'; nil on this machine."
   (let ((host (url-host (url-generic-parse-url url))))
     (unless (member host '("localhost" "127.0.0.1" "::1"))
-      (auth-source-pick-first-password :host host))))
+      (when-let* ((key (auth-source-pick-first-password :host host)))
+        (sinopia-secret host key)))))
 
 (defun ponteggio-harness--agents-text (folder)
   "The text of AGENTS.md of FOLDER, or nil."
@@ -570,13 +581,17 @@ What comes back from the model or from a tool for another turn is dropped.")
     (and (file-readable-p file)
          (with-temp-buffer (insert-file-contents file) (buffer-string)))))
 
-(defun ponteggio-harness-run (buffer)
-  "Begin the garzone BUFFER is with its model: a new conversation.
+(cl-defmethod ponteggio-canale-tells ((_channel (head model)))
+  "What the loop tells."
+  '(ready said reply use result note ask answered done))
+
+(cl-defmethod ponteggio-canale-run ((channel (head model)) buffer)
+  "Begin the garzone BUFFER is with its model, CHANNEL: a new conversation.
 There is no process: the garzone is ready at once."
   (with-current-buffer buffer
     (when ponteggio-harness-turn
       (user-error "The model is in a turn: C-c C-c stops it"))
-    (pcase-let ((`(model ,_ ,_ ,harness) (ponteggio-harness-model ponteggio-buffer-what)))
+    (pcase-let ((`(model ,_ ,_ ,harness) channel))
       (setq-local ponteggio-harness-messages
                   (list `((role . "system")
                           (content . ,(ponteggio-harness-system
@@ -585,14 +600,11 @@ There is no process: the garzone is ready at once."
     (add-hook 'kill-buffer-hook #'ponteggio-harness--drop nil t)
     (setq-local ponteggio-sessione-pending nil)
     (ponteggio-state-set buffer (ponteggio-state-idle))
-    (ponteggio-sessione-event buffer (ponteggio-told-ready nil nil))
-    buffer))
+    (ponteggio-sessione-event buffer (ponteggio-told-ready nil nil))))
 
-(defun ponteggio-harness-say (buffer text)
+(cl-defmethod ponteggio-canale-say ((_channel (head model)) buffer text)
   "Say TEXT to the model of the garzone BUFFER is, and begin a turn."
   (with-current-buffer buffer
-    (when ponteggio-harness-turn
-      (user-error "The model is in a turn: wait for it, or C-c C-c stops it"))
     (let ((turn (list 'turn)))
       (setq-local ponteggio-harness-turn turn)
       (setq-local ponteggio-harness-messages
@@ -665,7 +677,7 @@ STEPS is how many more times the turn may call it."
                     (ponteggio-harness-request model ponteggio-harness-messages
                                                (ponteggio-harness--key (nth 1 model))))
                    (url-request-method "POST")
-                   (url-request-extra-headers headers)
+                   (url-request-extra-headers (ponteggio-harness--open headers))
                    (url-request-data body))
         (setq-local ponteggio-harness-doing
                     (url-retrieve
@@ -751,10 +763,9 @@ says so, and y, a or n answer it."
       (ponteggio-sessione-event
        buffer (ponteggio-told-ask id question ponteggio-harness-request-options)))))
 
-(defun ponteggio-harness-answer (buffer yes)
+(cl-defmethod ponteggio-canale-answer ((_channel (head model)) buffer _ask yes)
   "Answer what the garzone BUFFER asks: YES, `always', or nil for no."
   (pcase (buffer-local-value 'ponteggio-harness-asking buffer)
-    ('nil (user-error "Nothing is asked here"))
     (`(,id ,question ,then)
      (with-current-buffer buffer
        (setq-local ponteggio-harness-asking nil)
@@ -768,10 +779,9 @@ says so, and y, a or n answer it."
         buffer turn
         (lambda () (funcall then (sinopia-ok (pcase yes ('always "a") ('nil "n") (_ "y"))))))))))
 
-(defun ponteggio-harness-stop (buffer)
+(cl-defmethod ponteggio-canale-stop ((_channel (head model)) buffer)
   "Stop the turn of the garzone BUFFER is: what it waits for is dropped."
   (with-current-buffer buffer
-    (unless ponteggio-harness-turn (user-error "No turn to stop here"))
     (ponteggio-harness--end buffer ponteggio-harness-turn t "you stopped the turn")))
 
 (provide 'ponteggio-harness)

@@ -680,7 +680,7 @@ Told    = (ready id) | (said testo) | (reply testo) | (use strumento input)
         | (helped id bene testo)         ; l'aiutante è tornato, e che cosa dice
 Session = (session comando dice)         ; nell'agente: chi parla ACP, e quali Told sa dare
 
-ponteggio-sessione-read    : messaggio ACP → List Told   ; pura: l'adattatore
+ponteggio-acp-read    : messaggio ACP → List Told   ; pura: l'adattatore
 ponteggio-sessione-option  : richiesta × sì → id dell'opzione   ; pura
 ponteggio-sessione-show    : Told × Told prima → String   ; ciò che si legge di un evento
 ponteggio-sessione-step    : State × Told → State   ; pura
@@ -838,6 +838,91 @@ dell'agente.
   =ponteggio-next= va al prossimo come a ogni buffer.
 - *Lo zoom è un tab.* Un buffer a tutto schermo per un po' è un tab con
   lui solo (=C-x t b=); chiuderlo riporta al tab di prima, come era.
+
+** I canali: da dove arrivano gli eventi
+
+Una sessione è un buffer di eventi. Da dove arrivano è il suo *canale*:
+un agente che parla ACP, o il ciclo di un modello con l'harness di
+Ponteggio.
+
+*** Che cosa non andava
+
+La sessione conosceva i suoi canali per nome. Quando si avviava, quando le
+si parlava, le si rispondeva o la si fermava, chiedeva «è un modello?» e
+prendeva una strada o l'altra. Così =ponteggio-sessione= chiamava
+=ponteggio-harness=, che chiamava =ponteggio-sessione=: nessuno dei due si
+leggeva da solo, e un terzo canale voleva dire toccare ogni comando.
+
+*** L'idea
+
+*La sessione non sa chi c'è dall'altra parte: gli chiede cinque cose, e
+riceve eventi.*
+
+| Si chiede al canale | Quando                      | ACP                      | Modello                     |
+|---------------------+-----------------------------+--------------------------+-----------------------------|
+| =run=               | si apre, o si rilancia      | avvia il processo        | comincia una conversazione  |
+| =say=               | gli si parla                | =session/prompt=         | chiama il modello           |
+| =answer=            | si risponde a un permesso   | risponde alla richiesta  | manda avanti il piano       |
+| =stop=              | si ferma il turno           | =session/cancel=         | lascia ciò che aspetta      |
+| =mode=              | si sceglie una modalità     | =session/set_mode=       | non ne ha, e lo dice        |
+
+In più dice una volta che cosa sa raccontare (=tells=), perché una vista
+sappia su che cosa contare. Le funzioni sono =ponteggio-canale-run=, =-say=
+e così via.
+
+Nell'altro verso c'è una strada sola:
+=ponteggio-sessione-event=, che prende un =ponteggio-told=.
+
+*** Come
+
+- *Funzioni generiche di Emacs* (=cl-defgeneric=), una per riga della
+  tabella. Il canale di un agente è già una lista con la sua etichetta
+  davanti, =(session …)= o =(model …)=, ed Emacs sa scegliere il metodo da
+  quella (=(head model)=). Non serve un registro, né un oggetto nuovo.
+- *Ciò che vale per tutti sta nella sessione, una volta*: un testo vuoto
+  non si dice, a un turno si aspetta la fine, senza una domanda non si
+  risponde.
+- *I file dicono la stessa cosa*, e le frecce vanno in un verso solo:
+
+#+begin_example
+ponteggio-pontata                    che cos'è un buffer, come sta
+  └ ponteggio-garzone                l'agente nel suo terminale
+  └ ponteggio-sessione               gli eventi, il buffer, i comandi
+      └ ponteggio-acp                il canale di chi parla ACP
+      └ ponteggio-harness            il canale di un modello
+#+end_example
+
+  Gli strumenti che un agente riceve (MCP) gli si danno per ACP, e stanno lì.
+- *La chiave di un servizio è un segreto di Sinopia* (=sinopia-secret=) da
+  quando si legge a quando si manda: stampata, dice il suo nome.
+
+*** Che cosa non cambia
+
+I tasti, i buffer, la riga, le configurazioni: =ponteggio-agent=,
+=ponteggio-session= e =ponteggio-model= si chiamano come oggi. Chi usa
+Ponteggio non se ne accorge: se se ne accorge, è un errore.
+
+*** Che cosa non si fa
+
+- *Agente, strumento e harness come =sinopia-defdata=.* Hanno dentro delle
+  funzioni, e su una funzione non c'è legge da provare: si guadagnerebbe
+  un nome che i costruttori hanno già.
+- *Il terminale come canale.* A un terminale non si chiede: ci si scrive.
+  È un garzone, non una sessione.
+- *Un terzo canale.* Il disegno lo rende facile, ma non c'è chi lo usa.
+- *L'argv di un effetto*, che si legge con una funzione privata di
+  Sinopia: va resa pubblica là, ed è un'altra PR.
+
+*** La prova
+
+- I test di prima passano *senza cambiare ciò che dicono*: è un
+  riordino, e sono loro a dirlo. Fa eccezione la chiave, che ora è un
+  segreto.
+- Una prova sua: un canale finto, fatto nel test con cinque metodi, si
+  apre, gli si parla, chiede, gli si risponde, si ferma. Se servisse
+  toccare la sessione per farlo andare, il disegno sarebbe sbagliato.
+- =ponteggio-sessione= si compila senza nominare =acp= né =harness=.
+- Con Claude Code vero, prima del push: un turno, un permesso, uno stop.
 
 * Con Claude Code e l'abbonamento Max
 
@@ -1099,7 +1184,8 @@ agente che decide per sé.
   =C-c p n= ci porta. =read= e =ask= non chiedono mai.
 - *Sempre* (=a=) vale per quel garzone, finché vive: per =write= e
   =edit_file=, ogni scrittura; per =run=, quel programma (il primo
-  argomento: =make=, non ogni comando).
+  argomento: =make=, non ogni comando). Di un programma che ne lancia
+  altri, come =sh=, solo quel comando preciso.
 - *No* (=n=) non esegue il piano, e il modello lo sa: «the user said no».
 - Le leggi: un piano senza =write= né =run= non chiede niente; ogni =write=
   e ogni =run= è preceduto dalla sua domanda, e senza un sì non succede.
