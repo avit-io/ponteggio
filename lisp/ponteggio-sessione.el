@@ -43,6 +43,11 @@
 (require 'ponteggio-strumenti)
 
 (declare-function project-root "project")
+;; The harness is loaded after: it is a source of the events of a session, as ACP is.
+(declare-function ponteggio-harness-model "ponteggio-harness")
+(declare-function ponteggio-harness-run "ponteggio-harness")
+(declare-function ponteggio-harness-say "ponteggio-harness")
+(declare-function ponteggio-harness-stop "ponteggio-harness")
 
 ;;;; Events
 
@@ -374,7 +379,9 @@ Options are told by their kind, since their ids are each agent's own."
   "The tags of `ponteggio-told' the agent of WHAT can tell, a session.
 Nil for what is no session, or whose agent does not say."
   (pcase (and (eq (car-safe what) 'sessione) (ponteggio-garzone--agent what))
-    (`(agent ,_ ,_ ,_ (session ,_ ,tells)) tells)))
+    (`(agent ,_ ,_ ,_ (session ,_ ,tells)) tells)
+    ;; A model with Ponteggio's harness tells what the loop tells.
+    (`(agent ,_ ,_ ,_ (model . ,_)) '(ready said reply use result note done))))
 
 ;;;; The way in
 
@@ -557,7 +564,14 @@ When it has begun, what the agent tells is read, and the session is ready."
 This is where the agent of a session is started.  If the session has an id it
 is taken up again, and what was read stays; otherwise it is new, and the agent
 gives it its id.  What the agent tells of a session taken up again, the old
-turns, is not read twice."
+turns, is not read twice.  A model with Ponteggio's harness has no agent to
+start: its loop is `ponteggio-harness'."
+  (if (ponteggio-harness-model (buffer-local-value 'ponteggio-buffer-what buffer))
+      (ponteggio-harness-run buffer)
+    (ponteggio-sessione--run-agent buffer)))
+
+(defun ponteggio-sessione--run-agent (buffer)
+  "Start the agent that speaks ACP of the session BUFFER is; see the caller."
   (with-current-buffer buffer
     (let* ((command (ponteggio-sessione--command ponteggio-buffer-what))
            (client (let ((process-environment
@@ -671,6 +685,9 @@ If it cannot be said, it stays, so that nothing written is lost."
   (let ((buffer (current-buffer))
         (client (ponteggio-sessione--client)))
     (cond
+     ((and (ponteggio-harness-model ponteggio-buffer-what) (string-blank-p text))
+      (user-error "Nothing to say"))
+     ((ponteggio-harness-model ponteggio-buffer-what) (ponteggio-harness-say buffer text))
      ((not (get-buffer-process buffer))
       (user-error "No agent runs here: `ponteggio-garzone-again' starts it again"))
      ((not client) (user-error "The session has not begun yet"))
@@ -811,6 +828,12 @@ MCP Parameters:
 What it asks is answered that the turn is stopped; the agent ends the turn, and
 says so."
   (interactive nil ponteggio-sessione-mode)
+  (if (ponteggio-harness-model ponteggio-buffer-what)
+      (ponteggio-harness-stop (current-buffer))
+    (ponteggio-sessione--stop-agent)))
+
+(defun ponteggio-sessione--stop-agent ()
+  "Stop the turn of the agent that speaks ACP of the session one is on."
   (let ((client (ponteggio-sessione--client))
         (buffer (current-buffer)))
     (unless (and client (memq (car ponteggio-buffer-state) '(working waiting)))

@@ -1132,9 +1132,13 @@ la risposta di un tasto.
 
 Ogni passo è una PR, provata col modello vero prima del push.
 
-1. Sinopia: l'eliminatore che non blocca, e la sua legge.
+1. Sinopia: l'eliminatore che non blocca, e la sua legge. (fatto)
 2. Ponteggio: il ciclo, l'harness come valore, e il lettore. Si fanno
-   domande sul codice, e niente chiede.
+   domande sul codice, e niente chiede. (fatto: provato con Ollama e
+   =qwen3.5:0.8b=, un prompt di 556 token e un turno con due strumenti in
+   64 secondi su CPU. Ollama dà al modello 4096 token di contesto se non
+   gli si dice altro (=OLLAMA_CONTEXT_LENGTH=): con un file letto non
+   bastano.)
 3. L'operaio: scrivere e lanciare, con i permessi.
 4. Il capocantiere: i tuoi gesti e gli obiettivi.
 5. Il revisore, dopo il worktree.

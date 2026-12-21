@@ -222,6 +222,29 @@ Ponteggio un garzone non ha più permessi di quanti ne abbia da solo: non scrive
 chi apre è come lui. Serve che Emacs sia un server, e il pacchetto
 [`mcp-server-lib`](https://github.com/laurynas-biveinis/mcp-server-lib.el).
 
+## L'harness di Ponteggio
+
+Claude Code e Qwen Code sono l'harness di un altro: il loro prompt, i loro strumenti, i loro
+permessi. Qui l'harness è Ponteggio: un agente è un modello con un harness, cioè un prompt e degli
+strumenti, e Ponteggio fa il ciclo da sé. Il modello si raggiunge nella lingua delle chat completion
+di OpenAI, quella di Ollama, llama-server, vLLM e di molti servizi:
+
+```elisp
+(add-to-list 'ponteggio-agents
+             (cons 'qwen (ponteggio-model "http://localhost:11434/v1" "qwen3.5:9b"
+                                          ponteggio-harness-lettore)))
+```
+
+Si apre nel canale testo, `C-u C-c p S`, e il buffer, i tasti, la riga e l'elenco sono quelli di
+sempre. Oggi c'è un harness, il lettore (`ponteggio-harness-lettore`): elenca, cerca (con `rg`) e
+legge i file del cantiere, e risponde; non cambia niente, quindi non chiede mai. Un percorso fuori
+dal cantiere è un errore che torna al modello. Il prompt è corto (sotto i 600 token, contro gli
+11.000 di Qwen Code), e se il cantiere ha `AGENTS.md` gli si aggiunge. La chiave di un servizio, se
+serve, viene da `auth-source`; su `localhost` non si cerca.
+
+Ollama dà al modello 4096 token di contesto, se non gli si dice altro: con un file letto non
+bastano, e il turno fallisce. `OLLAMA_CONTEXT_LENGTH=16384 ollama serve` ne dà di più.
+
 ## Da sapere
 
 - `claude` e `claude-agent-acp` usano il login di Claude Code: l'abbonamento, se è quello. Se
@@ -281,7 +304,7 @@ Senza Nix bastano le due `lisp/` nel `load-path`.
 | 4     | i permessi come effetti di Sinopia; la revisione su un worktree | disegnato |
 | –     | gli strumenti e gli obiettivi: il garzone che lavora su Ponteggio | qui, nel canale testo |
 | –     | il colpo d'occhio: la riga di tutti i garzoni, l'elenco | qui              |
-| 5     | l'harness di Ponteggio: un modello, un prompt, degli strumenti | disegnato |
+| 5     | l'harness di Ponteggio: un modello, un prompt, degli strumenti | il lettore qui; l'operaio, il capocantiere e il revisore disegnati |
 
 ## I parenti
 

@@ -66,7 +66,8 @@
               root = ./.;
               fileset = pkgs.lib.fileset.unions [ ./lisp ./test ];
             };
-            nativeBuildInputs = [ emacs ];
+            # ripgrep: the tools of the reader search with it.
+            nativeBuildInputs = [ emacs pkgs.ripgrep ];
           } ''
           export HOME=$TMPDIR
           cp -r $src/. . && chmod -R u+w .

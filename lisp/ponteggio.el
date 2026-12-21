@@ -12,6 +12,7 @@
 ;; - `ponteggio-garzone': an agent in a terminal, its events and its state
 ;; - `ponteggio-sessione': an agent without its terminal, and what one reads of it
 ;; - `ponteggio-strumenti': what an agent can do with Ponteggio, the tools it is given
+;; - `ponteggio-harness': Ponteggio's own harness, a model with a prompt and tools
 ;;
 ;; The commands are `ponteggio-garzone' to open an agent in a terminal, `ponteggio-sessione'
 ;; to open it in a session, `ponteggio-terminal' for a shell, `ponteggio-show' to go to an
@@ -26,6 +27,7 @@
 (require 'ponteggio-garzone)
 (require 'ponteggio-sessione)
 (require 'ponteggio-strumenti)
+(require 'ponteggio-harness)
 
 (provide 'ponteggio)
 ;;; ponteggio.el ends here
