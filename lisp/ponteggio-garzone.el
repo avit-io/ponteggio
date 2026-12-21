@@ -51,6 +51,8 @@
 (declare-function vterm-mode "ext:vterm")
 (declare-function eat-mode "ext:eat")
 (declare-function eat-exec "ext:eat")
+(declare-function eat-term-display-beginning "ext:eat")
+(declare-function eat-term-display-cursor "ext:eat")
 (defvar vterm-shell)
 (defvar vterm-kill-buffer-on-exit)
 (declare-function project-root "project")
@@ -384,6 +386,26 @@ better than `term', and faster.  For `ponteggio-garzone-terminal'."
                             (let ((vterm-kill-buffer-on-exit nil))
                               (funcall sentinel process change))))))
 
+;; shortcut: a remedy for a fault of eat 0.9.4, that uses two of its private variables; it goes
+;; when eat follows a window that a tab gives back.
+(defvar eat-terminal)
+(defvar eat--semi-char-mode)
+(defvar eat--char-mode)
+
+(defun ponteggio-garzone-eat-follow (window)
+  "Keep WINDOW, that shows an eat terminal, on the cursor of its program.
+While the keys go to the program, that is: with \\`C-c C-e' one reads back.
+eat follows only a window whose point is on the cursor, and a tab one comes
+back to, or a terminal opened again, has the point where it was."
+  (with-current-buffer (window-buffer window)
+    (when (and eat-terminal
+               (or eat--semi-char-mode eat--char-mode)
+               (not (region-active-p)))   ; the mouse is selecting
+      (let ((cursor (marker-position (eat-term-display-cursor eat-terminal))))
+        (unless (= (window-point window) cursor)
+          (set-window-start window (eat-term-display-beginning eat-terminal))
+          (set-window-point window cursor))))))
+
 (defun ponteggio-garzone-eat (arguments)
   "Make the current buffer an eat terminal that runs ARGUMENTS.
 It is the terminal of the package eat, which has to be installed: all in Lisp,
@@ -391,6 +413,7 @@ it draws better than `term'.  For `ponteggio-garzone-terminal'."
   (unless (require 'eat nil t)
     (user-error "The package eat is not installed"))
   (eat-mode)
+  (add-hook 'pre-redisplay-functions #'ponteggio-garzone-eat-follow nil t)
   (eat-exec (current-buffer) (buffer-name) (car arguments) nil (cdr arguments)))
 
 (defun ponteggio-garzone-open (name what &optional show)
