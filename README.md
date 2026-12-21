@@ -65,7 +65,9 @@ Il codice usa ancora alcune parole vecchie: un garzone in terminale è `(garzone
    prima lo si fa partire e lo si ascolta, poi gli si parla in testo.
 
 La guida, per usarlo: <https://avit-io.github.io/ponteggio/> (in `guida/`, `make site`). Il disegno,
-con il glossario, le firme, le leggi, i gradi e i limiti, è in [docs/design.org](docs/design.org).
+con il glossario, i valori, le leggi e i limiti, è in [docs/design.org](docs/design.org); perché è così,
+in [docs/decisioni.org](docs/decisioni.org); dove il codice non ci arriva ancora, in
+[docs/passi.org](docs/passi.org).
 
 ## Usarlo
 
@@ -277,7 +279,7 @@ bastano, e il turno fallisce. `OLLAMA_CONTEXT_LENGTH=16384 ollama serve` ne dà 
   resto è provato con controfigure che parlano come loro.
 
 Che cosa l'abbonamento permette e che cosa no, e che cosa ne segue per i gradi successivi, è in
-[docs/design.org](docs/design.org#con-claude-code-e-labbonamento-max).
+[docs/decisioni.org](docs/decisioni.org#con-claude-code-e-labbonamento-max).
 
 ## Provarlo
 

@@ -1,1353 +1,487 @@
 #+title: Ponteggio: il disegno
-#+subtitle: Agenti in buffer di Emacs, e chi ti aspetta
+#+subtitle: Garzoni in buffer di Emacs, e chi ti aspetta
+
+Questo documento dice che cosa Ponteggio è: le parole, i valori, le leggi.
+Il codice è ciò che soddisfa le leggi. È scritto al presente e non
+racconta come ci si è arrivati:
+
+- perché una scelta è questa e non un'altra: [[file:decisioni.org][decisioni]];
+- ciò che non è ancora deciso o fatto: [[file:proposte/][proposte]];
+- dove il codice non è ancora questo: [[file:passi.org][passi]].
 
 * L'idea
 
 Il ponteggio sta davanti alla parete: regge chi lavora, più d'uno alla
 volta, e a lavoro finito si smonta. Qui la parete è Emacs, e chi lavora
-sono agenti che scrivono codice, ognuno nel suo buffer. Il problema non
-è farli lavorare: è vederli. Con tre o quattro agenti aperti conta sapere
-chi sta lavorando, chi ha finito, e soprattutto chi aspetta te.
-
-Lo spunto è [[https://www.masteringemacs.org/article/announcing-dreamcoder][DreamCoder]], di Mickey Petersen: un colpo d'occhio su chi
-lavora e chi è fermo, e chi aspetta. Di lì si prende il modo di
-lavorare, non l'architettura: niente server e niente browser, il
-terminale basta, e ciò che è di Emacs resta programmabile da dentro.
-
-** Uno strato che produce buffer
-
-Ponteggio lavora sotto Emacs, e ha una logica sua: gli agenti, i loro
-eventi, lo stato di ognuno, lo spazio di lavoro, chi ti aspetta. Ma l'unica cosa
-che produce sono buffer: buffer che dicono di sé ciò che Emacs sa già
-leggere. Come disporli è di Emacs.
-
-Il modello c'è già in Emacs, ed è =compile=: sotto lancia un processo e ne
-legge l'uscita, ha una logica sua; produce un buffer e basta, e
-=next-error= ti porta a ciò che ha bisogno di te. Nessuno lo chiama un
-editor dentro Emacs. Ponteggio è la stessa cosa per gli agenti, e
-=ponteggio-next= è il suo =next-error=.
-
-La prova di ogni scelta è una: *chi usa Emacs in modo standard vede
-buffer e la visualizzazione di sempre, e non ha di che lamentarsi.* Se
-per far comportare bene un agente serve un pezzo nostro, il difetto è nel
-buffer, non nella vista.
-
-Una parte della prova è una legge, =ponteggio-is-emacs-for-a-file=: con
-Ponteggio acceso, aprire un file è come in Emacs senza. Le stesse
-finestre, gli stessi modi, gli stessi hook, gli stessi tasti, e la riga
-vuota finché non c'è un agente. Ponteggio comincia dove comincia un
-agente; se un giorno diventa un editor sopra Emacs, lo dice una prova
-che fallisce.
-
-** Il modello
-
-In Emacs model, view e controller ci sono già, e Ponteggio aggiunge
-qualcosa a ognuno senza prendere il posto di nessuno.
-
-- *Il model sono i buffer.* Un buffer tiene il contenuto e lo stato. Ai
-  buffer degli agenti Ponteggio aggiunge tre fatti, qui sotto, e quando
-  lo stato cambia il buffer lo annuncia: chi vuole sapere ascolta, e il
-  buffer non sa chi c'è.
-- *La view sono le finestre.* Una finestra è uno sguardo su un buffer,
-  con il suo punto e il suo scorrimento; lo stesso buffer può stare in
-  più finestre, e chiuderne una non tocca il buffer. Di view Ponteggio
-  aggiunge solo la riga dell'attenzione, che legge i buffer e basta.
-- *Il controller sono i comandi e i tasti.* Ponteggio aggiunge pochi
-  comandi (=C-c p g=, =C-c p n=, =C-c p s=) che scelgono quale buffer
-  guardare; da quale buffer a quale finestra lo decide =display-buffer=,
-  con la =display-buffer-alist= di chi lo usa.
-
-«Ponteggio decide quale buffer, mai dove» vuol dire questo: il suo
-controller sceglie il model, mai la view. Ed è perché le tessere del
-primo grado non reggevano: tenevano lo stato nella view, nelle finestre,
-dove Emacs non lo conserva.
-
-*Ponteggio è fatto di buffer di agenti. Ogni buffer di agente dice tre
-cose di sé:*
-
-1. *che cos'è*: un agente, e quale; un garzone nel suo terminale o una
-   sessione senza (=ponteggio-buffer-what=, e =ponteggio-agent-mode=);
-2. *dove lavora*: il suo spazio, la cartella in cui l'hai aperto
-   (=ponteggio-buffer-space=). Si fissa quando l'agente si apre, e non
-   dipende da un tab, da un progetto o da ciò che guardi. I suoi
-   strumenti sono quelli che Emacs dà a quella cartella: con envrc,
-   quelli del flake; Ponteggio non li sceglie e non li annota;
-3. *come sta*: fermo, lavora, ti aspetta, se n'è andato
-   (=ponteggio-buffer-state=). Cambia in un punto solo,
-   =ponteggio-state-set=, e il buffer lo annuncia
-   (=ponteggio-state-functions=).
-
-*Il resto è Emacs.* I file, le finestre, i tab non sono nel modello: un
-file non ha spazio, e vive dove Emacs lo mette. Un tab è una vista,
-come una finestra: niente vi si riferisce, e se ne va col suo frame. Uno
-spazio di lavoro, che tenga insieme garzoni di più cantieri e duri
-quanto il lavoro, per ora non esiste.
-
-*Il nome di un garzone è il nome del suo buffer*, e dice che cosa fa:
-=fattura=, =review-pr-12=. Il cantiere dice dove, il nome che cosa: sono
-due fatti diversi, e non si ricavano l'uno dall'altro. Quando parte
-si chiama come oggi, l'agente e il cantiere (=claude: api=); il nome
-dell'attività glielo dai dopo, quando la sai, con =C-x x r=, come a
-ogni buffer. Aprire non chiede niente di più: nei casi semplici il nome
-non serve, e non deve rallentare. Gli hook trovano il garzone col suo
-token, e il rilancio tiene il nome: rinominarlo non rompe niente. Il collegamento con un
-agente è solo la cartella: l'agente cambia i file della sua, e tu li
-apri come sempre.
-
-*L'attenzione si legge dai tre fatti*: chi lavora, chi ha finito, chi
-ti aspetta, in quale spazio, e un tasto per andarci. Il colpo d'occhio
-è la riga e l'elenco, qui sotto; =ponteggio-next= va al prossimo che ti
-aspetta, in qualunque spazio; il messaggio e una notifica sono chi
-ascolta.
-
-E tre regole su come Ponteggio tocca Emacs:
-
-- *Decide quale buffer, mai dove.* Andare a un buffer, un agente o uno
-  appena aperto, è il gesto di =C-x b=: se lo vedi ci vai, se no viene
-  dove sei. Ciò che un comando produce di accessorio (la scrittura a una
-  sessione, la revisione) va dove Emacs lo mette. =display-buffer-alist=
-  ha l'ultima parola, e i buffer di Ponteggio si riconoscono lì per la
-  categoria =ponteggio=.
-- *Ciò che resta sempre acceso non ha una vista sua.* Magit può
-  decidere le finestre perché è una parentesi: lo apri, fai, =q=, e lo
-  schermo torna com'era. Ponteggio lavora tutto il giorno accanto a
-  tutto il resto, e un'idea delle finestre che non si chiude mai sarebbe
-  l'editor. Sempre accesi ci sono solo i fatti sui buffer e la riga
-  dell'attenzione, che legge e basta. Una vista di Ponteggio, se un
-  giorno servirà (tutti gli agenti in un colpo d'occhio), sarà una
-  parentesi come Magit: la apri, fai, =q=, e torni dov'eri.
-- *Dove Emacs zoppica lo si dice, e si sistema fuori da Ponteggio.* Emacs
-  ha un ambiente solo, quello con cui è partito: gli strumenti di un
-  flake ai buffer di una cartella li dà envrc, nella configurazione di
-  chi lo usa. Le finestre non hanno memoria: una disposizione è una
-  ricetta che si rilancia.
-
-** Il colpo d'occhio: la riga e l'elenco
-
-È l'idea da cui Ponteggio è partito: con più agenti aperti, sapere senza
-andarci chi lavora, chi ha finito e chi ti aspetta. Nella prima versione
-lo davano le tessere; le tessere se ne sono andate perché tenevano lo
-stato nelle finestre, e con loro se n'era andato anche il colpo
-d'occhio. Torna così, fatto solo di testo e di un buffer: Ponteggio non
-apre finestre e non tocca tab per mostrarlo.
-
-*** La riga
-
-Una riga di testo che dice quanti garzoni ti aspettano:
-
-#+begin_example
-! 2
-#+end_example
-
-Ha la faccia dell'attesa (=ponteggio-waiting=), ed è vuota se non ti
-aspetta nessuno. Chi sono e come stanno gli altri lo dice l'elenco.
-
-Prima li diceva tutti, ognuno col suo cantiere e il suo segno. Nell'uso
-non ha retto: con quattro garzoni riempiva la barra, si tagliava, e
-dei tab accanto restava solo il numero. Una riga che divide il posto con
-altri deve essere corta quanti che siano i garzoni.
-
-Ponteggio la scrive in =global-mode-string=, dove i modi minori mettono
-ciò che vale per tutto Emacs, come l'ora di =display-time-mode=. Dove si
-vede non lo decide Ponteggio. Di serie è nella mode line di ogni
-finestra, e in una finestra stretta si taglia. Chi la vuole una volta
-sola, in alto, come la barra di tmux, mette =tab-bar-format-global= in
-=tab-bar-format= e tiene la barra dei tab sempre visibile: è
-configurazione di Emacs, e intonaco la fa così.
-
-*** L'elenco
-
-Un buffer, =*Ponteggio*=, come quello di =list-buffers=: una riga per
-agente.
-
-#+begin_example
- Spazio  Agente        Stato       Chiede
- api     claude: api   ! aspetta   Bash: rm -rf build/
- api     qwen: api     * lavora
- web     claude: web   ~ finito
-#+end_example
-
-- =RET= va all'agente della riga, come =ponteggio-show=;
-- =g= aggiorna; si aggiorna anche da solo quando uno stato cambia, se è
-  visibile;
-- =q= lo chiude, e torni dov'eri.
-
-È una parentesi, come Magit: lo apri con un tasto di =C-c p=, guardi,
-vai o chiudi. Dove compare lo decide =display-buffer=, come per ogni
-buffer. Serve quando la riga non basta: per vedere /che cosa/ chiede chi
-aspetta senza andarci, o quando gli agenti sono troppi per una riga. È
-fatto con =tabulated-list-mode=, che Emacs ha già.
-
-*** Che cosa non è
-
-- Non è una vista che Ponteggio tiene in piedi: la riga legge i buffer
-  e basta, l'elenco si chiude.
-- Non apre tab e non dispone finestre. Gli agenti di uno spazio li apri
-  tu, dove ti servono, con =C-c p s= o dall'elenco.
-- Non distingue garzoni e sessioni: per il colpo d'occhio un agente è un
-  agente, in un terminale o in un buffer di testo.
-
-** La revisione su un worktree
-
-/Le scelte sono decise; il resto ne segue. Da approvare prima del codice./
-
-Oggi la revisione è ciò che l'agente racconta: le patch che arrivano con
-gli strumenti di modifica, nel canale testo. Non basta, e la prova con
-=claude-agent-acp= 0.107.0 lo mostra: un file creato con =Write= ha il
-diff in un messaggio e la fine dello strumento in un altro, e Ponteggio
-lo perde; ciò che cambia la shell non arriva mai; nel canale terminale
-non c'è niente. La revisione deve guardare i file, non il racconto.
-
-*** L'idea
-
-Un garzone può lavorare in un worktree suo: una copia di lavoro di git,
-con un ramo suo, accanto alla tua. Lì cambia ciò che vuole, con gli
-strumenti o con la shell, in qualunque canale; la tua copia non la
-tocca. La revisione è ciò che nel worktree differisce dal punto da cui
-è partito. Quando hai visto, lo prendi o lo butti.
-
-*** Le scelte
-
-1. *A richiesta.* Aprendo un garzone o una sessione (=C-c p g=,
-   =C-c p S=) in una cartella che è in git, Ponteggio chiede «In a
-   worktree? (y or n)», sempre, dopo la cartella. Fuori da git non chiede.
-2. *Dove.* Accanto al repository, in =REPO.ponteggio/NOME=, non dentro:
-   git e gli strumenti non vedono un repository nel repository.
-3. *Il cantiere* resta la cartella che hai scelto: la riga raggruppa per
-   progetto. Il worktree è dove il garzone lavora, e l'elenco lo dice in
-   una colonna =Worktree=.
-4. *La parola* è /worktree/, quella di git, senza tradurla.
-5. *La revisione* è tutto ciò che differisce dalla base. L'ultimo turno
-   chiederebbe una fotografia a ogni turno: si aggiunge dopo, se serve.
-6. *L'ambiente.* Ponteggio non fa =direnv allow=: è un permesso tuo. Il
-   garzone parte, e envrc dice che il worktree aspetta il permesso.
-7. *I figli.* Un agente aperto con =open-agent= da uno che è in un
-   worktree, nello stesso repository, ha un worktree suo, fatto dal ramo
-   del padre. Non chiede niente: chi apre è l'agente, e la domanda è tua.
-8. *Senza worktree* ~C-c p =~ dice che non c'è: «No worktree here: open the
-   garzone in one to review it». La revisione sulle patch raccontate si
-   toglie: un modo solo.
-
-*** Come va
-
-- *Aprire.* Il nome è =AGENTE-N=, col primo =N= che non ha già un ramo
-  =ponteggio/AGENTE-N=: =claude-1=, =claude-2=. Ponteggio fa
-  =git worktree add -b ponteggio/NOME REPO.ponteggio/NOME HEAD=, e
-  scrive la base, il commit di =HEAD=, nella configurazione del ramo
-  (=branch.ponteggio/NOME.ponteggio-base=): sta in git, sopravvive a
-  Emacs, e se ne va col ramo. Se hai scelto una sottocartella del
-  repository, il garzone lavora nella stessa sottocartella del worktree.
-  Il nome del buffer è quello di sempre (=claude: api=).
-- *Rivedere:* ~C-c p =~, nei due canali: ~=~ è il tasto del diff in
-  Emacs (~C-x v =~, e ~=~ in dired e in =vc-dir=). Nel buffer del canale
-  testo anche ~=~, al posto del =d= di oggi. Mostra in =diff-mode= tutto
-  ciò che il worktree ha di diverso dalla base: i commit del garzone, ciò
-  che non ha committato, i file nuovi. Git lo calcola con un indice
-  temporaneo (=GIT_INDEX_FILE=), senza toccare l'indice del garzone. Il
-  diff è nel worktree: =RET= su un pezzo apre il file del garzone. Il
-  =C-u d= di oggi, l'intera sessione, se ne va: è già ciò che ~=~ fa.
-- *Prendere:* =C-c p v=, il tasto del commit in Emacs (=C-x v v=, =v= in
-  =vc-dir=). Ciò che il garzone non ha committato si committa sul suo
-  ramo, con un messaggio che scrivi tu nel buffer di commit di Emacs
-  (=log-edit=, =C-c C-c= lo conferma), come ogni commit. Il ramo resta:
-  lo unisci tu, con gli strumenti di sempre. Se non c'è niente da
-  committare lo dice. Il garzone può continuare a lavorare.
-- *Buttare:* =C-c p D=, il tasto di ciò che si cancella davvero (=D= in
-  dired e in ibuffer). Dopo una domanda che dice se il ramo è già unito
-  al tuo =HEAD= o no, Ponteggio ferma il garzone, chiude il suo buffer, e
-  toglie il worktree e il ramo. Dopo che hai unito il ramo, è anche il
-  modo di fare pulizia.
-- *Chiudere il buffer* non tocca il worktree: il lavoro resta finché non
-  lo prendi o lo butti. =C-c p G= rilancia il garzone nello stesso
-  worktree.
-- *Ritrovarlo.* Dopo aver chiuso il buffer o Emacs, si riapre un garzone
-  scegliendo con =C-c p g= la cartella del worktree: Ponteggio lo
-  riconosce dal ramo =ponteggio/= e non chiede niente. Il cantiere è la
-  cartella corrispondente nel repository.
-
-La riga =+ file= nel buffer del canale testo resta, come notizia.
-
-*** Che cosa non fa
-
-- Non copia nel worktree ciò che git ignora: =node_modules=, una build,
-  un =.envrc= non committato. Il worktree è ciò che git sa.
-- Non unisce da sé: il ramo è tuo.
-- Un figlio parte dall'ultimo commit del padre: ciò che il padre non ha
-  committato non c'è.
-- Un figlio aperto in un altro repository, o da un padre senza worktree,
-  si apre come oggi, senza worktree.
-- Una cartella che non è in git non ha worktree: il garzone si apre come
-  oggi, e ~C-c p =~ lo dice.
-
-*** La prova
-
-- Test, su un repository di git fatto nel test: aprire in un worktree
-  (ramo, cartella, base); la revisione vede un file nuovo fatto dalla
-  shell, una modifica e un commit, e lascia stare l'indice del garzone;
-  prendere committa; buttare toglie worktree e ramo; senza worktree
-  ~C-c p =~ lo dice.
-- Con un agente vero, prima del push: un garzone claude nel canale
-  terminale e uno nel canale testo, ognuno in un worktree; un file
-  scritto con =Write= e uno dalla shell compaiono in ~C-c p =~; =C-c p v= e
-  =C-c p D= nel repository vero di prova.
-
-** Come si usa
-
-Apri un file, come sempre; =C-x 3= se vuoi due finestre; =C-c p g=
-nell'altra, e l'agente parte lì, nella cartella del progetto in cui sei.
-Lavori sul file. Quando l'agente ti aspetta l'echo area lo dice e la
-riga ha =api: claude!=; =C-c p n= ti porta da lui, rispondi, =C-x b= e torni.
-
-Con più progetti è lo stesso: cambi progetto con =C-x p p=, come in
-Emacs, apri agenti dove ti servono, e la riga dice chi ti aspetta e
-dove, di tutti. Senza altro le finestre mescolano i progetti: un agente
-di =api= chiamato mentre lavori su =web= viene dove sei. Chi vuole un
-tab per spazio lo dice con una ricetta.
-
-** Le viste: descritte, non prescritte
-
-Ponteggio non ha un modo suo di disporre i buffer. La guida ne descrive
-alcuni, come [[file:../guida/08-ricette.org][ricette]]: regole e comandi
-di Emacs che si copiano, si leggono e si cambiano, e che Ponteggio non
-conosce. Una ricetta non è un modello protetto: usa ciò che Emacs ha, e
-se fa dei gesti li fa una volta; se la disposizione si rompe la si
-rilancia. Di Ponteggio usa solo ciò che un agente dice di sé: che è
-della categoria =ponteggio=, e il suo spazio (=ponteggio-space-of=).
-
-Le ricette di oggi: un tab per spazio, dove =C-c p n= porta nel tab di
-chi aspetta; «lavoro qui», il tab, un file e l'agente di una cartella.
-Sono provate sul codice di questo repository.
-
-** Agenti che aprono agenti
-
-Un agente in uno spazio più in alto, quello della macchina per esempio,
-può dividere il lavoro: apre, negli spazi dei progetti, agenti che
-sanno che cosa fare, e sono loro ad agire, con gli strumenti giusti. È
-ciò che si fa a mano: aprire un agente nello spazio giusto e incollargli
-che cosa chiedere.
-
-Non è un'idea nuova del modello: è lo stesso modello, usato da un
-agente. Il risultato sono buffer, ognuno nel suo spazio; Ponteggio non sa
-chi li ha chiesti. Gli strumenti che un agente riceve per MCP sono i
-tuoi gesti, e niente di più:
-
-- =open-agent=: aprire un agente in un progetto, con un primo messaggio
-  (=C-c p S=, e ciò che si scriverebbe); il buffer non compare da nessuna
-  parte, e lo schermo resta tuo;
-- =tell=: dire qualcosa di più a un agente aperto (=C-c p l=).
-
-Attraverso Ponteggio un agente non ha più permessi di quanti ne abbia da
-solo. I permessi sono tuoi: un agente può passarne una parte, non
-allargarli. Ciò che può fare è l'agente che è e la modalità in cui è;
-=ponteggio-strumenti-leave= li dà, come un valore. Ne vengono tre
-regole, e nessuna è un caso a parte:
-
-- si parla a chi può dire di no: =tell= scrive agli agenti, mai a un
-  terminale, che esegue ciò che riceve senza chiedere a nessuno;
-- chi nasce da un agente è come lui: =open-agent= apre lo stesso agente
-  e lo mette nella modalità di chi lo apre prima di dirgli qualcosa; se
-  non può starci, non gli dice niente;
-- si dice solo a chi è come te: =tell= scrive a una sessione con lo
-  stesso agente e la stessa modalità.
-
-Per questo gli strumenti sono della sessione che li usa, come gli
-obiettivi, e la sessione sa in che modalità è: l'evento =mode= la dice,
-quando comincia, quando la cambi con =m= e quando la cambia l'agente.
-
-L'attenzione resta tua. Un sotto-agente che ha bisogno ti aspetta come
-ogni altro buffer, e te lo dice lui; l'agente di sopra non risponde ai
-permessi e non riferisce: «ti aspetta» vuol dire che aspetta te.
-
-** Che cosa cambia nel codice
-
-Il codice di oggi non è ancora questo. Per arrivarci:
-
-- *Niente «accanto».* (fatto) =ponteggio-go-beside= se n'è andato: ciò che
-  si apre va dove sei. La scrittura alla sessione e la revisione sono
-  accessori, e vanno dove Emacs li mette, come il messaggio di un
-  commit.
-- *La categoria.* (fatto) =ponteggio-go= passa =(category . ponteggio)=, e la
-  guida spiega la regola per categoria invece che per nome.
-- *«Ti aspetta» sul buffer.* (fatto) Un modo minore, =ponteggio-agent-mode=,
-  dice che il buffer è un agente, e mostra il segno nella sua mode line;
-  =ponteggio-state-functions= annuncia ogni cambiamento di stato, e la
-  riga e il messaggio lo ascoltano.
-- *Lo spazio è dell'agente.* (fatto) Lo spazio è la cartella in cui
-  l'agente è aperto, fissata quando si apre (=ponteggio-pontata-mark=).
-  Il flake non c'è: nessuno lo leggeva, e gli strumenti li dà envrc. I
-  tab, il comando
-  =ponteggio-space= e i progetti di =project.el= non c'entrano più; un
-  file non ha spazio. =C-c p n= va a chi aspetta in qualunque spazio,
-  dove sei.
-- *Gli strumenti sono i tuoi gesti.* (fatto) Oltre ai progetti, un agente
-  riceve =open-agent=, che apre una sessione in un progetto o in una
-  cartella e le dice che cosa fare (=ponteggio-sessione-start=, con un
-  primo messaggio detto appena la sessione comincia), e =tell=, che
-  scrive a un agente aperto. Ciò che apre non compare da nessuna parte;
-  nessuno strumento risponde ai permessi.
-- *Un agente non può più di quanto può.* (fatto) Chi apre e chi riceve
-  sono come chi chiama: stesso agente, stessa modalità; =tell= non
-  scrive nei terminali.
-
-- *La riga è dell'attenzione.* (fatto) Dice tutti i garzoni e il loro
-  stato, per spazio: è il colpo d'occhio, qui sopra. Un terminale non ha
-  stato, e non c'è. Accorciarla quando i garzoni sono tanti resta da
-  decidere con l'uso.
-- *L'elenco.* (fatto) =*Ponteggio*=, in =tabulated-list-mode=, con
-  =C-c p e=. «Chiede» è ciò che lo stato dice: nel canale terminale il
-  nome dello strumento, nel canale testo il titolo della richiesta.
-- *La riga in alto, in intonaco.* (fatto, fuori da Ponteggio)
-  =tab-bar-format-global= nella barra dei tab.
-- *La riga per nome.* (da fare) La riga dice i garzoni col nome del loro
-  buffer, senza raggrupparli per cantiere; un garzone rinominato con
-  =C-x x r= si vede col nome nuovo. Il capocantiere, quando apre un
-  garzone con =open_agent=, può dargli il nome dell'attività che gli
-  affida.
-- *A chi si manda una riga.* (da fare) Un file non ha legame con un
-  terminale: ogni regola che lo ricava (il progetto, l'ultimo
-  terminale, quello che si vede) prima o poi sbaglia, e manda una riga
-  dove non volevi senza che tu lo veda. Per questo =C-c p l= non
-  indovina: chiede ogni volta a quale terminale o garzone, fra quelli
-  aperti, e propone quello scelto l'ultima volta da quel buffer; =RET=
-  lo conferma. È la convenzione di =M-x compile=, che chiede il comando
-  e propone l'ultimo. Il prefisso non serve più, e il progetto esce da
-  =ponteggio-send=.
-- *Cantiere, nel codice.* (da fare) =ponteggio-buffer-space=,
-  =ponteggio-space-of= e =ponteggio-space-name= diventano del cantiere,
-  e «spazio» esce anche da qui.
-
-Ogni punto è un cambiamento a sé, con le sue leggi, e si fa uno alla
-volta: un commit per punto, così si vede quale crea attrito. E per ognuno vale la prova di sempre: chi usa Emacs in
-modo standard non deve accorgersi di niente che non sia Emacs.
+sono agenti che scrivono codice, ognuno nel suo buffer. Il problema non è
+farli lavorare: è vederli. Con tre o quattro garzoni aperti conta sapere
+chi lavora, chi ha finito, e soprattutto chi aspetta te.
+
+Ponteggio produce buffer, e basta. È come =compile=: sotto lancia un
+processo e ne legge l'uscita, ma ciò che dà è un buffer, e =next-error= ti
+porta a ciò che ha bisogno di te. =ponteggio-next= è il suo =next-error=.
+
+Ne vengono tre regole.
+
+1. *Decide quale buffer, mai dove.* Le finestre e i tab sono di Emacs.
+   Niente di Ponteggio sta in una finestra, quindi niente si perde
+   chiudendola.
+2. *Chi usa Emacs in modo standard non se ne accorge.* Con Ponteggio
+   acceso, aprire un file è come senza. Ponteggio comincia dove comincia
+   un garzone.
+3. *Per sapere ci sono valori, per fare c'è un punto solo.* Un comando
+   legge, calcola su valori, e tocca Emacs alla fine.
 
 * Il glossario
 
-Un termine per ogni concetto, e un significato per ogni termine: nella
-guida, nei comandi, nei messaggi e, un pezzo alla volta, nel codice. Le
-parole vengono dal cantiere, come il nome di Ponteggio.
+Un termine per ogni concetto, e un significato per ogni termine: qui,
+nella guida, nei messaggi e nel codice.
 
-| Termine          | Che cos'è                                                                                   | Esempio                         |
-|------------------+---------------------------------------------------------------------------------------------+---------------------------------|
-| *agente*         | un programma che sa lavorare da sé, ciò che si installa; o un modello con un harness di Ponteggio | Claude Code, Qwen Code; Qwen 3.5 lettore |
-| *harness*        | ciò che fa di un modello un agente: un prompt e degli strumenti. Di Claude Code e Qwen Code è il loro; di Ponteggio è un valore, nella voce dell'agente | lettore, operaio, capocantiere |
-| *garzone*        | un agente al lavoro: aperto da te, in un cantiere, nel suo buffer. È l'unità di Ponteggio: tutto il resto parla di garzoni. Il suo nome è quello del buffer, e dice che cosa fa | =fattura=, il Claude che lavora su =api= |
-| *cantiere*       | la cartella in cui un garzone lavora; si fissa quando parte, e non cambia                   | =api=, =api/src=                |
-| *canale*         | come parli con un garzone: /terminale/, con l'interfaccia dell'agente, o /testo/, in un buffer di Emacs, via ACP o, per un agente con un harness di Ponteggio, dal suo ciclo. È del garzone, non un tipo di garzone | lo stesso Claude, nell'uno o nell'altro |
-| *stato*          | come sta un garzone: /fermo/, /lavora/, /ti aspetta/, /uscito/                              | niente, =*=, =!=, =~=           |
-| *attesa*         | un garzone che ti aspetta, e che cosa chiede                                                | «Bash: make test»               |
-| *conversazione*  | ciò che il garzone ricorda, e che riprende quando riparte                                   |                                 |
-| *riga*           | il colpo d'occhio sempre visibile: i garzoni, ognuno col suo nome e il suo stato            | =fattura* review-pr-12!=        |
-| *elenco*         | il colpo d'occhio intero, quando lo chiedi: un buffer, un garzone per riga                  | =*Ponteggio*=                   |
-| *terminale*      | una shell in un cantiere. Non è un garzone: niente stato, niente riga, niente elenco         | =C-c p t=                       |
+| Termine         | Che cos'è                                                                                         |
+|-----------------+---------------------------------------------------------------------------------------------------|
+| *agente*        | un programma che sa lavorare da sé (Claude Code, Qwen Code), o un modello con un harness          |
+| *harness*       | ciò che fa di un modello un agente: un prompt e degli strumenti                                   |
+| *garzone*       | un agente al lavoro: aperto da te, in un cantiere, nel suo buffer. È l'unità di Ponteggio          |
+| *nome*          | come si chiama un garzone: il nome del suo buffer. Dice che cosa fa, e lo cambi quando vuoi       |
+| *cantiere*      | la cartella in cui un garzone lavora. Si fissa quando si apre, e non cambia                       |
+| *canale*        | come gli parli: /terminale/, con l'interfaccia dell'agente, o /testo/, in un buffer di Emacs       |
+| *fonte*         | da dove arrivano i suoi eventi: gli hook, ACP, o il ciclo di Ponteggio                            |
+| *evento*        | una cosa che un garzone racconta: un permesso chiesto, un turno finito                            |
+| *stato*         | come sta: /fermo/, /lavora/, /aspetta/, /uscito/                                                  |
+| *attesa*        | un garzone che aspetta te, e che cosa chiede                                                      |
+| *turno*         | da ciò che gli dici a quando ha finito                                                            |
+| *avvio*         | una volta che l'agente è partito. Rilanciare un garzone è un avvio nuovo dello stesso garzone     |
+| *conversazione* | ciò che l'agente ricorda, e che nel canale testo riprende al rilancio                             |
+| *aiutante*      | chi l'agente manda a fare una parte del lavoro                                                    |
+| *obiettivo*     | ciò che vuoi da un garzone, e che lui dice raggiunto                                              |
+| *istantanea*    | ciò che un comando sa dei garzoni e delle finestre, come valore                                   |
+| *riga*          | il colpo d'occhio sempre visibile: quanti ti aspettano                                            |
+| *elenco*        | il colpo d'occhio intero, quando lo chiedi: un garzone per riga                                   |
+| *terminale*     | una shell, o un altro programma, in una cartella. Non è un garzone: non ha stato, né riga, né elenco |
 
-Le regole che il glossario fissa:
+Il garzone è quello di bottega: lavora lui, e il gusto resta del maestro.
 
-- Si apre un garzone: un agente, un cantiere, un canale. Il canale ha un
-  valore che scegli tu, e col prefisso lo chiedi.
-- La riga, l'elenco, =C-c p n=, =C-c p s= e il rilancio valgono per ogni
-  garzone, qualunque sia il canale.
-- I permessi, la revisione e gli obiettivi in Emacs sono del canale
-  testo. Nel canale terminale li tiene l'agente, a modo suo: Ponteggio
-  vede lo stato, che gli arriva dagli hook, e non ciò che l'agente
-  disegna.
+Il codice usa queste parole, in italiano, per ciò che è di Ponteggio; la
+meccanica è in inglese, come in Emacs (=open=, =read=, =show=, =next=). Così
+=ponteggio-garzone-open=, =ponteggio-istantanea-read=.
 
-Le parole che escono:
+Non si dice: spazio (cantiere), sessione (garzone nel canale testo;
+/session/ resta solo dove si parla ACP), pontata, tessera, spia, riserva.
 
-| Non si dice                     | Si dice                                                       |
-|---------------------------------+---------------------------------------------------------------|
-| spazio                          | cantiere                                                      |
-| sessione                        | un garzone in testo; /sessione/ resta il termine di ACP, nel codice che parla ACP |
-| garzone, per «agente nel terminale» | un garzone in terminale                                   |
-| l'agente che non c'è (=shell=)  | un terminale                                                  |
-| tessera, pontata, riserva       | niente: non ci sono più                                       |
-| spia                            | la riga                                                       |
+* I valori
 
-Nel codice di oggi, e in parte di questo disegno e della guida, le parole
-sono ancora quelle vecchie: un garzone in
-terminale è =(garzone agent folder)=, uno in testo è =(sessione agent
-folder id)=, due costruttori di =ponteggio-what= invece di un garzone con
-un canale; il cantiere è =ponteggio-buffer-space=; il terminale è il
-garzone dell'agente =shell=. Si allineano un pezzo alla volta, cominciando
-da ciò che la riga e l'elenco toccano.
+** Il garzone
 
-Due termini sono solo del codice, e non escono da lì:
+#+begin_example
+Garzone = (garzone id agente cantiere canale)
+Canale  = (terminale) | (testo conversazione)     ; conversazione: l'id che dà l'agente, o niente
+#+end_example
 
-| Termine      | Nel codice | Che cos'è                                                     |
-|--------------+------------+---------------------------------------------------------------|
-| evento       | =event=, =told= | ciò che un garzone racconta: un messaggio, un permesso chiesto, un turno finito |
-| istantanea   | =snapshot= | ciò che un comando sa dei garzoni e delle finestre, come valore |
+Il buffer di un garzone dice tre cose, e tutto il resto si ricava:
 
-Il garzone è quello di bottega: lavora lui, e il gusto resta del
-maestro.
+| Che cosa          | Chi lo cambia                                               |
+|-------------------+-------------------------------------------------------------|
+| chi è: =Garzone=  | nessuno; solo l'agente dà l'id della conversazione           |
+| come sta: =Stato= | i suoi eventi, e nient'altro                                |
+| come si chiama    | tu, con =C-x x r=, come ogni buffer                         |
+
+*L'identità è l'id, non il nome.* L'id si dà quando il garzone si apre e
+non cambia: né rinominandolo né rilanciandolo. Chi deve ritrovare un
+garzone (l'elenco, uno strumento, un evento) tiene l'id; il nome serve a
+chi legge.
+
+*Un evento dice da quale avvio viene.* Un processo vecchio può raccontare
+la sua fine quando quello nuovo è già partito: un evento di un avvio
+passato non conta.
+
+** Lo stato
+
+#+begin_example
+Stato = (fermo) | (lavora) | (aspetta richiesta) | (uscito)
+#+end_example
+
+| Stato     | Segno   | Vuol dire                              |
+|-----------+---------+----------------------------------------|
+| =fermo=   | niente  | ha finito, o non ha cominciato         |
+| =lavora=  | =*=     | lascialo fare                          |
+| =aspetta= | =!=     | senza di te non va avanti              |
+| =uscito=  | =~=     | il processo non c'è più, il buffer sì  |
+
+** Gli eventi
+
+Una lingua sola, qualunque sia l'agente e qualunque sia la fonte.
+
+| Evento                            | Che cosa è successo                              |
+|-----------------------------------+--------------------------------------------------|
+| =(pronto conversazione modalita)= | l'avvio è andato: si può parlargli               |
+| =(detto testo)=                   | gli hai parlato: comincia un turno               |
+| =(dice testo)=                    | un pezzo della sua risposta                      |
+| =(usa strumento input)=           | usa uno strumento                                |
+| =(esito bene testo)=              | che cosa ha dato lo strumento                    |
+| =(cambia file patch)=             | un file è cambiato                               |
+| =(chiede id strumento richiesta)= | vuole un permesso                                |
+| =(risposto id si)=                | gli hai risposto: sì, sempre, no                 |
+| =(finito bene)=                   | il turno è finito                                |
+| =(uscito)=                        | il processo non c'è più                          |
+| =(modalita id)=                   | l'agente è in questa modalità                    |
+| =(piano voci)=                    | che cosa intende fare                            |
+| =(aiutante id cosa)=              | ha mandato un aiutante                           |
+| =(aiutante-racconta id evento)=   | è successo all'aiutante                          |
+| =(aiutante-torna id bene testo)=  | l'aiutante è tornato                             |
+| =(obiettivo testo)=               | gli hai dato un obiettivo                        |
+| =(raggiunto testo)=               | dice che è raggiunto                             |
+| =(nota testo)=                    | Ponteggio ha qualcosa da dire                    |
+
+Non ogni agente li dice tutti: la sua fonte dice quali.
+
+Lo stato dopo un evento è una funzione pura, che tiene anche ciò che è
+*aperto*: il turno, le richieste senza risposta, gli aiutanti via.
+
+#+begin_example
+ponteggio-stato-after : (Stato . aperto) × Evento → (Stato . aperto)
+#+end_example
+
+** L'istantanea
+
+#+begin_example
+Istantanea = garzoni, mostrati, scelto
+             ; garzoni: per ognuno Garzone, nome, Stato; mostrati e scelto sono id
+
+ponteggio-istantanea-read   : → Istantanea             ; il solo punto dove si leggono buffer e finestre
+ponteggio-istantanea-attese : Istantanea → List id     ; chi aspetta, da dopo lo scelto e in giro
+ponteggio-istantanea-riga   : Istantanea → String      ; "! 2", o niente
+ponteggio-istantanea-elenco : Istantanea → List voce   ; id, cantiere, nome, stato, che cosa chiede
+#+end_example
+
+L'ordine dei garzoni è uno, per cantiere e poi per nome, e non dipende da
+che cosa guardi: è quello dell'elenco e quello di =ponteggio-next=.
+
+* Che cosa vedi
+
+** La riga
+
+=! 2=: due garzoni ti aspettano. Niente, se non ti aspetta nessuno. È corta
+quanti che siano i garzoni, perché divide il posto con altro. Sta in
+=global-mode-string=; dove si vede lo decide la tua configurazione.
+
+Come sta ogni garzone lo dice anche lui, nella sua mode line: =Agent= e il
+segno. Quando uno comincia ad aspettare, Emacs lo dice nell'echo area.
+
+** L'elenco
+
+=C-c p e= apre =*Ponteggio*=, una riga per garzone:
+
+#+begin_example
+ Cantiere  Garzone       Stato       Chiede
+ api       claude: api   ! aspetta   Bash
+ api       fattura       * lavora
+ web       claude: web   ~ uscito
+#+end_example
+
+=RET= va al garzone, =g= rilegge, =q= chiude. Finché si vede, segue ciò che
+succede: uno stato che cambia, un garzone aperto, chiuso, rinominato o
+rilanciato. Il cursore resta sul garzone su cui era.
+
+** I comandi
+
+| =C-c p g= | un garzone nel canale terminale       | =C-c p n= | al prossimo che ti aspetta    |
+| =C-c p S= | un garzone nel canale testo           | =C-c p s= | a un garzone, per nome        |
+| =C-c p G= | rilancia quello uscito                | =C-c p e= | l'elenco                      |
+| =C-c p t= | il terminale del progetto             | =C-c p l= | la riga, o la regione, al terminale |
+
+Andare a un garzone è il gesto di =C-x b=: dove si vede già, o nella
+finestra in cui sei. Vale anche per un garzone appena aperto. Ciò che è
+accessorio (l'elenco, ciò che gli scrivi, le modifiche) va dove Emacs
+mette un aiuto o il messaggio di un commit. =display-buffer-alist= ha
+l'ultima parola: i garzoni e i terminali sono della categoria =ponteggio=.
+
+* I canali
+
+Riga, elenco, =n=, =s= e =G= valgono in ogni canale. Il resto dipende da chi
+tiene l'interfaccia.
+
+** Terminale
+
+È l'agente intero, nel suo terminale. Permessi, modalità e revisione li
+tiene lui; Ponteggio vede lo stato e non ciò che l'agente disegna.
+Rilanciarlo apre una conversazione nuova.
+
+** Testo
+
+È lo stesso agente senza la sua interfaccia, in un buffer di Emacs in sola
+lettura. Il buffer è gli eventi mostrati uno dopo l'altro: si cerca e ci
+si muove come in ogni altro, e i tasti sono comandi.
+
+| =RET=       | scrivergli, in un buffer a parte | =m=       | la sua modalità             |
+| =s=         | dirgli una riga                  | =o=       | un obiettivo                |
+| =y= =a= =n= | sì, sempre, no a un permesso     | =d=       | le modifiche del turno, diff |
+| =C-c C-c=   | ferma il turno                   |           |                             |
+
+Un turno alla volta; se chiede più cose insieme, rispondi alla prima.
+Rilanciarlo riprende la conversazione, nello stesso
+buffer, se l'agente la sa riprendere.
+
+* Le fonti
+
+Una fonte sta fra un agente e la lingua degli eventi. Del resto di
+Ponteggio non sa niente, e il resto non sa quale sia.
+
+** Gli hook: Claude Code e Qwen Code nel terminale
+
+A certi momenti l'agente esegue un comando, e gli dà un JSON. Il comando
+lo dà Ponteggio al lancio, senza scrivere nei file dell'agente: consegna
+il JSON a Emacs con =emacsclient=, finisce sempre bene e non decide niente.
+Per questo Emacs dev'essere un server.
+
+| Hook                                                 | Si legge come                                 |
+|------------------------------------------------------+-----------------------------------------------|
+| =SessionStart=                                       | =pronto=                                      |
+| =UserPromptSubmit=                                   | =detto=                                       |
+| =PermissionRequest=                                  | =chiede=                                      |
+| =Notification= che chiede                            | =chiede=, se non chiedeva già                 |
+| =Notification= d'altro tipo                          | niente                                        |
+| =PostToolUse=, =PostToolUseFailure=, =PostToolBatch= | =esito=                                       |
+| =Stop=, =StopFailure=, =Interrupt=                   | =finito=                                      |
+| =SessionEnd=                                         | =uscito=                                      |
+
+L'agente non dice quando gli rispondi: il primo hook che non è una
+notifica chiude anche ciò che era chiesto.
+
+** ACP: Claude Code e Qwen Code in testo
+
+L'Agent Client Protocol, con cui gli agenti parlano agli editor. Qwen Code
+lo parla da sé (=--acp=), Claude Code con =claude-agent-acp=. Il protocollo è
+della libreria =acp=; qui i messaggi si leggono in eventi. Ciò che non è un
+evento, o non è ben fatto, non è niente.
+
+Due eventi non arrivano da tutti e due gli agenti:
+
+| Evento                                            | Claude Code | Qwen Code |
+|---------------------------------------------------+-------------+-----------|
+| =piano=: la lista di ciò che intende fare         | no          | sì        |
+| =aiutante=: ha mandato un altro agente a lavorare | sì          | no        |
+
+** Il ciclo: un modello con un harness
+
+Qui l'harness è Ponteggio. Ciò che dici si aggiunge alla conversazione e
+il modello è chiamato, nella lingua delle chat completion di OpenAI. Se
+chiede strumenti si eseguono, senza fermare Emacs, e il modello è chiamato
+di nuovo; una risposta senza strumenti chiude il turno. Fermarlo uccide
+il comando che gira e lascia il resto.
+
+** Che cosa si chiede a una fonte
+
+Al canale testo servono cinque gesti, e ogni fonte dice come li fa:
+
+| Gesto    | Quando                 | ACP                  | Il ciclo                   |
+|----------+------------------------+----------------------+----------------------------|
+| =run=    | si apre, si rilancia   | avvia il processo    | comincia la conversazione  |
+| =say=    | gli parli              | =session/prompt=     | chiama il modello          |
+| =answer= | rispondi a un permesso | risponde alla richiesta | manda avanti il piano   |
+| =stop=   | fermi il turno         | =session/cancel=     | lascia ciò che aspetta     |
+| =mode=   | scegli una modalità    | =session/set_mode=   | non ne ha, e lo dice       |
+
+* I permessi
+
+Con Claude Code e Qwen Code che cosa vuole un permesso lo decide l'agente,
+con le sue regole e la sua modalità. Ponteggio ti chiede ciò che gli viene
+chiesto, e non aggiunge regole.
+
+Col ciclo decide Ponteggio, e lo riconosce dal costruttore del piano:
+
+| Il piano                 | Cambia il mondo | Chiede               |
+|--------------------------+-----------------+----------------------|
+| =read=, =ask=, =out=     | no              | mai                  |
+| =write=, =run=, =live=   | sì              | prima, ogni volta    |
+
+- Vale per ogni strumento, chiunque l'abbia scritto: un harness sceglie
+  gli strumenti, non che cosa passa senza chiedere.
+- *Sempre* vale finché il garzone vive: per una scrittura, ogni scrittura;
+  per un comando, quel programma. Di un programma che ne lancia altri
+  (=sh=, =python=), solo quel comando preciso.
+- *No* non fa niente, e il modello lo sa.
+- Il cantiere è il confine: un percorso fuori è un errore che torna al
+  modello, e non diventa un piano.
+
+* Gli strumenti di un garzone
+
+Un garzone in testo riceve i tuoi gesti, e niente di più:
+
+| =projects=      | i progetti che Emacs conosce                              |
+| =open-agent=    | apre un garzone in un progetto, e gli dice che cosa fare  |
+| =tell=          | dice altro a un garzone                                   |
+| =goals=         | gli obiettivi che gli hai dato                            |
+| =goal-reached=  | dice che uno è raggiunto                                  |
+
+*Attraverso Ponteggio nessuno può più di quanto può da solo.*
+
+- Con ACP apre e scrive solo a chi è come lui: stesso agente, stessa
+  modalità.
+- Il capocantiere, che è un modello, apre ogni agente, nella modalità con
+  cui quello comincia, e scrive solo a chi ha aperto lui.
+- Nessuno scrive a un terminale, che esegue senza chiedere, e nessuno
+  risponde a un permesso: «ti aspetta» vuol dire che aspetta te.
+- Ciò che apre non compare da nessuna parte: lo schermo resta tuo.
+
+* L'harness
+
+#+begin_example
+Harness   = (harness prompt strumenti)
+Strumento = (strumento nome descrizione schema piano)   ; piano: argomenti × cantiere → piano | errore
+Modello   = (modello url nome harness)                  ; una voce di ponteggio-agents
+#+end_example
+
+| Harness        | Strumenti                                        | Che cosa fa                              |
+|----------------+--------------------------------------------------+------------------------------------------|
+| =lettore=      | =read_file=, =list_files=, =search=              | risponde sul codice, e non chiede mai    |
+| =operaio=      | quelli del lettore, =write_file=, =edit_file=, =run= | lavora nel cantiere, chiedendo       |
+| =capocantiere= | i tuoi gesti                                     | apre garzoni e dà loro i compiti         |
+
+Lo strumento è una funzione pura, dagli argomenti a un piano di Sinopia:
+si prova senza modello e senza disco. Un comando è una lista di
+argomenti, mai una stringa per una shell, e gira nel cantiere con il suo
+ambiente. Il prompt è corto, sotto i mille
+token; se il cantiere ha =AGENTS.md= gli si aggiunge. La chiave di un
+servizio viene da =auth-source=, è un segreto di Sinopia, e su =localhost=
+non si cerca.
+
+* Le leggi
+
+Ogni legge ha un nome, ed è un test con quel nome. Un difetto comincia da
+qui: prima la legge che lo vede, poi il codice.
+
+** Il garzone
+
+| Legge                                    | Che cosa dice                                                              |
+|------------------------------------------+----------------------------------------------------------------------------|
+| =garzone-rename-changes-only-the-name=   | rinominare cambia il nome e nient'altro, prima o dopo un evento è lo stesso |
+| =garzone-again-keeps-who-it-is=          | rilanciare conserva id, nome, agente, cantiere e canale                     |
+| =garzone-old-avvio-tells-nothing=        | un evento di un avvio passato non cambia niente                            |
+| =garzone-tells-only-of-itself=           | l'evento di un garzone non cambia gli altri                                |
+
+** Lo stato
+
+| Legge                                    | Che cosa dice                                                              |
+|------------------------------------------+----------------------------------------------------------------------------|
+| =stato-aspetta-when-something-is-asked=  | aspetta quando qualcosa è chiesto e senza risposta, e solo allora          |
+| =stato-lavora-while-an-aiutante-does=    | non è fermo finché un aiutante non è tornato                               |
+| =stato-turno-is-from-detto-to-finito=    | un turno va da ciò che dici alla sua fine, uno alla volta                  |
+| =stato-pronto-begins-again=              | dopo =pronto= è fermo, e niente è aperto                                   |
+| =stato-uscito-closes-everything=         | dopo =uscito= niente è aperto                                              |
+
+** Le fonti
+
+| Legge                                    | Che cosa dice                                                              |
+|------------------------------------------+----------------------------------------------------------------------------|
+| =hook-reads-what-it-writes=              | un hook scritto e riletto è lo stesso                                      |
+| =hook-tells-the-stato=                   | da ogni sequenza di hook, lo stato è quello della tabella qui sopra        |
+| =acp-patch-gives-the-new-text=           | la patch di una modifica, applicata al vecchio, dà il nuovo                |
+
+** La riga e l'elenco
+
+| Legge                                    | Che cosa dice                                                              |
+|------------------------------------------+----------------------------------------------------------------------------|
+| =riga-counts-the-attese=                 | la riga conta quanti nell'elenco aspettano                                 |
+| =next-goes-to-every-attesa=              | andare al prossimo, ancora e ancora, passa da tutti                        |
+| =elenco-has-each-garzone-once=           | una voce per garzone, e nessun terminale                                   |
+| =elenco-keeps-a-cantiere-together=       | i garzoni di un cantiere stanno vicini                                     |
+| =elenco-order-is-its-own=                | l'ordine non dipende da che cosa guardi                                    |
+| =elenco-only-who-aspetta-asks=           | «Chiede» è vuoto per chi non aspetta                                       |
+| =elenco-voce-is-a-line=                  | una voce è una riga, qualunque cosa sia chiesta                            |
+
+** Il buffer dell'elenco
+
+| Legge                                    | Che cosa dice                                                              |
+|------------------------------------------+----------------------------------------------------------------------------|
+| =elenco-shows-the-istantanea=            | dopo qualunque sequenza di gesti, mostra ciò che l'istantanea dice         |
+| =elenco-ret-makes-no-buffer=             | =RET= va a un garzone o lo rifiuta, e non crea mai un buffer                |
+| =elenco-keeps-the-garzone-one-is-on=     | aggiornarsi non sposta il cursore su un altro garzone                      |
+
+** Il canale testo
+
+| Legge                                    | Che cosa dice                                                              |
+|------------------------------------------+----------------------------------------------------------------------------|
+| =testo-shows-every-evento=               | ogni evento si mostra come testo, qualunque cosa sia venuta prima          |
+| =testo-a-reply-is-its-pieces=            | una risposta a pezzi si legge come intera                                  |
+| =testo-brief-is-a-line=                  | il riassunto di un testo è una riga                                        |
+| =testo-obiettivi-are-yours=              | sono quanti ne dai, e mai più raggiunti di quanti l'agente ne dice         |
+
+** I permessi e gli strumenti
+
+| Legge                                    | Che cosa dice                                                              |
+|------------------------------------------+----------------------------------------------------------------------------|
+| =permesso-reading-asks-nothing=          | un piano che non cambia il mondo non chiede                                |
+| =permesso-no-change-without-a-yes=       | ogni scrittura e ogni comando viene dopo un sì                             |
+| =permesso-sempre-is-no-wider=            | dopo un «sempre» passa solo ciò che quel sempre dice                       |
+| =cantiere-is-the-boundary=               | nessun percorso fuori dal cantiere diventa un piano                        |
+| =tell-reaches-only-who-it-may=           | si scrive solo a chi le regole qui sopra permettono                        |
+
+** Emacs
+
+| Legge                                    | Che cosa dice                                                              |
+|------------------------------------------+----------------------------------------------------------------------------|
+| =emacs-is-emacs-for-a-file=              | aprire un file è come senza Ponteggio: finestre, modi, hook, tasti         |
+| =emacs-windows-are-yours=                | andare a un garzone non cambia altra finestra che quella in cui sei        |
+
+** Che cosa una legge non prova
+
+Una legge vale sui casi che il generatore dà. Per questo di ogni
+generatore si controlla che dia davvero i casi che contano (garzoni che
+aspettano, rilanciati, chiusi), e di ogni legge che fallisca su un codice
+sbagliato apposta.
+
+Il bordo si prova da capo a fondo, con controfigure: un Claude Code finto
+che esegue gli hook, un agente finto che parla ACP, un server finto che
+risponde come un modello. Ciò che fanno gli agenti veri si prova con loro,
+prima di un push.
 
 * I pezzi
 
-Cinque file in =lisp/=: =ponteggio=, la porta; =ponteggio-pontata=, sopra
-=sinopia-sum=; =ponteggio-garzone=, sopra la pontata e =sinopia-codec=;
-=ponteggio-sessione=, sopra il garzone e =sinopia-edit=;
-=ponteggio-strumenti=, gli strumenti che un agente riceve. Solo funzioni.
-
-** =ponteggio-pontata=: che cos'è un buffer, come sta, chi aspetta
-
 #+begin_example
-What     = (garzone agente cartella) | (sessione agente cartella id)
-                                                 ; che cos'è; agente: un nome
-State    = (idle) | (working) | (waiting strumento) | (gone)
-Snapshot = agents, shown, selected, states, spaces
-                                                 ; valore, niente finestre dentro
-
-ponteggio-what, -state     : le schede delle somme (sinopia-defdata)
-ponteggio-state-mark       : State → String        ; "*", "!", "~", o niente
-ponteggio-pontata-mark     : What → effetto       ; il buffer è di un agente, e lo dice (ponteggio-agent-mode)
-ponteggio-state-set        : buffer × State → effetto      ; l'unico punto dove uno stato cambia
-ponteggio-state-functions  : hook (buffer, prima, dopo)    ; chi ascolta: la riga, il messaggio, chi vuole
-
-ponteggio-pontata-read     : → Snapshot           ; l'unico ingresso
-ponteggio-snapshot-hidden  : Snapshot → List nome ; gli agenti che nessuna finestra mostra
-ponteggio-snapshot-waiting : Snapshot → List nome ; chi aspetta, di ogni spazio, da dopo quello su cui stai
-ponteggio-pontata-line     : Snapshot → String    ; "! 2": quanti ti aspettano
-ponteggio-pontata-entries  : Snapshot → List riga ; le righe dell'elenco, per tabulated-list-mode
-
-ponteggio-go               : buffer → effetto     ; ci va come C-x b: dove si vede, o qui; categoria ponteggio
-ponteggio-space-of         : buffer → spazio      ; quello fissato quando l'agente si è aperto; nil per un file
-ponteggio-space-name       : spazio → String      ; di una radice, l'ultima parte
+ponteggio                 la porta
+ponteggio-garzone         garzone, stato, eventi: valori, e il buffer che li porta
+  └ ponteggio-istantanea  la riga, l'elenco, andare a un garzone
+  └ ponteggio-terminale   il canale terminale, i suoi hook, e i terminali
+  └ ponteggio-testo       il canale testo: il buffer e i comandi
+      └ ponteggio-acp     la fonte di chi parla ACP
+      └ ponteggio-harness la fonte di un modello
+ponteggio-strumenti       i tuoi gesti, dati a un garzone
 #+end_example
 
-Le uscite verso le finestre sono due, come le convenzioni di Emacs.
-Andare a un buffer, un agente o uno appena aperto, è =ponteggio-go=, che
-passa da =pop-to-buffer= come =C-x b=: dove si vede, o qui. Ciò che un
-comando produce di accessorio, la scrittura alla sessione e la revisione
-di un turno, è =pop-to-buffer= senza azione: dove Emacs mostra il
-messaggio di un commit o un aiuto, e Ponteggio non dice niente. In
-entrambi i casi =display-buffer-alist= ha l'ultima parola.
-La misura di un terminale la tiene Emacs, ma la prima la prende il
-terminale, una volta, quando parte: dalla finestra scelta. Per questo un
-garzone prima si mostra, dove =display-buffer-alist= vuole, e poi parte
-in quella finestra; ed Emacs gli ridice la misura quando la finestra
-cambia. Partito prima, in una finestra più larga di quella dove
-compare, terrebbe la misura sbagliata. =ponteggio-next=, quando
-chi aspetta è in un altro spazio, ci va come a ogni buffer, dove sei.
-
-*** I tipi di buffer
-
-Che cos'è un buffer è una somma, e ha i soli costruttori che un grado ha
-chiesto:
-
-| Che cos'è                      | Come si apre                    | Dal grado |
-|--------------------------------+---------------------------------+-----------|
-| =(garzone agente cartella)=    | =ponteggio-garzone-open=        |         2 |
-| =(sessione agente cartella id)= | =ponteggio-sessione-open=      |         3 |
-
-Porta ciò che serve per riaprirlo, non ciò che Emacs sa già dal modo del
-buffer. Un file, un aiuto, una lista non sono niente per Ponteggio: sono
-buffer di Emacs, e la riga non li nomina.
-
-È una lista che si stampa e si rilegge, e la legge è quella di un
-codec: ciò che si legge di un buffer appena aperto è il valore con cui
-lo si è aperto.
-
-*** Dove sta lo stato
-
-| Che cosa                         | Dove                                    | Chi lo scrive                              |
-|----------------------------------+-----------------------------------------+--------------------------------------------|
-| che cos'è un buffer              | =ponteggio-buffer-what=, del buffer     | chi lo apre, con =ponteggio-pontata-mark=  |
-| come sta chi ci lavora           | =ponteggio-buffer-state=, del buffer    | =ponteggio-state-set=, e solo lei          |
-| dove lavora, il suo spazio       | =ponteggio-buffer-space=, del buffer    | =ponteggio-pontata-mark=, quando si apre   |
-| come stanno le finestre          | le finestre, di Emacs                   | chi le usa                                 |
-
-=ponteggio-pontata-read= li legge tutti, e solo lei. I segni sul buffer
-non cambiano col suo modo.
-
-*** Le leggi
-
-Della riga e di chi aspetta, su istantanee date: prima quanti
-aspettano e in quali altri spazi, poi gli agenti che si vedono fra
-parentesi e gli altri dopo, ognuno col segno del suo stato;
-chi aspetta, dal successivo di quello su cui si sta e in giro.
-
-Dei comandi, su un frame vero (quello del batch, a cui si dà una
-misura): ciò che si apre compare nella finestra in cui si è, e le altre
-restano; dopo =C-x 1= un agente non si vede ma c'è, e =ponteggio-show= lo
-rimostra; una finestra divisa a mano resta; =ponteggio-next= va a chi
-aspetta e lascia le altre finestre come sono.
-
-** =ponteggio-garzone=: un agente nel suo terminale
-
-#+begin_example
-Event = (start) | (prompt) | (tool) | (permission strumento) | (notice tipo) | (stop) | (end)
-
-ponteggio-event-codec      : Codec Event           ; il JSON di un hook ↔ l'evento
-ponteggio-garzone-step     : State × Event → State ; pura
-ponteggio-garzone-event    : token × JSON in base64 → effetto   ; l'unico ingresso dello stato
-
-Agent = (agent comando lancio codec)
-        ; lancio : comando → (argomenti . ambiente) ; codec : Codec Event
-
-ponteggio-agent            : comando × lancio × codec → Agent
-ponteggio-agents           : nome → Agent          ; quelli che ci sono: claude, qwen
-ponteggio-garzone-settings : List nome → String    ; il JSON degli hook, per quegli eventi
-ponteggio-agent-claude-launch, -qwen-launch : i due lanci
-ponteggio-garzone-open     : nome × What × [mostra] → buffer  ; dove un agente parte: mostrato, poi lanciato
-ponteggio-garzone-again    : → effetto             ; lo stesso What, in un terminale nuovo
-ponteggio-garzone-term     : argomenti → effetto   ; il buffer corrente diventa il terminale di Emacs
-ponteggio-terminal-input   : testo → String        ; come lo prende un terminale: pura
-ponteggio-send             : testo × [buffer] → effetto   ; scritto nel terminale
-#+end_example
-
-Claude Code racconta: a certi eventi esegue un comando tuo, un [[https://code.claude.com/docs/en/hooks][hook]], e
-gli dà l'evento come JSON sullo standard input. Qui gli hook glieli dà
-Ponteggio quando lo lancia, con =--settings=: nei suoi file non si scrive
-niente, e raccontano solo gli agenti partiti da qui. Il comando è una
-riga, la stessa per ogni evento: consegna l'evento a questo Emacs con
-=emacsclient=. Il JSON viaggia in base64, che in una stringa di Lisp non
-ha caratteri da proteggere, e il comando finisce sempre bene e non
-stampa niente: per Claude Code non decide nulla.
-
-L'agente può non esserci. =shell= è l'agente che non racconta niente e a
-cui non si dà niente: nessun codec, un lancio che non aggiunge nulla,
-nessuna sessione. Un suo garzone è un terminale in una cartella, come
-gli altri, che resta fermo, senza segno nella spia. Così lavorare senza
-agenti non è un altro modo né un altro tipo di buffer: è
-lo stesso garzone, con l'elemento neutro al posto dell'agente, e la base
-(il terminale di progetto, =ponteggio-terminal=) non ha codice suo. Un
-agente che non racconta non ha bisogno che Emacs sia un server; e se lo
-è, ogni garzone sa dov'è, e un =emacsclient= lanciato nel terminale lo
-trova.
-
-Quale agente sia è un valore, e sono le sue maniglie: il comando, come
-lo si lancia perché racconti, e il codec che legge ciò che racconta. Gli
-eventi, lo stato e il buffer sono gli stessi per tutti; un altro
-agente è un'altra voce di =ponteggio-agents=. Ce ne sono due. Claude
-Code prende gli hook con =--settings=. [[https://qwenlm.github.io/qwen-code-docs/en/users/features/hooks/][Qwen Code]] ha gli stessi eventi con
-gli stessi campi, e non ha =--settings=: li legge dal file che
-=QWEN_CODE_SYSTEM_DEFAULTS_PATH= nomina, sotto ogni altra sua
-impostazione, e quel file è di Ponteggio, fra quelli di Emacs. Le
-maniglie vanno in un verso solo, dall'agente a Emacs: quelle di ritorno
-(rispondere a un permesso, mandare un messaggio) si disegnano col grado
-che le usa.
-
-Chi è il garzone lo dice un gettone, nel suo ambiente (=PONTEGGIO_TILE=)
-e sul suo buffer. Gli hook ereditano l'ambiente di =claude=, ed è
-così che l'evento torna al buffer giusto, anche se il
-buffer cambia nome.
-
-Da lì sono valori. Il JSON è una stringa che vuol dire qualcosa: il
-codec lo legge in un evento. Di tutto ciò che Claude Code dice si legge
-solo ciò che dice l'evento.
-
-| L'hook di Claude Code                          | Evento                  | Lo stato, dopo                    |
-|------------------------------------------------+-------------------------+-----------------------------------|
-| =SessionStart=                                 | =(start)=               | fermo                             |
-| =UserPromptSubmit=                             | =(prompt)=              | lavora                            |
-| =PermissionRequest=                            | =(permission strumento)= | aspetta, per quello strumento    |
-| =Notification= che chiede (un permesso, una risposta) | =(notice tipo)=  | aspetta; se aspettava già, com'era |
-| =Notification= d'altro tipo                    | =(notice tipo)=         | com'era                           |
-| =PostToolUse=, =PostToolUseFailure=, =PostToolBatch= | =(tool)=          | lavora                            |
-| =Stop=, =StopFailure=, =Interrupt=             | =(stop)=                | fermo                             |
-| =SessionEnd=                                   | =(end)=                 | se n'è andato                     |
-
-Quando un garzone comincia ad aspettare, Emacs lo dice. La riga della
-pontata porta il segno di ognuno, e =ponteggio-next= va al prossimo
-che aspetta, come Emacs va a un buffer: dove si vede, o nella
-finestra in cui si è. Le altre restano come sono.
-
-Le leggi. Degli eventi, le due del codec (andata e ritorno,
-assestamento). Del passo:
-
-- dà sempre uno stato
-- lo dice l'evento: tolte le notifiche, ciò che c'era prima non conta
-- una notifica che chiede fa aspettare, e non dimentica per che cosa si
-  aspettava
-- una notifica che non chiede non cambia niente
-
-Dell'effetto, da capo a fondo: una controfigura di Claude Code
-(=test/garzone/agent.el=) parte in un terminale come parte lui, con gli
-hook in =--settings=, e li esegue come li esegue lui. Emacs è un server
-vero e =emacsclient= quello vero. Si provano insieme l'ambiente, le
-impostazioni, il comando e l'ingresso.
-
-** =ponteggio-sessione=: l'agente senza il suo terminale
-
-#+begin_example
-Told    = (ready id) | (said testo) | (reply testo) | (use strumento input)
-        | (result bene testo) | (note testo)
-        | (ask id strumento richiesta) | (answered id sì)
-        | (done bene) | (end)
-        | (change file patch)            ; un file cambiato: un diff unificato
-        | (plan voci)                    ; che cosa l'agente intende fare: (stato . cosa)
-        | (helper id cosa)               ; l'agente manda un aiutante
-        | (aside id Told)                ; ciò che succede all'aiutante id
-        | (helped id bene testo)         ; l'aiutante è tornato, e che cosa dice
-Session = (session comando dice)         ; nell'agente: chi parla ACP, e quali Told sa dare
-
-ponteggio-acp-read    : messaggio ACP → List Told   ; pura: l'adattatore
-ponteggio-sessione-option  : richiesta × sì → id dell'opzione   ; pura
-ponteggio-sessione-show    : Told × Told prima → String   ; ciò che si legge di un evento
-ponteggio-sessione-step    : State × Told → State   ; pura
-ponteggio-sessione-after   : (State . aperto) × Told → (State . aperto)   ; pura
-ponteggio-sessione-tells   : What → List tag    ; che cosa sa dire l'agente di una sessione
-ponteggio-sessione-event   : buffer × Told → effetto  ; l'unico ingresso
-ponteggio-sessione-open    : nome × What → buffer
-ponteggio-sessione-run     : buffer → buffer        ; dove l'agente parte, e riparte
-ponteggio-sessione-say     : testo → effetto        ; ciò che va all'agente
-ponteggio-sessione-yes, -no : → effetto             ; la risposta a un permesso
-#+end_example
-
-Un garzone è un terminale: ciò che ci si vede lo disegna l'agente, e
-Emacs non sa che cosa dica. Una sessione è lo stesso agente lanciato
-senza terminale. Gli si parla in ACP, l'Agent Client Protocol: JSON-RPC
-su stdin e stdout, con cui gli agenti parlano agli editor che li
-ospitano. Il buffer è di Emacs, in sola lettura, e ciò che contiene è
-testo in cui si cerca e ci si muove. =RET= apre un buffer in cui
-scrivere ciò che gli si dice, come il messaggio di un commit, e =C-c C-c=
-glielo dice: non si scrive in fondo alla sessione, come in un comint,
-perché lì i tasti sono comandi e non lettere. =y=,
-=a= e =n= gli rispondono quando chiede un permesso.
-
-Le decisioni, una per problema.
-
-- *Due modi, non uno che sostituisce l'altro.* Il terminale resta: è
-  l'agente intero, permessi compresi. La sessione è ciò che Emacs sa
-  leggere. Sono due costruttori di =What=, e la pontata non li distingue.
-- *Un protocollo, non un adattatore per agente.* Prima c'era un lettore
-  del =stream-json= di Claude Code, e ogni altro agente ne avrebbe
-  voluto uno suo. ACP è lo standard che c'è: Qwen Code lo parla
-  (=--acp=), Claude Code con il suo adattatore (=claude-agent-acp=), e
-  altri ancora. Il protocollo (richieste, risposte, notifiche, il
-  processo) è della libreria =acp= di Emacs; qui si legge soltanto ciò
-  che l'agente racconta, in =ponteggio-told=. La sessione di un agente
-  si riduce al comando che parla ACP.
-- *Un messaggio, più eventi.* Una modifica finita è un cambiamento e un
-  esito. Di ciò che l'agente dice si legge solo ciò che è un evento; ciò
-  che pensa, ciò che spende, i suoi comandi no. Ciò che non è ben fatto
-  non è niente: la lettura non si rompe.
-- *Lo stato è lo stesso.* =ponteggio-sessione-step= dà un =State=, e così
-  la spia e =ponteggio-next= non sanno niente di sessioni. Un buffer ha
-  una fonte sola: gli hook per un garzone, i messaggi per una sessione.
-- *Il buffer è gli eventi, mostrati.* Non si tiene altro: né la lista
-  degli eventi né una struttura a parte. Ciò che si legge di una
-  sessione è la concatenazione di ciò che si legge di ogni evento, e
-  aggiungere in coda è tutto l'effetto (=sinopia-edit=). La risposta
-  arriva a pezzi: un pezzo dopo un pezzo continua la riga, e ciò che
-  segue l'ultimo comincia una riga sua. Per questo si mostra un evento
-  dopo l'evento di prima, l'unica cosa che la sessione ricorda di ciò
-  che ha mostrato; come la risposta sia tagliata non cambia ciò che si
-  legge, ed è una legge.
-- *L'id lo dà l'agente.* In ACP la sessione nasce con =session/new=, che
-  ne dà l'id; il buffer lo tiene, e così ciò che il buffer è dice come
-  riprenderla (=session/load=). Riprendere è ripartire nello stesso
-  buffer: ciò che si è letto resta, e ciò che l'agente racconta di nuovo
-  dei turni passati non si legge due volte.
-- *Il permesso si chiede nel buffer.* L'agente lo chiede all'editor
-  (=session/request_permission=), con delle opzioni: la richiesta è un
-  evento, =ask=. La sessione aspetta, la spia lo dice, =ponteggio-next=
-  ci porta, e la risposta sceglie un'opzione. La si riconosce dal tipo
-  (=allow_once=, =allow_always=, =reject_once=), non dall'id: gli id
-  sono di ogni agente. «Sempre» è dell'agente: Ponteggio sceglie
-  l'opzione, se c'è, e non tiene regole sue. Un'altra richiesta che l'agente fa all'editor riceve la
-  risposta che non è conosciuta, e l'agente va avanti.
-- *La revisione è un diff di Emacs.* Ogni modifica tiene la sua patch
-  sulla sua riga, come proprietà del testo: il buffer resta gli eventi
-  mostrati, e niente si tiene a parte. =d= raccoglie quelle dell'ultimo
-  turno (da ciò che si è detto per ultimo), o con =C-u= di tutta la
-  sessione, in un buffer =diff-mode=: ci si muove fra i file e ci si va
-  come in ogni diff. La patch è il blocco delle righe cambiate con tre
-  righe attorno; di Claude Code, i suoi blocchi, perché come testo
-  vecchio dà solo le righe attorno alla modifica.
-- *Fermare un turno è dirlo all'agente.* =C-c C-c= manda
-  =session/cancel=, e risponde «fermato» a ciò che l'agente stava
-  chiedendo; l'agente chiude il turno da sé, e un turno fermato non è
-  un turno fallito. Il processo resta, e la sessione con lui.
-- *Che cosa ha bisogno di un permesso lo decide l'agente.* Con le sue
-  regole, le tue impostazioni e la sua modalità: nella modalità «auto»,
-  con cui Claude Code e Qwen Code partono se le impostazioni non dicono
-  altro, non chiedono niente. Ponteggio ti chiede ciò che gli viene
-  chiesto, e non decide niente. Una politica sua (riconoscere dal
-  costruttore ciò che cambia il mondo, con =sinopia-effect=) sarebbe una
-  seconda politica sopra la prima: si scrive quando rispondere a mano
-  stanca, non prima.
-- *Ciò che è aperto è stato, ed è una lista.* Un agente può chiedere
-  più cose insieme, e si risponde alla prima. La sessione aspetta
-  finché qualcosa è chiesto e non risposto, e solo allora: è una legge,
-  di =ponteggio-sessione-after=. La fine del turno porta via ciò che era
-  chiesto, quella del processo tutto. Anche un aiutante al lavoro è
-  aperto: finché non torna la sessione lavora, anche se il turno è
-  finito. Anche questa è una legge. È il solo stato che una sessione
-  tiene oltre al testo, all'evento di prima e allo =State=: l'id e le
-  opzioni di una richiesta servono per rispondere, e nel testo non ci
-  sono.
-- *Una lingua sola, e chi la parla.* =ponteggio-told= è la lingua di
-  ogni sessione, e il resto di Ponteggio non ne conosce altre. Non ogni
-  agente dice tutto: la sua sessione dice quali eventi sa dare
-  (=ponteggio-sessione-tells=), e una vista che ne vuole uno che
-  l'agente non dice non c'è per quell'agente. Il piano è di ACP, e lo dà
-  Qwen Code (le sue todo); Claude Code no. Gli aiutanti non sono di ACP:
-  Claude Code dice quali chiamate sono aiutanti, e di chi è una
-  chiamata, in ciò che aggiunge al protocollo (=_meta=), e si legge da
-  lì. Le modifiche sono di ACP, come testo vecchio e testo nuovo; il
-  diff qui è un blocco solo, dalla prima riga.
-
-- *Gli strumenti: ciò che un agente può fare con Ponteggio.* Un agente
-  che guarda le issue e chiede su quale lavorare non è una funzione: è
-  un messaggio all'agente. Ponteggio gli dà strumenti
-  (=ponteggio-strumenti=), e sono i tuoi gesti: =projects=, =open-agent=,
-  =tell=. Li serve in MCP con =mcp-server-lib=, attraverso =emacsclient=,
-  cioè il server di Emacs che un garzone vuole già, e ogni sessione li
-  riceve con =session/new=.
-- *Gli obiettivi sono tuoi, e l'agente li spunta.* =o= ne dà uno alla
-  sessione: è un evento (=goal=), come che l'agente lo dica raggiunto
-  (=reached=), e la riga in cima al buffer li dice. L'agente li legge e
-  li spunta con gli strumenti =goals= e =goal-reached=, che sono di
-  quella sessione: per questo ogni sessione ha il suo server MCP. Non
-  dipendono dal piano, che non tutti gli agenti danno. «Raggiunto» è la
-  parola dell'agente: la verifica è la revisione.
-
-Le leggi, su sequenze generate di eventi di ogni tipo (un test controlla
-che il generatore li abbia tutti, così un evento nuovo non resta fuori):
-
-- aspetta quando qualcosa è chiesto e non ha risposta, e solo allora
-- non è ferma finché un aiutante mandato non è tornato
-- un turno va da ciò che dici alla sua fine, o a quella dell'agente: uno
-  alla volta
-- ogni evento si mostra come testo, qualunque cosa sia venuta prima
-- gli obiettivi sono tanti quanti ne dai, e mai più raggiunti di quanti
-  l'agente ne ha detti
-- una risposta a pezzi si legge come intera
-- la patch di una modifica, applicata al testo vecchio, dà il nuovo
-- il riassunto di un testo è una riga
-
-Le leggi delle schede (=sinopia-card-laws=) non ci sono: provano ciò che
-=sinopia-defdata= genera, e le prova Sinopia. E da capo a fondo una
-controfigura (=test/sessione/agent.sh=) che parla ACP: comincia e
-riprende una sessione, dà le sue modalità, racconta, chiede un permesso,
-fa una richiesta che l'editor non conosce.
-
-** Gli spazi: dove lavora un agente
-
-Lo spazio di un agente è la cartella in cui è aperto. Lo fissa
-=ponteggio-pontata-mark= quando il buffer si apre, e resta: è un fatto
-dell'agente.
-
-- *Un file non ha spazio.* Ponteggio non dà niente ai buffer che non sono
-  agenti, e non chiede a =project.el= di che cosa sono.
-- *Gli strumenti non sono di Ponteggio.* Un agente ha l'ambiente che
-  Emacs dà alla sua cartella: con envrc, quello del =.envrc= più vicino.
-  Ponteggio non li sceglie e non li annota.
-- *Chi aspetta è di tutti gli spazi.* L'istantanea legge tutti gli
-  agenti, con il loro spazio; la riga dice quanti aspettano e dove, e
-  =ponteggio-next= va al prossimo come a ogni buffer.
-- *Lo zoom è un tab.* Un buffer a tutto schermo per un po' è un tab con
-  lui solo (=C-x t b=); chiuderlo riporta al tab di prima, come era.
-
-** I canali: da dove arrivano gli eventi
-
-Una sessione è un buffer di eventi. Da dove arrivano è il suo *canale*:
-un agente che parla ACP, o il ciclo di un modello con l'harness di
-Ponteggio.
-
-*** Che cosa non andava
-
-La sessione conosceva i suoi canali per nome. Quando si avviava, quando le
-si parlava, le si rispondeva o la si fermava, chiedeva «è un modello?» e
-prendeva una strada o l'altra. Così =ponteggio-sessione= chiamava
-=ponteggio-harness=, che chiamava =ponteggio-sessione=: nessuno dei due si
-leggeva da solo, e un terzo canale voleva dire toccare ogni comando.
-
-*** L'idea
-
-*La sessione non sa chi c'è dall'altra parte: gli chiede cinque cose, e
-riceve eventi.*
-
-| Si chiede al canale | Quando                      | ACP                      | Modello                     |
-|---------------------+-----------------------------+--------------------------+-----------------------------|
-| =run=               | si apre, o si rilancia      | avvia il processo        | comincia una conversazione  |
-| =say=               | gli si parla                | =session/prompt=         | chiama il modello           |
-| =answer=            | si risponde a un permesso   | risponde alla richiesta  | manda avanti il piano       |
-| =stop=              | si ferma il turno           | =session/cancel=         | lascia ciò che aspetta      |
-| =mode=              | si sceglie una modalità     | =session/set_mode=       | non ne ha, e lo dice        |
-
-In più dice una volta che cosa sa raccontare (=tells=), perché una vista
-sappia su che cosa contare. Le funzioni sono =ponteggio-canale-run=, =-say=
-e così via.
-
-Nell'altro verso c'è una strada sola:
-=ponteggio-sessione-event=, che prende un =ponteggio-told=.
-
-*** Come
-
-- *Funzioni generiche di Emacs* (=cl-defgeneric=), una per riga della
-  tabella. Il canale di un agente è già una lista con la sua etichetta
-  davanti, =(session …)= o =(model …)=, ed Emacs sa scegliere il metodo da
-  quella (=(head model)=). Non serve un registro, né un oggetto nuovo.
-- *Ciò che vale per tutti sta nella sessione, una volta*: un testo vuoto
-  non si dice, a un turno si aspetta la fine, senza una domanda non si
-  risponde.
-- *I file dicono la stessa cosa*, e le frecce vanno in un verso solo:
-
-#+begin_example
-ponteggio-pontata                    che cos'è un buffer, come sta
-  └ ponteggio-garzone                l'agente nel suo terminale
-  └ ponteggio-sessione               gli eventi, il buffer, i comandi
-      └ ponteggio-acp                il canale di chi parla ACP
-      └ ponteggio-harness            il canale di un modello
-#+end_example
-
-  Gli strumenti che un agente riceve (MCP) gli si danno per ACP, e stanno lì.
-- *La chiave di un servizio è un segreto di Sinopia* (=sinopia-secret=) da
-  quando si legge a quando si manda: stampata, dice il suo nome.
-
-*** Che cosa non cambia
-
-I tasti, i buffer, la riga, le configurazioni: =ponteggio-agent=,
-=ponteggio-session= e =ponteggio-model= si chiamano come oggi. Chi usa
-Ponteggio non se ne accorge: se se ne accorge, è un errore.
-
-*** Che cosa non si fa
-
-- *Agente, strumento e harness come =sinopia-defdata=.* Hanno dentro delle
-  funzioni, e su una funzione non c'è legge da provare: si guadagnerebbe
-  un nome che i costruttori hanno già.
-- *Il terminale come canale.* A un terminale non si chiede: ci si scrive.
-  È un garzone, non una sessione.
-- *Un terzo canale.* Il disegno lo rende facile, ma non c'è chi lo usa.
-- *L'argv di un effetto*, che si legge con una funzione privata di
-  Sinopia: va resa pubblica là, ed è un'altra PR.
-
-*** La prova
-
-- I test di prima passano *senza cambiare ciò che dicono*: è un
-  riordino, e sono loro a dirlo. Fa eccezione la chiave, che ora è un
-  segreto.
-- Una prova sua: un canale finto, fatto nel test con cinque metodi, si
-  apre, gli si parla, chiede, gli si risponde, si ferma. Se servisse
-  toccare la sessione per farlo andare, il disegno sarebbe sbagliato.
-- =ponteggio-sessione= si compila senza nominare =acp= né =harness=.
-- Con Claude Code vero, prima del push: un turno, un permesso, uno stop.
-
-* Con Claude Code e l'abbonamento Max
-
-DreamCoder ha un ciclo suo, e per questo (lo nota un commento
-all'annuncio) non usa l'abbonamento a Claude Code. Ponteggio fa la
-scelta opposta: il ciclo resta quello di Claude Code. Ne segue quasi
-tutto.
-
-Ciò che dice la documentazione di Claude Code, oggi:
-
-- Il login con l'account claude.ai (Pro, Max) è pensato per l'uso
-  ordinario di Claude Code e delle altre applicazioni di Anthropic. Chi
-  costruisce prodotti deve usare una chiave API; a terzi non è permesso
-  offrire il login di Claude.ai, far passare richieste per le
-  credenziali di un abbonamento, o raccogliere e custodire quelle
-  credenziali. Non è impedito a una persona di entrare col proprio
-  abbonamento nel binario di Claude Code non modificato.
-  ([[https://code.claude.com/docs/en/legal-and-compliance][Legal and compliance]])
-- Fra più credenziali, =ANTHROPIC_API_KEY= nell'ambiente viene prima del
-  login dell'abbonamento. =/status= dice quale è in uso.
-  ([[https://code.claude.com/docs/en/authentication][Authentication]])
-- =claude -p= usa il login dell'abbonamento; con =--bare= no: lì serve
-  una chiave. E =--bare= è annunciato come futuro default di =-p=.
-  ([[https://code.claude.com/docs/en/headless][Run Claude Code programmatically]])
-- I limiti d'uso di un piano presuppongono un uso ordinario e
-  individuale.
-
-Che cosa ne segue per Ponteggio. Non è un parere legale: è come si è
-letto, e in caso di dubbio la pagina e Anthropic dicono l'ultima parola.
-
-1. *Ponteggio esegue =claude=, non lo sostituisce.* Il binario è quello
-   pubblicato, lanciato in un buffer; il login lo fa lui, col suo flusso.
-   Ponteggio non legge =~/.claude/.credentials.json=, non chiama l'API,
-   non passa token.
-2. *L'harness di Ponteggio non è per Max.* Un ciclo scritto qui dovrebbe
-   chiamare il modello da sé, e questo vuole una chiave API, fatturata a
-   parte. Con l'abbonamento i gradi si fermano al quarto: Ponteggio
-   resta il ponteggio attorno a Claude Code.
-3. *Attenzione alla chiave nell'ambiente.* Se l'Emacs da cui parte la
-   garzone ha =ANTHROPIC_API_KEY= (per un altro pacchetto), quella
-   sessione può andare sulla chiave e non sull'abbonamento. Con
-   =ponteggio-garzone-environment= a =("ANTHROPIC_API_KEY")= un garzone
-   non la trova.
-4. *Più garzoni, un solo piano.* Quattro sessioni in parallelo consumano
-   lo stesso limite quattro volte più in fretta. Il limite raggiunto è
-   uno stato da mostrare nella spia, non un errore.
-5. *Il grado 3 dipende da =claude-agent-acp=.* L'adattatore lancia
-   Claude Code stesso, con il suo login: è stato visto entrare come
-   l'abbonamento, senza chiavi nell'ambiente. I gradi 1 e 2 non ne hanno
-   bisogno: lì Claude Code è quello di ogni giorno, in un terminale.
-
-** Oggi, coi gradi 1 e 2
-
-=M-x ponteggio-garzone= chiede una cartella, apre un terminale di Emacs,
-ci lancia =claude=, nella finestra in cui sei. =claude= è già entrato
-con l'abbonamento, o ti chiede di entrare lì, come sempre. Tre progetti,
-tre garzoni: si vedono nelle finestre dove li apri, e chi non si vede
-la riga lo nomina lo stesso; quando chiede un
-permesso la riga lo dice, e =ponteggio-next= ti ci porta.
-
-Emacs dev'essere un server (=emacs --daemon=, o =server-start=): è così
-che gli hook lo raggiungono.
-
-Un =claude= lanciato a mano in un terminale qualunque resta un buffer
-qualunque: non racconta, e la riga non lo nomina.
-
-Ciò che =--settings= aggiunge vale per quella sessione. La
-documentazione dice che lì le liste si uniscono a quelle dei tuoi file,
-quindi gli hook che hai già dovrebbero restare: =/hooks=, dentro la
-sessione, li mostra tutti, e la prima volta conviene guardare.
-
-** Il grado 4: che cosa c'è, e che cosa no
-
-Rispondere a un permesso dal buffer c'è, per le sessioni: è nella
-sezione della sessione. Per un garzone no, e non serve: nel suo
-terminale Claude Code chiede da sé.
-
-Non ci sono, del grado 4 com'era disegnato: i permessi come effetti di
-Sinopia (un comando di shell è un =run=, una lettura un =ask=, una
-scrittura un =write=, e ciò che cambia il mondo si riconosce dal
-costruttore), cioè regole di Ponteggio su che cosa passa senza chiedere;
-e la revisione su un worktree.
-
-* Il grado 5: l'harness di Ponteggio
-
-/Le scelte sono decise; il resto ne segue. Da approvare prima del codice./
-
-Claude Code e Qwen Code sono l'harness di un altro sotto il buffer: il
-loro prompt, i loro strumenti, i loro permessi, e Ponteggio vede ciò che
-raccontano. È il giro debole, e la prova lo dice: Qwen Code manda 11.362
-token di prompt suo a ogni turno, e un Qwen 3.5 da 9 miliardi su questa
-macchina, che li legge a 9 token al secondo, non arriva in fondo. Il giro
-pieno è Ponteggio che fa da harness: parla al modello, esegue gli
-strumenti come piani di Sinopia, chiede i permessi riconoscendo dal
-costruttore ciò che cambia il mondo. Con l'abbonamento Max non è per
-Claude (il punto 2 di «Con Claude Code e l'abbonamento Max»): è per un modello locale, o con una chiave.
-
-Ciò che c'è resta, perché non dipende da chi c'è sotto: il buffer, lo
-stato, la riga, l'elenco, =C-c p n=, il rilancio, i permessi nel buffer,
-gli obiettivi, la revisione sul worktree. L'harness di Ponteggio è un'altra
-fonte degli stessi eventi (=ponteggio-told=), accanto ad ACP.
-
-** Che cosa vedi
-
-- *Un agente con un harness di Ponteggio è un modello*, non un programma: una
-  voce di =ponteggio-agents= che dice dove sta il modello, come si
-  chiama, e quale harness lo fa lavorare.
-  #+begin_src elisp
-  (cons 'qwen-lettore (ponteggio-model "http://localhost:11434/v1" "qwen3.5:9b"
-                                       ponteggio-harness-lettore))
-  (cons 'qwen (ponteggio-model "http://localhost:11434/v1" "qwen3.5:9b"
-                               ponteggio-harness-operaio))
-  #+end_src
-- *Si apre nel canale testo*, come gli altri: =C-c p S=, e col prefisso
-  si sceglie l'agente. Un agente così non ha terminale: =C-c p g= con
-  lui lo dice e non apre niente.
-- *Il buffer è quello del canale testo*: lo stesso modo e gli stessi
-  tasti (=RET= per scrivere, =y= =a= =n= ai permessi, =o= gli obiettivi,
-  ~=~ la revisione, =C-c C-c= ferma il turno). Riga, elenco, =C-c p n= e
-  =G= non sanno chi fa da harness.
-- *Non ha modalità*: =m= lo dice. Che cosa passa senza chiedere lo dice
-  il costruttore, sotto, e =a=.
-
-** L'harness: un prompt e degli strumenti
-
-Un harness è ciò che fa di un modello un agente: chi è (il prompt) e che
-cosa può toccare (gli strumenti). È un valore, e sta nella voce
-dell'agente: lo stesso modello con due harness sono due agenti, e lo
-stesso harness va con ogni modello. Il ciclo è uno solo, per tutti.
-
-#+begin_example
-Harness = (harness prompt strumenti)
-Tool    = (tool nome descrizione schema piano)   ; PIANO: argomenti × cantiere → piano | errore
-#+end_example
-
-Ponteggio ne dà quattro, che sono anche gli esempi per scriverne altri:
-
-| Harness              | Strumenti                                   | Che cosa fa                                                    |
-|----------------------+---------------------------------------------+----------------------------------------------------------------|
-| =ponteggio-harness-lettore=      | =read_file=, =list_files=, =search=         | risponde sul codice; non cambia niente, e non chiede mai        |
-| =ponteggio-harness-revisore=     | quelli del lettore, e =review=              | rilegge il worktree di un altro garzone e dice che cosa non va  |
-| =ponteggio-harness-operaio=      | tutti quelli del cantiere                   | lavora nel cantiere: legge, scrive, lancia, chiedendo           |
-| =ponteggio-harness-capocantiere= | i tuoi gesti: =projects=, =open-agent=, =tell=, =goals=, =goal-reached= | non tocca file: apre garzoni, anche Claude Code, dà loro i compiti, segue gli obiettivi |
-
-- *Uno strumento è un valore*: un nome, una descrizione e uno schema per
-  il modello, e una funzione pura che dagli argomenti fa un piano di
-  Sinopia. Ponteggio dà i suoi; uno strumento nuovo si scrive allo stesso
-  modo, in Lisp, e sta in un harness.
-- *I permessi non sono dell'harness.* Un harness sceglie i suoi
-  strumenti, e così che cosa il modello può fare; non sceglie che cosa
-  passa senza chiedere. Lo dice il piano, dal costruttore, per ogni
-  strumento, anche quelli scritti da te: un =write= o un =run= chiede,
-  chiunque l'abbia scritto. È il principio di sempre: un garzone non ha
-  più permessi di quanti gliene dà ciò che lo fa lavorare, e qui ciò che
-  lo fa lavorare è Ponteggio.
-- *Un modello chiede solo gli strumenti del suo harness.* Uno che non c'è
-  è un errore che torna al modello, e non diventa un piano.
-
-** Il ciclo
-
-Un turno: ciò che dici si aggiunge alla conversazione, e il modello è
-chiamato. La risposta è testo, chiamate a strumenti, o tutte e due. Il
-testo è un evento (=reply=). Ogni chiamata diventa un piano di Sinopia,
-che si esegue, e il suo esito torna al modello, che è chiamato di nuovo.
-Una risposta senza chiamate chiude il turno (=done=).
-
-#+begin_example
-Model = (model url nome Harness)         ; nell'agente, al posto della sessione ACP
-Call  = (call id strumento argomenti)    ; ciò che il modello chiede di fare
-
-ponteggio-harness-request : Model × messaggi → (url header corpo)             ; pura
-ponteggio-harness-read    : risposta JSON → (List Told × List Call)            ; pura
-ponteggio-harness-plan    : Harness × Call × cantiere → piano | errore         ; pura: lo strumento
-ponteggio-harness-guard   : piano × sempre → piano                             ; pura: chiede prima di cambiare
-ponteggio-harness-turn    : buffer → effetto     ; chiama il modello, esegue, richiama
-#+end_example
-
-- *La conversazione è un valore del buffer*: i messaggi come li vuole il
-  modello, con gli id delle chiamate. È il solo stato che il ciclo tiene
-  oltre a quelli del canale testo, perché dagli eventi mostrati non si
-  ricostruisce. Muore col buffer.
-- *Le funzioni sono pure, l'effetto è uno.* Dalla risposta agli eventi e
-  alle chiamate, da una chiamata al piano, dal piano al piano che chiede:
-  tutto è valore, e si prova senza modello e senza disco.
-
-** Il modello: una lingua sola
-
-Le chat completion di OpenAI con gli strumenti (=/v1/chat/completions=,
-=tools=): è la lingua di llama-server (con =--jinja=), Ollama, vLLM, LM
-Studio e di molti servizi. Una lingua sola, come ACP per gli agenti.
-
-- La chiamata è di Emacs: =url-retrieve=, che non blocca e non vuole
-  dipendenze.
-- La chiave, quando serve, viene da =auth-source= (=~/.authinfo.gpg=),
-  per l'host dell'url, come per gli altri pacchetti di Emacs. Su
-  =localhost= non si cerca. Non va mai in un argomento né nel buffer.
-- Un errore (il server che non risponde, il contesto pieno) è un evento
-  (=note=), e il turno finisce male (=done= no).
-
-** Il prompt
-
-È dell'harness, ed è corto: chi è e che cosa fa. Ponteggio ci aggiunge
-ciò che sa lui: il cantiere, e =AGENTS.md= se il cantiere ce l'ha. Gli
-strumenti si descrivono da sé, con il loro schema. La misura, per ognuno
-dei quattro: sotto i mille token, contro gli 11.362 di Qwen Code.
-
-** Gli strumenti del modello
-
-Ognuno è un costruttore di Sinopia, e il costruttore dice se cambia il
-mondo.
-
-| Strumento     | Il piano                                                   | Cambia? |
-|---------------+------------------------------------------------------------+---------|
-| =read_file=   | =read= del file                                            | no      |
-| =list_files=  | =ask= di =rg --files=, nel cantiere                        | no      |
-| =search=      | =ask= di =rg -n=, nel cantiere                             | no      |
-| =write_file=  | =write= del file                                           | sì      |
-| =edit_file=   | =read=, poi =write= con un testo sostituito, che dev'esserci una volta sola | sì |
-| =run=         | =run= di un comando: una lista di argomenti, mai una stringa per la shell | sì |
-| =review=      | =ask= del diff del worktree di un garzone, come lo mostra ~C-c p =~ | no |
-
-E i tuoi gesti, come oggi in MCP ma chiamati direttamente, perché qui
-l'harness è Emacs: =projects=, =open-agent=, =tell=, =goals=,
-=goal-reached=. Non chiedono, come oggi. =review= vuole il worktree,
-disegnato sopra.
-
-- *Il capocantiere apre ogni agente*: quello che nomina fra
-  =ponteggio-agents= (Claude Code, Qwen Code, un modello con un harness),
-  e =ponteggio-garzone-agent= se non ne nomina uno, come =C-c p S=. Parte
-  nella modalità con cui l'agente comincia, mai in una che lascia di più.
-  Così chiede da sé ciò che va chiesto: Claude Code nei suoi modi, un
-  harness di Ponteggio con la guardia. Il capocantiere non ha modalità
-  da passargli: la regola di MCP («lo stesso agente, nella stessa
-  modalità») qui aprirebbe solo altri capocantieri.
-- *Dice solo a chi ha aperto lui*: =tell= va ai garzoni che ha aperto, e
-  a nessun altro; gli altri sono tuoi. Un agente che non c'è, o un
-  garzone non suo, è un errore che torna al modello, con i nomi che ci
-  sono.
-- *Un gesto si fa mentre si fa il piano*, sul garzone: tocca Emacs, non
-  il mondo di un piano, e il suo piano dice soltanto che cosa ha dato.
-  Nel modello si chiamano =open_agent= e =goal_reached=: i nomi degli
-  strumenti di OpenAI vogliono il trattino basso.
-
-- *Il cantiere è il confine.* Un percorso fuori dal cantiere (o dal suo
-  worktree) è un errore che torna al modello, e non diventa un piano.
-- *I comandi girano nel cantiere*, con l'ambiente che Emacs gli dà, envrc
-  compreso, come un garzone.
-- =list_files= e =search= hanno comandi fissi, scritti qui: per questo
-  sono =ask=. Un comando che sceglie il modello è sempre =run=, anche se
-  legge soltanto: chi lo scrive non lo può garantire.
-
-** I permessi, dal costruttore
-
-È il grado 4 com'era disegnato, ed è qui che serve: qui non c'è un
-agente che decide per sé.
-
-- Prima di ogni =write= e di ogni =run=, l'eliminatore chiede nel buffer:
-  è l'evento =ask= di oggi, con =y=, =a=, =n=, la riga dice =!=, e
-  =C-c p n= ci porta. =read= e =ask= non chiedono mai.
-- *Sempre* (=a=) vale per quel garzone, finché vive: per =write= e
-  =edit_file=, ogni scrittura; per =run=, quel programma (il primo
-  argomento: =make=, non ogni comando). Di un programma che ne lancia
-  altri, come =sh=, solo quel comando preciso.
-- *No* (=n=) non esegue il piano, e il modello lo sa: «the user said no».
-- Le leggi: un piano senza =write= né =run= non chiede niente; ogni =write=
-  e ogni =run= è preceduto dalla sua domanda, e senza un sì non succede.
-
-** L'eliminatore che non blocca
-
-L'eliminatore di Sinopia (=sinopia-effect-perform=) aspetta: un =run=
-aspetta il processo, un =prompt= legge il terminale. In Emacs un turno
-non può fermare Emacs. Serve un eliminatore che fa ogni effetto e va
-avanti quando c'è il risultato: =run= e =ask= con =make-process= e il suo
-sentinel, =read= e =write= subito, =prompt= con una domanda nel buffer e
-la risposta di un tasto.
-
-- Sta in Sinopia, come il suo «Dopo» già dice:
-  =sinopia-effect-perform-async=, un piano e un mondo dato da funzioni con
-  un seguito.
-- La sua legge è quella dell'altro: sullo stesso mondo dà ciò che dà
-  =sinopia-effect-denote=.
-- Fermare un turno (=C-c C-c=) uccide il processo che gira e lascia il
-  resto del piano: al modello torna «stopped by the user».
-
-** Che cosa non fa
-
-- Niente canale terminale: un modello non ha un'interfaccia sua.
-- Niente risposta a pezzi: si vede quando il modello ha finito, e intanto
-  la riga dice =*=.
-- Niente compattazione: a contesto pieno lo dice, e si apre un garzone
-  nuovo.
-- Niente ripresa dopo Emacs: la conversazione muore col buffer.
-- Niente aiutanti, oltre a =open-agent=; niente immagini.
-- Il capocantiere non legge che cosa hanno fatto i suoi garzoni, e non
-  sa quando hanno finito: lo vedi tu, nella riga e nei loro buffer.
-- Claude con l'abbonamento Max no. Con una chiave, Anthropic ha un
-  endpoint compatibile con OpenAI: non è provato.
-
-** Le scelte
-
-1. *Una lingua sola*: le chat completion di OpenAI. Un'altra lingua
-   (quella di Anthropic) è un altro =ponteggio-harness-read=, quando serve.
-2. *Gli strumenti e gli harness di serie*: i sette strumenti della
-   tabella e i tuoi gesti; i quattro harness, lettore, revisore, operaio
-   e capocantiere.
-3. *Che cosa passa senza chiedere*: le letture sempre; scritture e
-   comandi dopo un sì, con =a= come sopra; uguale per ogni harness.
-4. *La risposta a pezzi* viene dopo, quando il ciclo funziona: allora
-   =url-retrieve= non basta più, e serve un processo =curl=. Fino ad
-   allora, con un modello locale lento, un turno può durare minuti senza
-   che si veda una parola: la riga dice =*=.
-5. *Le istruzioni del progetto*: =AGENTS.md=, il file che più agenti
-   leggono; =CLAUDE.md= no, è di Claude Code.
-6. *La parola* è /harness/, quella del mestiere, senza tradurla: un
-   agente con un harness di Ponteggio. Nel codice =ponteggio-harness.el=,
-   =ponteggio-model= e =ponteggio-harness-lettore= e gli altri.
-
-** La prova
-
-- Test puri: la richiesta, la lettura di una risposta (testo, chiamate,
-  errori), il piano di ogni strumento, il confine del cantiere, la
-  guardia; le leggi dei permessi su piani generati; e che un modello non
-  ha che gli strumenti del suo harness.
-- In Sinopia, la legge dell'eliminatore che non blocca.
-- Da capo a fondo, una controfigura del modello: un server HTTP nel test
-  (=make-network-process=) che risponde come un modello, con una
-  risposta, una lettura, una scrittura (chiesta, sì) e un comando
-  (chiesto, no).
-- Con un modello vero, prima di ogni push: Ollama con =qwen3.5:9b=, che
-  su questa macchina c'è già. Un turno che legge un file e uno che ne
-  scrive uno col permesso; si misurano i token del prompt e il tempo.
-
-** L'ordine
-
-Ogni passo è una PR, provata col modello vero prima del push.
-
-1. Sinopia: l'eliminatore che non blocca, e la sua legge. (fatto)
-2. Ponteggio: il ciclo, l'harness come valore, e il lettore. Si fanno
-   domande sul codice, e niente chiede. (fatto: provato con Ollama e
-   =qwen3.5:0.8b=, un prompt di 556 token e un turno con due strumenti in
-   64 secondi su CPU. Ollama dà al modello 4096 token di contesto se non
-   gli si dice altro (=OLLAMA_CONTEXT_LENGTH=): con un file letto non
-   bastano.)
-3. L'operaio: scrivere e lanciare, con i permessi. (fatto: provato con
-   =qwen3.5:0.8b=, una scrittura e un comando, ognuno chiesto e permesso.
-   Un comando detto come una stringa sola si divide in parole, senza
-   shell: il modello piccolo lo dice così.)
-4. Il capocantiere: i tuoi gesti e gli obiettivi. (fatto: con
-   =qwen3.5:9b= apre un operaio, che chiede e scrive, e segna
-   l'obiettivo, in 11 minuti su CPU. Il =0.8b= non regge: segna
-   l'obiettivo prima di aprire chi lo fa.)
-5. Il revisore, dopo il worktree.
-
-* I gradi
-
-| Grado | Che cosa                                                        | L'idea                                             | Si usa per                              |
-|-------+-----------------------------------------------------------------+----------------------------------------------------+-----------------------------------------|
-|     1 | *la pontata*: tessere, disposizione, riserva (tolto)            | la disposizione è un valore: ma Emacs non la ricorda | (le finestre restano di Emacs)          |
-|     2 | *il garzone e la spia*: lo stato di ogni agente, dagli hook      | lo stato è una somma con un solo ingresso          | sapere chi ti aspetta; «la prossima»    |
-|     3 | *la sessione*: eventi invece di un terminale                    | una sessione è un fold di eventi                   | schede, ricerca, salti                  |
-|     4 | *i permessi*: le richieste come effetti; revisione su worktree  | ciò che cambia il mondo si riconosce dal costruttore | approvare dal buffer                   |
-|     5 | *l'harness di Ponteggio*: gli strumenti come piani di Sinopia         | un eliminatore che non blocca                      | solo con chiave API, o modelli locali   |
-
-I gradi 2 e 3 sono in questo repository (il primo è stato tolto: vedi l'idea), e del 4 la risposta ai permessi, fermare un turno e
-rivederne le modifiche; e, fuori dai gradi, gli strumenti e gli obiettivi. Gli altri sono il disegno,
-non una promessa.
-
-* Limiti
-
-- Due progetti con la stessa ultima cartella hanno lo stesso nome nella
-  riga, e restano due spazi.
-- Le finestre non hanno memoria, perché in Emacs non ce l'hanno: dopo
-  =C-x 1= le altre si rifanno a mano. Lo zoom è un tab (=C-x t b=).
-- Ciò che si apre va al posto di ciò che si guarda, come un file con
-  =find-file=: chi lo vuole accanto divide prima la finestra, o lo dice
-  in =display-buffer-alist=.
-- Claude Code dice quando chiede un permesso, non quando lo riceve. Una
-  garzone resta «aspetta» finché lo strumento chiesto non ha finito, o
-  il turno: dopo il tuo sì la spia è in ritardo di uno strumento. Se
-  dici no, fino all'evento successivo.
-- Il terminale di default è =term=, quello che Emacs ha: basta a far
-  partire un agente e a provare tutto, ma disegna peggio di altri.
-  =ponteggio-garzone-terminal= è una funzione. =ponteggio-garzone-vterm=
-  è quella di =vterm=, provata con la controfigura in un Emacs che lo
-  ha; nelle prove di ogni giorno è saltata, perché =vterm= non è fra ciò
-  da cui Ponteggio dipende. =ponteggio-garzone-eat= è quella di
-  =eat=, tutto in Lisp: provata con Claude Code 2.1.346, disegna,
-  si ridimensiona, e i tasti di Ponteggio si sentono. Non è provata
-  con uscite lunghissime né con Qwen Code.
-- Ciò che si manda a un terminale sono righe, ognuna col suo invio: a
-  una shell sono comandi, uno dopo l'altro; a un agente nel suo
-  terminale più righe sono più messaggi, non uno solo. A chi mandarle
-  lo dici tu: vedi «A chi si manda una riga», nei punti da fare.
-- Una shell che esce non lo racconta: il suo buffer resta fermo, senza
-  =~=. =ponteggio-garzone-again= la rilancia lo stesso, perché guarda il
-  processo.
-- Con =claude= vero (Claude Code 2.1.346) si è visto che parte nel
-  terminale e che il segno di chi aspetta arriva. Degli altri eventi i
-  campi sono quelli della sua documentazione, e la controfigura li
-  ripete. Che gli
-  hook di =--settings= si uniscano ai tuoi è ciò che la documentazione
-  dice delle liste; conviene guardare =/hooks= la prima volta.
-- Una risposta a un permesso è sì o no, per quella volta. Di ciò che
-  l'agente chiede a chi l'ha lanciato si legge solo il permesso per uno
-  strumento: a un'altra richiesta nessuno risponde, e l'agente può
-  restare ad aspettarla. Quanto aspetti una risposta non è stato
-  guardato.
-- Ciò che uno strumento riceve e dà si legge in una riga sola.
-- Riprendere una sessione non ne rilegge la storia: nel buffer c'è ciò
-  che si è letto lì, e un buffer ucciso l'ha perso. L'agente la ricorda.
-- La sessione di Qwen Code è provata su un modello locale piccolo, un
-  turno; gli aiutanti di Qwen non si sono visti. Il garzone di Qwen non
-  è stato provato: il suo lancio segue la sua documentazione, e non
-  legge i default di sistema che uno avesse in =/etc/qwen-code=.
-- Un garzone rilanciato (=ponteggio-garzone-again=) è una sessione
-  nuova: riprendere la conversazione è di Claude Code (=--continue=), e
-  qui non si chiede.
-- In un terminale i tasti vanno a chi ci lavora. Quelli di
-  =ponteggio-mode-map= no: i tasti di un modo vengono prima.
-- Le leggi dell'effetto vogliono un frame che si possa dividere. Nel
-  batch c'è, e gli si dà una misura; dove non si può, quelle prove sono
-  saltate, non passate.
-- Le leggi sono test: valgono sul dominio dei generatori.
-
-* Dopo
-
-- In Sinopia, quando servono: il codec JSON (è già nel suo «Dopo»), e un
-  eliminatore dei piani che non blocca, per il grado 5 (disegnato qui sopra).
+Le frecce vanno in un verso solo. I punti dove si tocca il mondo sono
+pochi, e ognuno è uno:
+
+| Che cosa                         | Dove                            |
+|----------------------------------+---------------------------------|
+| si leggono buffer e finestre     | =ponteggio-istantanea-read=     |
+| cambia lo stato di un garzone    | =ponteggio-garzone-event=       |
+| si va a un buffer                | =ponteggio-go=                  |
+
+Chi vuole sapere quando uno stato cambia si aggiunge a
+=ponteggio-stato-functions=: il messaggio nell'echo area e l'elenco fanno
+così.
+
+* I limiti
+
+- *Le finestre non hanno memoria*, perché in Emacs non ce l'hanno: dopo
+  =C-x 1= le altre si rifanno a mano. Un tab ricorda le sue.
+- *Due cantieri con la stessa ultima cartella* si leggono uguali
+  nell'elenco, anche se restano due.
+- *Nel terminale la risposta a un permesso si vede tardi*: resta =!= finché
+  lo strumento non ha finito.
+- *Più righe mandate a un agente nel terminale* sono più messaggi.
+- *Una conversazione ripresa non si rilegge*: nel buffer c'è ciò che si è
+  letto lì. Quella del ciclo muore col buffer.
+- *Di ciò che un agente chiede si legge il permesso per uno strumento.* In
+  ACP un'altra richiesta riceve la risposta che non è conosciuta.
+- *Le modifiche che si rivedono sono quelle raccontate*: ciò che cambia la
+  shell non c'è.
+- *Il ciclo* non mostra la risposta a pezzi, non ha aiutanti né immagini, e
+  non compatta la conversazione: a contesto pieno lo dice.
+- *Il capocantiere non sa quando i suoi garzoni hanno finito*: lo vedi tu.
+- *Una shell che esce non lo racconta*: un terminale non ha stato.
+- *Il terminale di serie è =term=*, che c'è sempre e disegna piano. =eat= è
+  provato con Claude Code; =vterm= solo con una controfigura.
+- *Se Emacs muore, muore tutto.*
+- *Gli hook di =--settings=* si uniscono ai tuoi secondo la documentazione
+  di Claude Code: conviene guardare =/hooks= la prima volta.

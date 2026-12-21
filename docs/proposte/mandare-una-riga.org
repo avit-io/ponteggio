@@ -1,0 +1,23 @@
+#+title: Proposta: a chi si manda una riga
+#+subtitle: =C-c p l= chiede, invece di indovinare
+
+Deciso il 2026-12-21, da fare.
+
+Oggi =C-c p l= manda la riga, o la regione, al terminale del progetto, e
+col prefisso chiede a quale. Ma un file non ha legame con un terminale:
+ogni regola che lo ricava (il progetto, l'ultimo terminale, quello che si
+vede) prima o poi sbaglia, e manda una riga dove non volevi senza che tu
+lo veda.
+
+Perciò chiede ogni volta, fra i terminali e i garzoni nel terminale
+aperti, e propone quello scelto l'ultima volta da quel buffer; =RET= lo
+conferma. È la convenzione di =M-x compile=, che chiede il comando e
+propone l'ultimo. Il prefisso non serve più, e il progetto esce da
+=ponteggio-send=.
+
+* Le leggi
+
+- Ciò che propone è aperto: chi è chiuso non si propone.
+- Ciò che propone è l'ultimo scelto da quel buffer, se è ancora aperto,
+  anche se intanto ha cambiato nome.
+- Senza una conferma non si manda niente.
