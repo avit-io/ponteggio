@@ -168,6 +168,97 @@ Under the path they name, or the whole folder: rg -n."
                         #'ponteggio-harness-search))
   "The tools that read the folder a garzone works in, and change nothing.")
 
+(defun ponteggio-harness-write-file (arguments folder)
+  "The plan of the tool write_file: the file of the ARGUMENTS, with their content.
+A folder that is not there is made first, with mkdir -p, which is asked too."
+  (let ((content (alist-get 'content arguments)))
+    (if (not (stringp content))
+        (sinopia-err "Say the content to write.")
+      (ponteggio-harness--within
+       arguments folder
+       (lambda (file)
+         (let ((written (list (sinopia-effect-write file content)
+                              (sinopia-effect-out (format "Written %s." (alist-get 'path arguments)))))
+               (parent (file-name-directory file)))
+           (list (sinopia-effect-ask
+                  (list "test" "-d" parent)
+                  (lambda (there)
+                    (if (eq (car there) 'ok)
+                        written
+                      (list (sinopia-effect-run
+                             (list "mkdir" "-p" parent)
+                             (lambda (made)
+                               (if (eq (car made) 'ok)
+                                   written
+                                 (list (sinopia-effect-out (ponteggio-harness--told made)))))))))))))))))
+
+(defun ponteggio-harness-edit (text old new)
+  "TEXT with OLD, which must be there once, made NEW: (ok TEXT), or (err WHY)."
+  (let ((at (string-search old text)))
+    (cond ((string-empty-p old) (sinopia-err "Say the text to replace."))
+          ((not at) (sinopia-err "The text to replace is not in the file."))
+          ((string-search old text (1+ at))
+           (sinopia-err "The text to replace is there more than once: say more of it."))
+          (t (sinopia-ok (concat (substring text 0 at) new (substring text (+ at (length old)))))))))
+
+(defun ponteggio-harness-edit-file (arguments folder)
+  "The plan of the tool edit_file: in the file the ARGUMENTS name, old made new."
+  (let ((old (alist-get 'old arguments))
+        (new (alist-get 'new arguments)))
+    (if (not (and (stringp old) (stringp new)))
+        (sinopia-err "Say old, the text to replace, and new, what it becomes.")
+      (ponteggio-harness--within
+       arguments folder
+       (lambda (file)
+         (list (sinopia-effect-read
+                file (lambda (read)
+                       (pcase (pcase read
+                                (`(ok ,text) (ponteggio-harness-edit text old new))
+                                (_ (sinopia-err (format "No file %s." (alist-get 'path arguments)))))
+                         (`(ok ,text)
+                          (list (sinopia-effect-write file text)
+                                (sinopia-effect-out
+                                 (format "Edited %s." (alist-get 'path arguments)))))
+                         (`(err ,why) (list (sinopia-effect-out why))))))))))))
+
+(defun ponteggio-harness-run-command (arguments _folder)
+  "The plan of the tool run: the command of the ARGUMENTS, a list of strings.
+It runs in the folder, with no shell: a pipe or a redirection is sh -c.  A
+command given as one string is split at its spaces, a text in double quotes
+one word, and run without a shell: a small model often says it so."
+  (let ((command (pcase (alist-get 'command arguments)
+                   ((and (pred stringp) line) (split-string-and-unquote line))
+                   (list list))))
+    (if (not (and (consp command) (seq-every-p #'stringp command)))
+        (sinopia-err "Say the command as a list of strings: the program and its arguments.")
+      (sinopia-ok (list (sinopia-effect-run
+                         command (lambda (result)
+                                   (list (sinopia-effect-out (ponteggio-harness--told result))))))))))
+
+(defconst ponteggio-harness-tools-changing
+  (list (ponteggio-tool "write_file" "Write a file of the folder, whole: made if it is not there."
+                        (ponteggio-harness--schema
+                         '((path . "The file, relative to the folder.")
+                           (content . "All of its text."))
+                         '("path" "content"))
+                        #'ponteggio-harness-write-file)
+        (ponteggio-tool "edit_file"
+                        "Replace a text of a file of the folder, which must be there once."
+                        (ponteggio-harness--schema
+                         '((path . "The file, relative to the folder.")
+                           (old . "The text to replace, as it is, with enough around it to be once.")
+                           (new . "What it becomes."))
+                         '("path" "old" "new"))
+                        #'ponteggio-harness-edit-file)
+        (ponteggio-tool "run" "Run a command in the folder, without a shell."
+                        '((type . "object")
+                          (properties
+                           (command (type . "array") (items (type . "string"))
+                                    (description . "The program and its arguments, as [\"make\", \"test\"].")))
+                          (required . ["command"]))
+                        #'ponteggio-harness-run-command))
+  "The tools that change the folder: each change is asked first.")
+
 (defconst ponteggio-harness-lettore
   (ponteggio-harness
    (concat "You answer questions about the code in the folder you work in.  You can list, "
@@ -175,6 +266,69 @@ Under the path they name, or the whole folder: rg -n."
            "before you answer, say in which file you found what you say, and be brief.")
    ponteggio-harness-tools-reading)
   "The reader: it answers on the code, and changes nothing, so it never asks.")
+
+(defconst ponteggio-harness-operaio
+  (ponteggio-harness
+   (concat "You work on the code in the folder you work in.  With your tools you can list, "
+           "search and read its files, write and edit them, and run commands.  The user is "
+           "asked before each write and each command, and may say no: then do not insist, "
+           "ask why or do otherwise.  Read before you change, change little, and run the tests "
+           "after, if there are any.  At the end say briefly what you did.")
+   (append ponteggio-harness-tools-reading ponteggio-harness-tools-changing))
+  "The worker: it reads, writes and runs in its folder; each change is asked.")
+
+;;;; Leave, by the constructor
+
+(defun ponteggio-harness-question (effect)
+  "What the user is asked before EFFECT, a write or a command: a line."
+  (pcase-exhaustive effect
+    (`(write ,path ,_) (format "write %s" path))
+    (`(,(or 'run 'live) ,command ,_)
+     (concat "run " (combine-and-quote-strings (sinopia-effect--argv command))))))
+
+(defun ponteggio-harness-always-of (question)
+  "What saying always to QUESTION gives leave for: every write, or one program.
+QUESTION is as `ponteggio-harness-question' gives it."
+  (pcase (split-string-and-unquote question)
+    (`("write" . ,_) "write")
+    (`("run" ,program . ,_) (concat "run " program))))
+
+(defun ponteggio-harness-guard (plan always)
+  "PLAN, with a question to the user before each change it makes.
+A `write', a `run' or a `live' is done after a yes; after a no it is not, and
+the model is told.  ALWAYS is what the user said always to, as
+`ponteggio-harness-always-of' gives it: that is done without asking, and so is
+what the user says always to on the way."
+  ;; shortcut: what is said always to inside what a reading goes on with is not known to what
+  ;; follows that reading: it is asked again, never less; when a tool needs it.
+  (pcase plan
+    ('nil nil)
+    (`((,(or 'write 'run 'live) . ,_) . ,rest)
+     (let* ((question (ponteggio-harness-question (car plan)))
+            (key (ponteggio-harness-always-of question))
+            ;; What a command goes on with is guarded too: a change after it is asked.
+            (effect (lambda (always)
+                      (pcase (car plan)
+                        (`(,(and tag (or 'run 'live)) ,command ,k)
+                         (list tag command
+                               (lambda (result) (ponteggio-harness-guard (funcall k result) always))))
+                        (write write)))))
+       (if (member key always)
+           (cons (funcall effect always) (ponteggio-harness-guard rest always))
+         (list (sinopia-effect-prompt
+                (concat question "\n")
+                (lambda (answer)
+                  (pcase answer
+                    (`(ok "y") (cons (funcall effect always) (ponteggio-harness-guard rest always)))
+                    (`(ok "a") (let ((always (cons key always)))
+                                 (cons (funcall effect always)
+                                       (ponteggio-harness-guard rest always))))
+                    (_ (cons (sinopia-effect-out (format "The user said no to: %s\n" question))
+                             (ponteggio-harness-guard rest always))))))))))
+    (`((,(and tag (or 'read 'ask 'prompt)) ,what ,k) . ,rest)
+     (cons (list tag what (lambda (result) (ponteggio-harness-guard (funcall k result) always)))
+           (ponteggio-harness-guard rest always)))
+    (`(,effect . ,rest) (cons effect (ponteggio-harness-guard rest always)))))
 
 ;;;; The language of the model
 
@@ -250,9 +404,9 @@ JSON, are an error the model is told."
     (pcase (seq-find (lambda (tool) (equal (nth 1 tool) name)) tools)
       ('nil (sinopia-err (format "You have no tool %s." name)))
       (`(tool ,_ ,_ ,_ ,plan)
-       (pcase (sinopia-try (lambda () (json-parse-string arguments :object-type 'alist
+       (pcase (sinopia-try (lambda () (json-parse-string arguments :object-type 'alist :array-type 'list
                                                          :null-object nil :false-object nil)))
-         (`(ok ,(and parsed (pred listp))) (funcall plan parsed folder))
+         (`(ok ,(and parsed (pred listp) (guard (seq-every-p #'consp parsed)))) (funcall plan parsed folder))
          (_ (sinopia-err (format "The arguments of %s are no JSON object: %s" name arguments))))))))
 
 ;;;; The effect
@@ -266,6 +420,21 @@ What comes back from the model or from a tool for another turn is dropped.")
 
 (defvar-local ponteggio-harness-doing nil
   "What the turn at work is waiting for: the buffer of a call or of a plan.")
+
+(defvar-local ponteggio-harness-always nil
+  "What the user said always to in this garzone, while it lives.")
+
+(defvar-local ponteggio-harness-said nil
+  "What the plan at work said last: the question a person is asked comes before.")
+
+(defvar-local ponteggio-harness-asking nil
+  "What is asked and not answered: (ID QUESTION THEN), THEN takes the answer.")
+
+(defconst ponteggio-harness-request-options
+  '((options ((optionId . "y") (kind . "allow_once"))
+             ((optionId . "a") (kind . "allow_always"))
+             ((optionId . "n") (kind . "reject_once"))))
+  "The options of a question of the harness, as a request of ACP has them.")
 
 (defconst ponteggio-harness-steps 25
   "The most times a turn calls the model: a small model can go round forever.")
@@ -318,9 +487,17 @@ There is no process: the garzone is ready at once."
 (defun ponteggio-harness--end (buffer turn ok &optional note)
   "End TURN of BUFFER, well if OK, after NOTE if given."
   (when (ponteggio-harness--ours buffer turn)
-    (with-current-buffer buffer
-      (setq-local ponteggio-harness-turn nil)
-      (setq-local ponteggio-harness-doing nil))
+    (let ((doing (buffer-local-value 'ponteggio-harness-doing buffer))
+          (asking (buffer-local-value 'ponteggio-harness-asking buffer)))
+      (with-current-buffer buffer
+        (setq-local ponteggio-harness-turn nil)
+        (setq-local ponteggio-harness-doing nil)
+        (setq-local ponteggio-harness-asking nil))
+      ;; What the turn waited for is dropped: a call to the model, or a plan and its command.
+      (when (buffer-live-p doing)
+        (when (get-buffer-process doing) (delete-process (get-buffer-process doing)))
+        (kill-buffer doing))
+      (when asking (ponteggio-sessione-event buffer (ponteggio-told-answered (car asking) nil))))
     (when note (ponteggio-sessione-event buffer (ponteggio-told-note note)))
     (ponteggio-sessione-event buffer (ponteggio-told-done ok))))
 
@@ -409,19 +586,51 @@ a turn stopped in between leaves no call without its answer."
           (with-current-buffer buffer
             (setq-local ponteggio-harness-doing
                         (sinopia-effect-perform-later
-                         plan (pcase-lambda (`(,out ,_ ,code ,_))
-                                (funcall answered (equal code 0) out)))))))))))
+                         (ponteggio-harness-guard plan ponteggio-harness-always)
+                         (pcase-lambda (`(,out ,_ ,code ,_))
+                           (funcall answered (equal code 0) out))
+                         (lambda (kind text)
+                           (when (and (eq kind 'say) (buffer-live-p buffer))
+                             (with-current-buffer buffer
+                               (setq-local ponteggio-harness-said (string-trim text)))))
+                         (lambda (then) (ponteggio-harness--ask buffer turn then)))))))))))
+
+(defun ponteggio-harness--ask (buffer turn then)
+  "Ask the user, in BUFFER, what the plan of TURN said last; THEN takes the answer.
+The question is a request like those of an agent: the garzone waits, the line
+says so, and y, a or n answer it."
+  (when (ponteggio-harness--ours buffer turn)
+    (let ((id (format "ask-%x" (random most-positive-fixnum)))
+          (question (buffer-local-value 'ponteggio-harness-said buffer)))
+      (with-current-buffer buffer
+        (setq-local ponteggio-harness-asking (list id question then)))
+      (ponteggio-sessione-event
+       buffer (ponteggio-told-ask id question ponteggio-harness-request-options)))))
+
+(defun ponteggio-harness-answer (buffer yes)
+  "Answer what the garzone BUFFER asks: YES, `always', or nil for no."
+  (pcase (buffer-local-value 'ponteggio-harness-asking buffer)
+    ('nil (user-error "Nothing is asked here"))
+    (`(,id ,question ,then)
+     (with-current-buffer buffer
+       (setq-local ponteggio-harness-asking nil)
+       (when (eq yes 'always)
+         (setq-local ponteggio-harness-always
+                     (cons (ponteggio-harness-always-of question) ponteggio-harness-always))))
+     (ponteggio-sessione-event buffer (ponteggio-told-answered id yes))
+     (let ((turn (buffer-local-value 'ponteggio-harness-turn buffer)))
+       ;; What the plan does next is done here, in this command: if it fails, the turn ends.
+       (condition-case failure
+           (funcall then (sinopia-ok (pcase yes ('always "a") ('nil "n") (_ "y"))))
+         (error (ponteggio-harness--end buffer turn nil
+                                        (format "it could not be done: %s"
+                                                (error-message-string failure)))))))))
 
 (defun ponteggio-harness-stop (buffer)
   "Stop the turn of the garzone BUFFER is: what it waits for is dropped."
   (with-current-buffer buffer
     (unless ponteggio-harness-turn (user-error "No turn to stop here"))
-    (let ((doing ponteggio-harness-doing)
-          (turn ponteggio-harness-turn))
-      (ponteggio-harness--end buffer turn t "you stopped the turn")
-      (when (buffer-live-p doing)
-        (when (get-buffer-process doing) (delete-process (get-buffer-process doing)))
-        (kill-buffer doing)))))
+    (ponteggio-harness--end buffer ponteggio-harness-turn t "you stopped the turn")))
 
 (provide 'ponteggio-harness)
 ;;; ponteggio-harness.el ends here

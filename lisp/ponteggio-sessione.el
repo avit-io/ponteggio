@@ -48,6 +48,7 @@
 (declare-function ponteggio-harness-run "ponteggio-harness")
 (declare-function ponteggio-harness-say "ponteggio-harness")
 (declare-function ponteggio-harness-stop "ponteggio-harness")
+(declare-function ponteggio-harness-answer "ponteggio-harness")
 
 ;;;; Events
 
@@ -381,7 +382,7 @@ Nil for what is no session, or whose agent does not say."
   (pcase (and (eq (car-safe what) 'sessione) (ponteggio-garzone--agent what))
     (`(agent ,_ ,_ ,_ (session ,_ ,tells)) tells)
     ;; A model with Ponteggio's harness tells what the loop tells.
-    (`(agent ,_ ,_ ,_ (model . ,_)) '(ready said reply use result note done))))
+    (`(agent ,_ ,_ ,_ (model . ,_)) '(ready said reply use result note ask answered done))))
 
 ;;;; The way in
 
@@ -713,6 +714,12 @@ If it cannot be said, it stays, so that nothing written is lost."
 (defun ponteggio-sessione--answer (yes)
   "Answer the first thing the agent of the session one is on asks: YES, or no.
 YES is `always' for leave the agent keeps, if it gives that."
+  (if (ponteggio-harness-model ponteggio-buffer-what)
+      (ponteggio-harness-answer (current-buffer) yes)
+    (ponteggio-sessione--answer-agent yes)))
+
+(defun ponteggio-sessione--answer-agent (yes)
+  "Answer the agent that speaks ACP of the session one is on: YES, or no."
   (pcase (list (ponteggio-sessione--client)
                (seq-find (lambda (begun) (eq (car begun) 'ask)) ponteggio-sessione-pending))
     (`(,(and client (pred identity)) (ask ,id ,_ ,request))
