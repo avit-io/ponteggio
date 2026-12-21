@@ -1198,7 +1198,10 @@ non una promessa.
   =ponteggio-garzone-terminal= è una funzione. =ponteggio-garzone-vterm=
   è quella di =vterm=, provata con la controfigura in un Emacs che lo
   ha; nelle prove di ogni giorno è saltata, perché =vterm= non è fra ciò
-  da cui Ponteggio dipende. =eat= non è stato provato.
+  da cui Ponteggio dipende. =ponteggio-garzone-eat= è quella di
+  =eat=, tutto in Lisp: provata con Claude Code 2.1.346, disegna,
+  si ridimensiona, e i tasti di Ponteggio si sentono. Non è provata
+  con uscite lunghissime né con Qwen Code.
 - Ciò che si manda a un terminale sono righe, ognuna col suo invio: a
   una shell sono comandi, uno dopo l'altro; a un agente nel suo
   terminale più righe sono più messaggi, non uno solo. Se il terminale
