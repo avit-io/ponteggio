@@ -790,17 +790,17 @@ reached, with the tools it is given: goals and goal-reached."
                  "\n")
     "No goals are set."))
 
-(defun ponteggio-sessione--reach (buffer number)
-  "Say that the goal NUMBER of the session in BUFFER is reached, and say so.
-NUMBER is what the agent gives, a string or a number, and it may be anything."
+(defun ponteggio-sessione-reach (buffer number)
+  "Say that the goal NUMBER of the session in BUFFER is reached: (ok TEXT).
+NUMBER is what the agent gives, a string or a number, and it may be anything:
+(err TEXT) if it names no goal."
   (let ((n (if (stringp number) (string-to-number number) number)))
     (pcase (and (natnump n) (> n 0)
                 (nth (1- n) (buffer-local-value 'ponteggio-sessione-goals buffer)))
-      ('nil (mcp-server-lib-tool-throw
-             (format "No goal %s: the tool goals gives those there are" number)))
+      ('nil (sinopia-err (format "No goal %s: the tool goals gives those there are" number)))
       (`(,text . ,_)
        (ponteggio-sessione-event buffer (ponteggio-told-reached text))
-       (format "Goal %s is reached: %s" number text)))))
+       (sinopia-ok (format "Goal %s is reached: %s" number text))))))
 
 (defun ponteggio-sessione--tools (buffer)
   "The tools of the session in BUFFER, for its server: of its agents and its goals."
@@ -817,7 +817,9 @@ NUMBER is what the agent gives, a string or a number, and it may be anything."
 
 MCP Parameters:
   number - the number of the goal, as goals gives it"
-                    (ponteggio-sessione--reach buffer number)))
+                    (pcase (ponteggio-sessione-reach buffer number)
+                      (`(ok ,text) text)
+                      (`(err ,text) (mcp-server-lib-tool-throw text)))))
     (append
      (ponteggio-strumenti-tools buffer)
      (list (list goals :id "goals" :read-only t
