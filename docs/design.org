@@ -845,19 +845,19 @@ dell'agente.
 - *Lo zoom è un tab.* Un buffer a tutto schermo per un po' è un tab con
   lui solo (=C-x t b=); chiuderlo riporta al tab di prima, come era.
 
-** I canali: da dove arrivano gli eventi (da fare)
+** I canali: da dove arrivano gli eventi
 
 Una sessione è un buffer di eventi. Da dove arrivano è il suo *canale*:
-oggi un agente che parla ACP, o il ciclo di un modello con l'harness di
+un agente che parla ACP, o il ciclo di un modello con l'harness di
 Ponteggio.
 
-*** Che cosa non va oggi
+*** Che cosa non andava
 
-La sessione conosce i suoi canali per nome. Quando si avvia, quando le si
-parla, le si risponde o la si ferma, chiede «è un modello?» e prende una
-strada o l'altra. Così =ponteggio-sessione= chiama =ponteggio-harness=,
-che chiama =ponteggio-sessione=: nessuno dei due si legge da solo, e un
-terzo canale vorrebbe dire toccare ogni comando.
+La sessione conosceva i suoi canali per nome. Quando si avviava, quando le
+si parlava, le si rispondeva o la si fermava, chiedeva «è un modello?» e
+prendeva una strada o l'altra. Così =ponteggio-sessione= chiamava
+=ponteggio-harness=, che chiamava =ponteggio-sessione=: nessuno dei due si
+leggeva da solo, e un terzo canale voleva dire toccare ogni comando.
 
 *** L'idea
 
@@ -872,7 +872,11 @@ riceve eventi.*
 | =stop=              | si ferma il turno           | =session/cancel=         | lascia ciò che aspetta      |
 | =mode=              | si sceglie una modalità     | =session/set_mode=       | non ne ha, e lo dice        |
 
-Nell'altro verso c'è già una strada sola, e resta:
+In più dice una volta che cosa sa raccontare (=tells=), perché una vista
+sappia su che cosa contare. Le funzioni sono =ponteggio-canale-run=, =-say=
+e così via.
+
+Nell'altro verso c'è una strada sola:
 =ponteggio-sessione-event=, che prende un =ponteggio-told=.
 
 *** Come
@@ -883,19 +887,18 @@ Nell'altro verso c'è già una strada sola, e resta:
   quella (=(head model)=). Non serve un registro, né un oggetto nuovo.
 - *Ciò che vale per tutti sta nella sessione, una volta*: un testo vuoto
   non si dice, a un turno si aspetta la fine, senza una domanda non si
-  risponde. Oggi alcune di queste regole sono scritte due volte.
+  risponde.
 - *I file dicono la stessa cosa*, e le frecce vanno in un verso solo:
 
 #+begin_example
 ponteggio-pontata                    che cos'è un buffer, come sta
   └ ponteggio-garzone                l'agente nel suo terminale
   └ ponteggio-sessione               gli eventi, il buffer, i comandi
-      └ ponteggio-acp      (nuovo)   il canale di chi parla ACP
+      └ ponteggio-acp                il canale di chi parla ACP
       └ ponteggio-harness            il canale di un modello
 #+end_example
 
-  =ponteggio-acp= è la metà di =ponteggio-sessione= che oggi legge ACP: si
-  sposta com'è.
+  Gli strumenti che un agente riceve (MCP) gli si danno per ACP, e stanno lì.
 - *La chiave di un servizio è un segreto di Sinopia* (=sinopia-secret=) da
   quando si legge a quando si manda: stampata, dice il suo nome.
 
@@ -918,18 +921,14 @@ Ponteggio non se ne accorge: se se ne accorge, è un errore.
 
 *** La prova
 
-- I test di oggi passano *senza cambiare ciò che dicono*: è un
-  riordino, e sono loro a dirlo.
-- Una prova nuova: un canale finto, fatto nel test con cinque metodi, si
+- I test di prima passano *senza cambiare ciò che dicono*: è un
+  riordino, e sono loro a dirlo. Fa eccezione la chiave, che ora è un
+  segreto.
+- Una prova sua: un canale finto, fatto nel test con cinque metodi, si
   apre, gli si parla, chiede, gli si risponde, si ferma. Se servisse
   toccare la sessione per farlo andare, il disegno sarebbe sbagliato.
 - =ponteggio-sessione= si compila senza nominare =acp= né =harness=.
 - Con Claude Code vero, prima del push: un turno, un permesso, uno stop.
-
-*** L'ordine
-
-Una PR, due commit: prima lo spostamento di ACP nel suo file, senza
-cambiare una riga di ciò che fa; poi le cinque funzioni.
 
 * Con Claude Code e l'abbonamento Max
 

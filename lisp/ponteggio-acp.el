@@ -15,6 +15,7 @@
 
 ;;; Code:
 
+(require 'cl-lib)
 (require 'map)
 (require 'seq)
 (require 'subr-x)
@@ -209,16 +210,6 @@ A request that is not for leave is answered that it is not known here."
                                                        :message "Not known to Ponteggio")))))
          (events (seq-do tell events)))))))
 
-(defun ponteggio-acp--command (what)
-  "The command that starts the agent of WHAT, a session, as a list of strings."
-  (pcase-let* ((`(sessione ,agent . ,_) what)
-               (`(agent ,_ ,_ ,_ ,session)
-                (or (ponteggio-garzone--agent what)
-                    (user-error "No agent named %s in `ponteggio-agents'" agent))))
-    (pcase session
-      (`(session ,command . ,_) command)
-      (_ (user-error "The agent %s has no sessions: a garzone has it" agent)))))
-
 (defun ponteggio-acp--tools (buffer)
   "The tools of the session in BUFFER, for its server: of its agents and its goals."
   ;; `mcp-server-lib' calls a tool by its symbol: a symbol of this session's own, not interned,
@@ -298,52 +289,101 @@ When it has begun, what the agent tells is read, and the session is ready."
 
 ;;;; The effect
 
-(defun ponteggio-acp--run (buffer)
-  "Start the agent that speaks ACP of the session BUFFER is; see the caller."
+(cl-defmethod ponteggio-canale-tells ((channel (head session)))
+  "What the agent of CHANNEL can tell, as `ponteggio-session' has it."
+  (nth 2 channel))
+
+(cl-defmethod ponteggio-canale-run ((channel (head session)) buffer)
+  "Start in BUFFER the agent CHANNEL has the command of.
+What it tells of a session taken up again, the old turns, is not read twice."
   (with-current-buffer buffer
-    (let* ((command (ponteggio-acp--command ponteggio-buffer-what))
-           (client (let ((process-environment
-                          (ponteggio-garzone-environment-of default-directory)))
-                     (acp-make-client :command (car command) :command-params (cdr command)
-                                      :environment-variables ponteggio-garzone-environment))))
+    (unless ponteggio-acp-key
+      (setq-local ponteggio-acp-key (format "ponteggio-%x" (random most-positive-fixnum)))
+      (add-hook 'kill-buffer-hook
+                (lambda () (ignore-errors (mcp-server-lib-unregister-server ponteggio-acp-key)))
+                nil t))
+    (pcase-let* ((`(,program . ,arguments) (nth 1 channel))
+                 (client (let ((process-environment
+                                (ponteggio-garzone-environment-of default-directory)))
+                           (acp-make-client :command program :command-params arguments
+                                            :environment-variables ponteggio-garzone-environment))))
       (ponteggio-acp--begin client buffer)
       (ponteggio-acp--attach client buffer)
       (setq-local ponteggio-sessione-pending nil)
-      (ponteggio-state-set buffer (ponteggio-state-idle))
-      buffer)))
+      (ponteggio-state-set buffer (ponteggio-state-idle)))))
 
-(defun ponteggio-acp--answer (yes)
-  "Answer the agent that speaks ACP of the session one is on: YES, or no."
-  (pcase (list (ponteggio-acp--client)
-               (seq-find (lambda (begun) (eq (car begun) 'ask)) ponteggio-sessione-pending))
-    (`(,(and client (pred identity)) (ask ,id ,_ ,request))
-     (let ((option (ponteggio-sessione-option request yes)))
-       (when (and (eq yes 'always) (not option))
-         (user-error "The agent gives no leave for always here: y, or n"))
-       (acp-send-response
-        :client client
-        :response (if option
-                      (acp-make-session-request-permission-response :request-id id :option-id option)
-                    (acp-make-session-request-permission-response :request-id id :cancelled t))))
-     (ponteggio-sessione-event (current-buffer) (ponteggio-told-answered id yes)))
-    (_ (user-error "Nothing is asked here"))))
+(cl-defmethod ponteggio-canale-say ((_channel (head session)) buffer text)
+  "Say TEXT to the agent of the session in BUFFER: a turn begins."
+  (with-current-buffer buffer
+    (unless (get-buffer-process buffer)
+      (user-error "No agent runs here: `ponteggio-garzone-again' starts it again"))
+    (let ((done (lambda (ok) (ponteggio-sessione-event buffer (ponteggio-told-done ok)))))
+      (acp-send-request
+       :client (or (ponteggio-acp--client) (user-error "The session has not begun yet"))
+       :request (acp-make-session-prompt-request
+                 :session-id (nth 3 ponteggio-buffer-what)
+                 :prompt (vector `((type . "text") (text . ,text))))
+       ;; A turn you stopped has not failed: it has ended as you wanted.
+       :on-success (lambda (result)
+                     (funcall done (and (member (alist-get 'stopReason result)
+                                                '("end_turn" "cancelled"))
+                                        t)))
+       :on-failure (lambda (error)
+                     (funcall (ponteggio-acp--failed buffer) error)
+                     (funcall done nil))))
+    (ponteggio-sessione-event buffer (ponteggio-told-said text))))
 
-(defun ponteggio-acp--stop ()
-  "Stop the turn of the agent that speaks ACP of the session one is on."
-  (let ((client (ponteggio-acp--client))
-        (buffer (current-buffer)))
-    (unless (and client (memq (car ponteggio-buffer-state) '(working waiting)))
-      (user-error "No turn to stop here"))
-    (acp-send-notification
-     :client client
-     :notification (acp-make-session-cancel-notification :session-id (nth 3 ponteggio-buffer-what)))
-    (seq-do (pcase-lambda (`(ask ,id . ,_))
-              (acp-send-response
-               :client client
-               :response (acp-make-session-request-permission-response :request-id id :cancelled t))
-              (ponteggio-sessione-event buffer (ponteggio-told-answered id nil)))
-            (seq-filter (lambda (begun) (eq (car begun) 'ask)) ponteggio-sessione-pending))
-    (ponteggio-sessione-event buffer (ponteggio-told-note "you stopped the turn"))))
+(cl-defmethod ponteggio-canale-answer ((_channel (head session)) buffer ask yes)
+  "Answer the agent of the session in BUFFER on ASK: YES, or no."
+  (pcase-let* ((`(ask ,id ,_ ,request) ask)
+               (option (ponteggio-sessione-option request yes)))
+    (when (and (eq yes 'always) (not option))
+      (user-error "The agent gives no leave for always here: y, or n"))
+    (acp-send-response
+     :client (with-current-buffer buffer (ponteggio-acp--client))
+     :response (if option
+                   (acp-make-session-request-permission-response :request-id id :option-id option)
+                 (acp-make-session-request-permission-response :request-id id :cancelled t)))
+    (ponteggio-sessione-event buffer (ponteggio-told-answered id yes))))
+
+(cl-defmethod ponteggio-canale-stop ((_channel (head session)) buffer)
+  "Stop the turn of the agent of the session in BUFFER, and what it asks."
+  (with-current-buffer buffer
+    (let ((client (ponteggio-acp--client)))
+      (acp-send-notification
+       :client client
+       :notification (acp-make-session-cancel-notification
+                      :session-id (nth 3 ponteggio-buffer-what)))
+      (seq-do (pcase-lambda (`(ask ,id . ,_))
+                (acp-send-response
+                 :client client
+                 :response (acp-make-session-request-permission-response :request-id id :cancelled t))
+                (ponteggio-sessione-event buffer (ponteggio-told-answered id nil)))
+              (seq-filter (lambda (begun) (eq (car begun) 'ask)) ponteggio-sessione-pending))
+      (ponteggio-sessione-event buffer (ponteggio-told-note "you stopped the turn")))))
+
+(cl-defmethod ponteggio-canale-mode ((_channel (head session)) buffer id then)
+  "Ask the agent of the session in BUFFER to be in its mode ID; then THEN.
+If it puts itself in another, THEN is not called."
+  (let ((before (buffer-local-value 'ponteggio-sessione-current-mode buffer)))
+    (acp-send-request
+     :client (or (with-current-buffer buffer (ponteggio-acp--client))
+                 (user-error "The session has not begun yet"))
+     :request (acp-make-session-set-mode-request
+               :session-id (nth 3 (buffer-local-value 'ponteggio-buffer-what buffer))
+               :mode-id id)
+     :on-success
+     (lambda (_)
+       (when (buffer-live-p buffer)
+         ;; An agent may take another mode than ID, as Claude's adapter takes acceptEdits
+         ;; for auto on a model without it: it says so before it answers.
+         (pcase (buffer-local-value 'ponteggio-sessione-current-mode buffer)
+           ((pred (equal id)) (funcall then))
+           ((pred (equal before)) (ponteggio-sessione-event buffer (ponteggio-told-mode id))
+            (funcall then))
+           (other (ponteggio-sessione-event
+                   buffer (ponteggio-told-note (format "the agent took %s, not %s" other id)))))))
+     :on-failure (ponteggio-acp--failed buffer))))
 
 (provide 'ponteggio-acp)
 ;;; ponteggio-acp.el ends here

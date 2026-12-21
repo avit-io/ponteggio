@@ -1485,6 +1485,53 @@ agent asks it."
         (kill-buffer buffer))
       (delete-directory directory t))))
 
+(defvar ponteggio-test--asked nil
+  "What a session asked of the stand-in channel, the last first.")
+
+(cl-defmethod ponteggio-canale-tells ((_channel (head stand-in))) '(ready said ask answered done))
+
+(cl-defmethod ponteggio-canale-run ((_channel (head stand-in)) buffer)
+  (setq ponteggio-test--asked (list 'run))
+  (ponteggio-sessione-event buffer (ponteggio-told-ready "s-1" nil)))
+
+(cl-defmethod ponteggio-canale-say ((_channel (head stand-in)) buffer text)
+  (setq ponteggio-test--asked (cons (list 'say text) ponteggio-test--asked))
+  (ponteggio-sessione-event buffer (ponteggio-told-said text))
+  (ponteggio-sessione-event buffer (ponteggio-told-ask 7 "Bash" nil)))
+
+(cl-defmethod ponteggio-canale-answer ((_channel (head stand-in)) buffer ask yes)
+  (setq ponteggio-test--asked (cons (list 'answer (nth 1 ask) yes) ponteggio-test--asked))
+  (ponteggio-sessione-event buffer (ponteggio-told-answered (nth 1 ask) yes)))
+
+(cl-defmethod ponteggio-canale-stop ((_channel (head stand-in)) buffer)
+  (setq ponteggio-test--asked (cons 'stop ponteggio-test--asked))
+  (ponteggio-sessione-event buffer (ponteggio-told-done t)))
+
+(ert-deftest ponteggio-sessione-knows-no-channel ()
+  "A channel made here, of methods only, is opened, told, answered and stopped.
+What holds for every channel is said by the session, and does not reach it."
+  (let* ((ponteggio-test--asked nil)
+         (ponteggio-agents (list (cons 'other (ponteggio-agent nil nil nil '(stand-in)))))
+         (buffer (ponteggio-sessione-start temporary-file-directory 'other)))
+    (unwind-protect
+        (with-current-buffer buffer
+          (should (equal (ponteggio-sessione-tells ponteggio-buffer-what)
+                         '(ready said ask answered done)))
+          (should-error (ponteggio-sessione-stop) :type 'user-error)
+          (should-error (ponteggio-sessione-yes) :type 'user-error)
+          (should-error (ponteggio-sessione-say " ") :type 'user-error)
+          (should-error (ponteggio-sessione-set-mode "plan") :type 'user-error)
+          (ponteggio-sessione-say "hello")
+          (should (equal ponteggio-buffer-state (ponteggio-state-waiting "Bash")))
+          (should-error (ponteggio-sessione-say "again") :type 'user-error)
+          (ponteggio-sessione-yes)
+          (should (equal ponteggio-buffer-state (ponteggio-state-working)))
+          (ponteggio-sessione-stop)
+          (should (equal ponteggio-buffer-state (ponteggio-state-idle)))
+          (should (equal (reverse ponteggio-test--asked)
+                         '(run (say "hello") (answer 7 t) stop))))
+      (kill-buffer buffer))))
+
 (ert-deftest ponteggio-sessione-wants-an-agent-that-has-sessions ()
   (let ((ponteggio-agents (list (cons 'mute (ponteggio-agent '("true") #'list ponteggio-event-codec)))))
     (should-error (ponteggio-sessione-open "nobody" (ponteggio-what-sessione 'mute "/tmp/" nil))
@@ -1753,9 +1800,12 @@ The check is Sinopia's, and is loaded from there: without it this is skipped."
     (should (equal (seq-map (lambda (tool) (alist-get 'name (alist-get 'function tool)))
                             (alist-get 'tools sent))
                    '("read_file" "list_files" "search")))
-    ;; The key, when there is one, goes in a header.
-    (should (equal (cadr (ponteggio-harness-request model nil "k"))
-                   '(("Content-Type" . "application/json") ("Authorization" . "Bearer k"))))))
+    ;; The key, when there is one, goes in a header, and is not printed until it is sent.
+    (let ((headers (cadr (ponteggio-harness-request model nil (sinopia-secret "host" "k3y")))))
+      (should-not (string-search "k3y" (format "%S" headers)))
+      (should (equal (ponteggio-harness--open headers)
+                     '(("Content-Type" . "application/json")
+                       ("Authorization" . "Bearer k3y")))))))
 
 (ert-deftest ponteggio-harness-reads-what-the-model-answers ()
   (should (equal (ponteggio-harness-read
