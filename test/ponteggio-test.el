@@ -969,7 +969,7 @@ as envrc gives one."
 
 (defun ponteggio-test--update (json)
   "The events of a session/update whose update is JSON."
-  (ponteggio-sessione-read
+  (ponteggio-acp-read
    (ponteggio-test--acp
     (concat "{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionId\":\"s-1\","
             "\"update\":" json "}}"))))
@@ -1047,7 +1047,7 @@ as envrc gives one."
                                         "{\"sessionUpdate\":\"plan\",\"entries\":\"no\"}"
                                         "{}" "42" "[1]"))
                    nil))
-    (should (equal (ponteggio-sessione-read (ponteggio-test--acp "{\"jsonrpc\":\"2.0\",\"method\":\"_auth/status_update\",\"params\":{}}"))
+    (should (equal (ponteggio-acp-read (ponteggio-test--acp "{\"jsonrpc\":\"2.0\",\"method\":\"_auth/status_update\",\"params\":{}}"))
                    nil))))
 
 (ert-deftest ponteggio-sessione-reads-what-is-asked ()
@@ -1057,7 +1057,7 @@ as envrc gives one."
 {\"optionId\":\"proceed_once\",\"name\":\"Allow\",\"kind\":\"allow_once\"},
 {\"optionId\":\"cancel\",\"name\":\"Reject\",\"kind\":\"reject_once\"}],
 \"toolCall\":{\"toolCallId\":\"call_p\",\"status\":\"pending\",\"title\":\"Writing to b.txt\",\"kind\":\"edit\"}}}"))
-         (events (ponteggio-sessione-read message)))
+         (events (ponteggio-acp-read message)))
     (pcase-let ((`((ask ,id ,tool ,request)) events))
       (should (equal (list id tool) '(0 "Writing to b.txt")))
       (should (equal (ponteggio-sessione-option request t) "proceed_once"))
@@ -1067,7 +1067,7 @@ as envrc gives one."
       (should (equal (ponteggio-sessione-show '(ask 0 "W" ((options . [])))) "  ? W asks leave: y, or n\n"))
       (should (equal (ponteggio-sessione-option '((options . [])) t) nil)))
     ;; Another request is no event: it is answered that it is not known.
-    (should (equal (ponteggio-sessione-read (ponteggio-test--acp "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"craft/drainMidTurnQueue\",\"params\":{}}"))
+    (should (equal (ponteggio-acp-read (ponteggio-test--acp "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"craft/drainMidTurnQueue\",\"params\":{}}"))
                    nil))))
 
 (ert-deftest ponteggio-sessione-tells-what-its-agent-can ()
@@ -1214,7 +1214,7 @@ Nil if the lines the patch says were there are not."
               (lambda (old new)
                 (let ((text (lambda (lines) (and lines (concat (string-join lines "\n") "\n")))))
                   (equal (ponteggio-test--apply
-                          old (ponteggio-sessione--patch
+                          old (ponteggio-acp--patch
                                `((path . "f") (oldText . ,(funcall text old))
                                  (newText . ,(or (funcall text new) "")))))
                          new)))))
@@ -1304,7 +1304,7 @@ Nil if the lines the patch says were there are not."
 (ert-deftest ponteggio-sessione-patch-is-the-lines-that-changed ()
   "The diff of a change: the lines that changed, and three around them."
   (let ((patch (lambda (old new)
-                 (ponteggio-sessione--patch `((path . "f") (oldText . ,old) (newText . ,new)))))
+                 (ponteggio-acp--patch `((path . "f") (oldText . ,old) (newText . ,new)))))
         (numbered (lambda (letter changed)
                     (mapconcat (lambda (n) (if (equal n changed) "b5" (format "%s%d" letter n)))
                                (number-sequence 1 10) "\n"))))
@@ -1346,7 +1346,7 @@ agent asks it."
          (text (lambda () (with-current-buffer name (buffer-string))))
          (is (lambda (wanted) (ponteggio-test--until (lambda () (equal (funcall state) wanted)))))
          (ready (lambda () (ponteggio-test--until
-                            (lambda () (with-current-buffer name (ponteggio-sessione--client))))))
+                            (lambda () (with-current-buffer name (ponteggio-acp--client))))))
          (asked (concat "\n> write a.txt\n"
                         "\nI write it.\n"
                         "\n[Write] {\"file_path\":\"a.txt\",\"content\":\"hi\"}\n"
@@ -1598,7 +1598,7 @@ never a terminal, which would run what it is sent."
     (with-current-buffer parent
       (ponteggio-sessione-mode)
       (setq-local ponteggio-buffer-what (ponteggio-what-sessione 'stand-in root "s-0"))
-      (setq-local ponteggio-sessione-key "ponteggio-test-tools")
+      (setq-local ponteggio-acp-key "ponteggio-test-tools")
       (setq-local ponteggio-sessione-current-mode "default"))
     (should
      (ponteggio-test--with-server
@@ -1609,7 +1609,7 @@ never a terminal, which would run what it is sent."
              (lambda ()
                (switch-to-buffer "file")
                (ponteggio-test--mcp
-                (ponteggio-sessione--servers parent)
+                (ponteggio-acp--servers parent)
                 (lambda (tools call)
                   (should (equal tools '("projects" "open-agent" "tell" "goals" "goal-reached")))
                   (should (equal (funcall call "projects" nil) (format "%s %s" name root)))
@@ -1698,7 +1698,7 @@ never a terminal, which would run what it is sent."
   (with-temp-buffer
     (ponteggio-sessione-mode)
     (setq-local ponteggio-buffer-what (ponteggio-what-sessione 'claude "/w/" nil))
-    (setq-local ponteggio-sessione-key "ponteggio-test-goals")
+    (setq-local ponteggio-acp-key "ponteggio-test-goals")
     (should-error (ponteggio-sessione-goal " ") :type 'user-error)
     (ponteggio-sessione-goal "the tests pass")
     (ponteggio-sessione-goal "the docs say so")
@@ -1708,7 +1708,7 @@ never a terminal, which would run what it is sent."
       (lambda ()
         (unwind-protect
             (ponteggio-test--mcp
-             (ponteggio-sessione--servers (current-buffer))
+             (ponteggio-acp--servers (current-buffer))
              (lambda (tools call)
                (should (equal tools '("projects" "open-agent" "tell" "goals" "goal-reached")))
                (should (equal (funcall call "goals" nil)

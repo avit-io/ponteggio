@@ -686,7 +686,7 @@ Told    = (ready id) | (said testo) | (reply testo) | (use strumento input)
         | (helped id bene testo)         ; l'aiutante è tornato, e che cosa dice
 Session = (session comando dice)         ; nell'agente: chi parla ACP, e quali Told sa dare
 
-ponteggio-sessione-read    : messaggio ACP → List Told   ; pura: l'adattatore
+ponteggio-acp-read    : messaggio ACP → List Told   ; pura: l'adattatore
 ponteggio-sessione-option  : richiesta × sì → id dell'opzione   ; pura
 ponteggio-sessione-show    : Told × Told prima → String   ; ciò che si legge di un evento
 ponteggio-sessione-step    : State × Told → State   ; pura
