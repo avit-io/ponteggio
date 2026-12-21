@@ -79,7 +79,30 @@ Who opens the buffer sets it, as `ponteggio-garzone-open' does.")
   "The state of who works in the buffer, a `ponteggio-state'; nil if nobody does.
 It changes where the events of its agent are taken, and only there.")
 
+(defvar-local ponteggio-garzone-id nil
+  "Who the garzone in the buffer is: a string that no other has.
+It has it as it opens, and keeps it: renamed or started again, it is the same
+garzone.  Its name is for who reads.")
+
+(defvar-local ponteggio-garzone-avvio nil
+  "The token of the avvio of the garzone in the buffer: the time its agent started.
+Started again it has another: so what a process that is past still tells is
+known, and is not of the one that runs now.")
+
+(defun ponteggio-garzone-new-token ()
+  "A string that was not given before, for a garzone or for its avvio."
+  (format "%d-%s-%x" (emacs-pid) (format-time-string "%s%N") (random most-positive-fixnum)))
+
+(defun ponteggio-garzone-of-avvio (avvio)
+  "The buffer of the garzone that AVVIO started, or nil if AVVIO is past.
+Who tells of a garzone knows it by this, not by its buffer."
+  (and avvio
+       (seq-find (lambda (buffer) (equal (buffer-local-value 'ponteggio-garzone-avvio buffer) avvio))
+                 (buffer-list))))
+
 ;; What a buffer is does not change with its mode.
+(put 'ponteggio-garzone-id 'permanent-local t)
+(put 'ponteggio-garzone-avvio 'permanent-local t)
 (put 'ponteggio-buffer-what 'permanent-local t)
 (put 'ponteggio-buffer-state 'permanent-local t)
 
@@ -116,10 +139,11 @@ Fixed when it opens.")
 
 (put 'ponteggio-buffer-space 'permanent-local t)
 
-(defun ponteggio-pontata-mark (what)
+(defun ponteggio-pontata-mark (what &optional id)
   "Make the current buffer an agent's: it is WHAT, and says so.
 WHAT is a `ponteggio-what'.  It works where WHAT says: its space is fixed
-here, once."
+here, once.  ID is who it is, if it was already someone; or it is a new one."
+  (setq-local ponteggio-garzone-id (or id (ponteggio-garzone-new-token)))
   (setq-local ponteggio-buffer-what what)
   (setq-local ponteggio-buffer-space
               (pcase what

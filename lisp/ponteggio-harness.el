@@ -589,8 +589,6 @@ What comes back from the model or from a tool for another turn is dropped.")
   "Begin the garzone BUFFER is with its model, CHANNEL: a new conversation.
 There is no process: the garzone is ready at once."
   (with-current-buffer buffer
-    (when ponteggio-harness-turn
-      (user-error "The model is in a turn: C-c C-c stops it"))
     (pcase-let ((`(model ,_ ,_ ,harness) channel))
       (setq-local ponteggio-harness-messages
                   (list `((role . "system")
