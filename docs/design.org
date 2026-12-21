@@ -78,10 +78,10 @@ cose di sé:*
    (=ponteggio-state-functions=).
 
 *Il resto è Emacs.* I file, le finestre, i tab non sono nel modello: un
-file non ha spazio, e vive dove Emacs lo mette. Un tab è uno /spazio di
-lavoro/, tuo: ci tieni garzoni di più cantieri, e lo stesso cantiere
-può stare in più tab. Che un garzone resti nel tab da cui l'hai aperto
-è come lavori, non un fatto del garzone.
+file non ha spazio, e vive dove Emacs lo mette. Un tab è una vista,
+come una finestra: niente vi si riferisce, e se ne va col suo frame. Uno
+spazio di lavoro, che tenga insieme garzoni di più cantieri e duri
+quanto il lavoro, per ora non esiste.
 
 *Il nome di un garzone è il nome del suo buffer*, e dice che cosa fa:
 =fattura=, =review-pr-12=. Il cantiere dice dove, il nome che cosa: sono
@@ -420,8 +420,7 @@ Il codice di oggi non è ancora questo. Per arrivarci:
   =ponteggio-send=.
 - *Cantiere, nel codice.* (da fare) =ponteggio-buffer-space=,
   =ponteggio-space-of= e =ponteggio-space-name= diventano del cantiere,
-  e «spazio» esce anche da qui: resta, in intonaco, lo spazio di lavoro,
-  il tab.
+  e «spazio» esce anche da qui.
 
 Ogni punto è un cambiamento a sé, con le sue leggi, e si fa uno alla
 volta: un commit per punto, così si vede quale crea attrito. E per ognuno vale la prova di sempre: chi usa Emacs in
