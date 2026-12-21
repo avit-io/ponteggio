@@ -81,14 +81,8 @@ dopo. Chi vuole una notifica del sistema ne aggiunge una:
 Con più garzoni aperti conta sapere, senza andarci, chi lavora, chi ha
 finito e chi ti aspetta.
 
-La riga dice sempre tutti i garzoni, per cantiere, ognuno col nome del
-suo agente e il segno del suo stato; chi ti aspetta ha il colore
-dell'attesa. Senza garzoni è vuota. Un terminale non c'è: non è un
-garzone.
-
-#+begin_example
-api: claude* qwen!  ·  web: claude~
-#+end_example
+La riga dice quanti ti aspettano, col colore dell'attesa: =! 2=. Se non
+ti aspetta nessuno è vuota.
 
 =C-c p e= apre l'elenco, =*Ponteggio*=: un buffer come quello di
 =C-x C-b=, con un garzone per riga, e che cosa chiede chi ti aspetta.

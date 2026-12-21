@@ -66,9 +66,7 @@ The windows are put back as they were, and the buffers are killed."
                       :selected "a"
                       :states '(("b" working) ("c" waiting "Bash") ("d" gone) ("e" waiting nil))
                       :spaces '(("b" . "/work/api/") ("c" . "/work/api/")
-                                ("d" . "/work/web/") ("e" . "/work/web/src/"))
-                      :whats '(("b" garzone claude "/work/api/") ("c" sessione qwen "/work/api/" "s-1")
-                               ("d" garzone claude "/work/web/") ("e" garzone claude "/work/web/src/")))
+                                ("d" . "/work/web/") ("e" . "/work/web/src/")))
   "A file and four agents in three spaces: one works and is shown, two wait, one is gone.")
 
 (defun ponteggio-test--with (snapshot &rest changes)
@@ -79,19 +77,17 @@ The windows are put back as they were, and the buffers are killed."
                        :shown (ponteggio-snapshot-shown snapshot)
                        :selected (ponteggio-snapshot-selected snapshot)
                        :states (ponteggio-snapshot-states snapshot)
-                       :spaces (ponteggio-snapshot-spaces snapshot)
-                       :whats (ponteggio-snapshot-whats snapshot)))))
+                       :spaces (ponteggio-snapshot-spaces snapshot)))))
 
-(ert-deftest ponteggio-line-says-every-garzone-by-space ()
-  "Every garzone, by space, with the mark of its state; who waits in its face.
-A terminal, with no state, is not in it; with no garzone the line is empty."
+(ert-deftest ponteggio-line-says-how-many-wait ()
+  "How many garzoni wait for you, in their face; nothing if none does."
   (let ((line (ponteggio-pontata-line ponteggio-test--busy)))
-    (should (equal line "api: claude* qwen!  ·  web: claude~  ·  src: claude!"))
-    (should (equal (get-text-property (string-search "qwen" line) 'face line) 'ponteggio-waiting))
-    (should (null (get-text-property 0 'face line))))
+    (should (equal line "! 2"))
+    (should (equal (get-text-property 0 'face line) 'ponteggio-waiting)))
   (should (equal (ponteggio-pontata-line
-                  (ponteggio-test--with ponteggio-test--busy :states '(("d" idle))))
-                 "web: claude"))
+                  (ponteggio-test--with ponteggio-test--busy
+                                        :states '(("b" working) ("c" idle) ("d" gone))))
+                 ""))
   (should (equal (ponteggio-pontata-line (ponteggio-test--with ponteggio-test--busy :states nil))
                  ""))
   (should (equal (seq-map #'ponteggio-state-mark '((idle) (working) (waiting nil) (gone) nil))
@@ -178,8 +174,6 @@ shows a file, in the window one is in, and the other windows stay."
      (ponteggio-go (get-buffer "agent"))
      (should (equal (ponteggio-test--windows) '("agent" "other")))
      (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "agent"))
-     (should (equal (ponteggio-pontata-line (ponteggio-pontata-read))
-                    (format "%s: shell" (ponteggio-space-name (ponteggio-space-of (get-buffer "agent"))))))
      ;; The buffer of before is one C-x b away, as after any C-x b.
      (should (equal (buffer-name (other-buffer (current-buffer) t)) "file"))
      (switch-to-buffer "file")
@@ -714,7 +708,7 @@ Its size is taken once, as it starts: what the window does before is lost."
      ;; One that no window shows waits: it comes in the window one is on.
      (ponteggio-test--agent "p-b" (ponteggio-state-working))
      (ponteggio-test--agent "p-c" (ponteggio-state-waiting nil))
-     (should (string-search "shell!" (ponteggio-pontata-line (ponteggio-pontata-read))))
+     (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) "! 1"))
      (ponteggio-next)
      (should (equal (ponteggio-test--windows) '("p-a" "p-c")))
      (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-c")))))
@@ -728,7 +722,7 @@ Its size is taken once, as it starts: what the window does before is lost."
 
 (ert-deftest ponteggio-space-is-the-agents ()
   "On the frame: an agent's space is the directory where it was opened, fixed then.
-A file has none; who waits is said with its space, and next goes to it where
+A file has none; who waits is counted, and next goes to it where
 one is.  No tab, no project."
   (skip-unless (ponteggio-test--frame))
   (let* ((api (file-name-as-directory (make-temp-file "api" t)))
@@ -755,11 +749,11 @@ one is.  No tab, no project."
            ;; A file is Emacs's: it has no space.
            (with-current-buffer "s-file" (setq-local default-directory src))
            (should (equal (ponteggio-space-of (get-buffer "s-file")) nil))
-           ;; Who waits, with its space; next goes to it, where one is.
+           ;; Who waits is counted; next goes to it, where one is.
            (switch-to-buffer "s-file")
-           (should (string-suffix-p "  ·  src: shell" (ponteggio-pontata-line (ponteggio-pontata-read))))
+           (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) ""))
            (with-current-buffer "s-b" (setq-local ponteggio-buffer-state (ponteggio-state-waiting "Bash")))
-           (should (string-suffix-p "  ·  src: shell!" (ponteggio-pontata-line (ponteggio-pontata-read))))
+           (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) "! 1"))
            (ponteggio-next)
            (should (equal (ponteggio-test--windows) '("s-b")))
            (should (equal (length (tab-bar-tabs)) 1))))
@@ -864,7 +858,7 @@ tried together."
                (should (equal (ponteggio-test--until
                                (lambda () (and (equal (funcall state) '(waiting "Bash")) t)))
                               t))
-               (should (string-suffix-p "!" (ponteggio-pontata-line (ponteggio-pontata-read))))
+               (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) "! 1"))
                (should (equal (ponteggio-snapshot-waiting (ponteggio-pontata-read)) (list name)))
                ;; Leave is given: the tool, and the end of the turn.
                (funcall answer)
@@ -874,7 +868,7 @@ tried together."
                (funcall answer)
                (should (equal (ponteggio-test--until (lambda () (and (equal (funcall state) '(gone)) t)))
                               t))
-               (should (string-suffix-p "~" (ponteggio-pontata-line (ponteggio-pontata-read))))
+               (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) ""))
                ;; It is started again: the same name, a new terminal, and it tells again.
                (should (equal (ponteggio-test--until (lambda () (not (get-buffer-process name))))
                               t))
@@ -1402,9 +1396,9 @@ agent asks it."
              (should (equal (funcall state) '(working)))
              (with-current-buffer name
                (should-error (ponteggio-sessione-say "more") :type 'user-error))
-             (should (string-suffix-p "*" (ponteggio-pontata-line (ponteggio-pontata-read))))
+             (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) ""))
              (should (equal (funcall is '(waiting "Write")) t))
-             (should (string-suffix-p "!" (ponteggio-pontata-line (ponteggio-pontata-read))))
+             (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) "! 1"))
              (should (equal (ponteggio-snapshot-waiting (ponteggio-pontata-read)) (list name)))
              (should (equal (funcall text) asked))
              ;; Leave is given: it works, the tool changes the file, and the turn ends.
@@ -1426,7 +1420,7 @@ agent asks it."
              ;; The process ends: the session is gone, and nothing is said to nobody.
              (delete-process (get-buffer-process name))
              (should (equal (funcall is '(gone)) t))
-             (should (string-suffix-p "~" (ponteggio-pontata-line (ponteggio-pontata-read))))
+             (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) ""))
              (with-current-buffer name
                (should-error (ponteggio-sessione-say "more") :type 'user-error))
              ;; It is taken up again, in its buffer: what was read is there, and what the agent

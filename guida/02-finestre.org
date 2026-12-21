@@ -104,16 +104,14 @@ basso:
 
 * La riga
 
-Con =ponteggio-mode= la riga in basso dice tutti i garzoni, per
-cantiere, ognuno col suo stato:
+Con =ponteggio-mode= la riga in basso dice quanti garzoni ti aspettano:
 
 #+begin_example
-api: claude* qwen!  ·  web: claude~
+! 2
 #+end_example
 
-Senza garzoni non dice niente. Un file, un terminale o un buffer
-qualunque non c'è mai: la riga è dell'attenzione. L'elenco, =C-c p e=,
-li dice per intero (capitolo 5, «Il colpo d'occhio»).
+Se non ti aspetta nessuno non dice niente. L'elenco, =C-c p e=, dice
+come stanno tutti (capitolo 5, «Il colpo d'occhio»).
 
 La riga è testo: Ponteggio la scrive dove i modi minori mettono ciò che
 vale per tutto Emacs (=global-mode-string=), e dove si vede lo decide la

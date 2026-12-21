@@ -24,7 +24,7 @@
 ;; Its tools are those Emacs gives that directory, with envrc those of its flake: Ponteggio
 ;; does not choose them.  A file, or any other buffer, is Emacs's: it has no
 ;; space, and Ponteggio does not know it.  How each garzone is, is read from the agents, of
-;; every space: the line says them all, by space, the list `*Ponteggio*' says them in full, and
+;; every space: the line says how many wait for you, the list `*Ponteggio*' says them all, and
 ;; `ponteggio-next' goes to who waits.
 
 ;;; Code:
@@ -167,8 +167,7 @@ nil for a buffer that is no agent: a file is Emacs's, and has none."
 ;;;; Reading
 
 (cl-defstruct (ponteggio-snapshot
-               (:constructor ponteggio-snapshot (&key agents shown selected states spaces
-                                                      whats))
+               (:constructor ponteggio-snapshot (&key agents shown selected states spaces))
                (:copier nil))
   "What a command may know of the frame, as a value.
 AGENTS are the names of the buffers where an agent works, of every space: first
@@ -177,14 +176,12 @@ those shown, as the windows are from the top left, then the others, as
 names of the buffers the windows show.  SELECTED is the name of the buffer one
 is on.  STATES has (NAME . STATE) for the agents that have one: the garzoni, as
 a terminal has none.  SPACES has (NAME . SPACE) for the agents, as
-`ponteggio-space-of' gives it.  WHATS has (NAME . WHAT), what each is, a
-`ponteggio-what'."
+`ponteggio-space-of' gives it."
   (agents nil :read-only t)
   (shown nil :read-only t)
   (selected nil :read-only t)
   (states nil :read-only t)
-  (spaces nil :read-only t)
-  (whats nil :read-only t))
+  (spaces nil :read-only t))
 
 (defun ponteggio-pontata-read ()
   "Read the selected frame into a snapshot.
@@ -201,10 +198,7 @@ This is where the windows and the agents are read, and only here."
                            (and state (cons (buffer-name buffer) state))))
                        agents)
      :spaces (seq-map (lambda (buffer) (cons (buffer-name buffer) (ponteggio-space-of buffer)))
-                      agents)
-     :whats (seq-map (lambda (buffer)
-                       (cons (buffer-name buffer) (buffer-local-value 'ponteggio-buffer-what buffer)))
-                     agents))))
+                      agents))))
 
 (defun ponteggio-snapshot-hidden (snapshot)
   "The agents of SNAPSHOT that no window shows, in their order."
@@ -235,10 +229,6 @@ A terminal has none, and is not one."
   (seq-filter (lambda (name) (ponteggio-snapshot-state snapshot name))
               (ponteggio-snapshot-agents snapshot)))
 
-(defun ponteggio-snapshot-agent (snapshot name)
-  "The name of the agent of the garzone named NAME in SNAPSHOT, a symbol."
-  (cadr (alist-get name (ponteggio-snapshot-whats snapshot) nil nil #'equal)))
-
 (defun ponteggio-snapshot-by-space (snapshot)
   "The garzoni of SNAPSHOT by space: each (SPACE NAME...).
 The spaces in the order of their first garzone."
@@ -249,21 +239,12 @@ The spaces in the order of their first garzone."
              (seq-uniq (seq-map space names)))))
 
 (defun ponteggio-pontata-line (snapshot)
-  "SNAPSHOT in a line: every garzone, by space, each with the mark of its state.
-As in \"api: claude* qwen!  ·  web: claude~\": the name of the space, then the
-agent of each garzone and its mark; one that waits for you in the face of
-waiting.  With no garzone, the empty string."
-  (mapconcat
-   (pcase-lambda (`(,space . ,names))
-     (concat (ponteggio-space-name space) ": "
-             (mapconcat (lambda (name)
-                          (let ((state (ponteggio-snapshot-state snapshot name))
-                                (agent (format "%s" (ponteggio-snapshot-agent snapshot name))))
-                            (if (eq (car state) 'waiting)
-                                (propertize (concat agent "!") 'face 'ponteggio-waiting)
-                              (concat agent (ponteggio-state-mark state)))))
-                        names " ")))
-   (ponteggio-snapshot-by-space snapshot) "  ·  "))
+  "How many garzoni of SNAPSHOT wait for you, as in \"! 2\"; empty if none does.
+It is as short with twenty garzoni as with one, since what shares the line with
+it, as the tabs, needs the room.  How each is, the list says."
+  (pcase (length (ponteggio-snapshot-waiting snapshot))
+    (0 "")
+    (count (propertize (format "! %d" count) 'face 'ponteggio-waiting))))
 
 ;;;; Commands
 ;;
@@ -401,9 +382,9 @@ terminal, where the other keys go to who works there.")
 
 ;;;###autoload
 (define-minor-mode ponteggio-mode
-  "Show in the mode line every garzone, by space, with the mark of its state.
-As in api: claude* qwen!: * works, ! waits for you, ~ gone.  The line is in
-`global-mode-string'.  The keys are those of `ponteggio-mode-map'."
+  "Show in the mode line how many garzoni wait for you, as in \"! 2\".
+Nothing is shown when none does.  The line is in `global-mode-string'.
+The keys are those of `ponteggio-mode-map'."
   :global t
   :group 'ponteggio
   :keymap ponteggio-mode-map

@@ -133,21 +133,19 @@ apre finestre e non tocca tab per mostrarlo.
 
 *** La riga
 
-Una riga di testo che dice sempre come stanno tutti i garzoni, ognuno
-col suo nome:
+Una riga di testo che dice quanti garzoni ti aspettano:
 
 #+begin_example
-fattura*  review-pr-12!  claude: api~
+! 2
 #+end_example
 
-- ogni garzone ha il suo nome, quello del suo buffer, nell'ordine in
-  cui li hai visti l'ultima volta. Il cantiere non c'è: la riga dice
-  che cosa ti aspetta, non dove; il cantiere è una colonna dell'elenco;
-- ogni garzone ha il segno del suo stato: =*=
-  lavora, =!= ti aspetta, =~= se n'è andato, niente se è fermo;
-- chi ti aspetta ha la faccia dell'attesa (=ponteggio-waiting=), così
-  si vede anche in una riga lunga;
-- senza agenti la riga è vuota.
+Ha la faccia dell'attesa (=ponteggio-waiting=), ed è vuota se non ti
+aspetta nessuno. Chi sono e come stanno gli altri lo dice l'elenco.
+
+Prima li diceva tutti, ognuno col suo cantiere e il suo segno. Nell'uso
+non ha retto: con quattro garzoni riempiva la barra, si tagliava, e
+dei tab accanto restava solo il numero. Una riga che divide il posto con
+altri deve essere corta quanti che siano i garzoni.
 
 Ponteggio la scrive in =global-mode-string=, dove i modi minori mettono
 ciò che vale per tutto Emacs, come l'ora di =display-time-mode=. Dove si
@@ -156,10 +154,6 @@ finestra, e in una finestra stretta si taglia. Chi la vuole una volta
 sola, in alto, come la barra di tmux, mette =tab-bar-format-global= in
 =tab-bar-format= e tiene la barra dei tab sempre visibile: è
 configurazione di Emacs, e intonaco la fa così.
-
-Quando gli agenti sono tanti la riga si accorcia: prima chi ti aspetta,
-poi chi lavora; gli altri li dice l'elenco. Come si accorci, e da quale
-lunghezza, è da decidere con l'uso.
 
 *** L'elenco
 
@@ -511,7 +505,7 @@ ponteggio-state-functions  : hook (buffer, prima, dopo)    ; chi ascolta: la rig
 ponteggio-pontata-read     : → Snapshot           ; l'unico ingresso
 ponteggio-snapshot-hidden  : Snapshot → List nome ; gli agenti che nessuna finestra mostra
 ponteggio-snapshot-waiting : Snapshot → List nome ; chi aspetta, di ogni spazio, da dopo quello su cui stai
-ponteggio-pontata-line     : Snapshot → String    ; "api: claude* qwen!": i garzoni, per spazio
+ponteggio-pontata-line     : Snapshot → String    ; "! 2": quanti ti aspettano
 ponteggio-pontata-entries  : Snapshot → List riga ; le righe dell'elenco, per tabulated-list-mode
 
 ponteggio-go               : buffer → effetto     ; ci va come C-x b: dove si vede, o qui; categoria ponteggio
