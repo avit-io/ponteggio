@@ -454,6 +454,8 @@ starts, to show it: the terminal is born as large as the window it is in."
               (funcall ponteggio-garzone-terminal arguments))
           (error (kill-buffer buffer)
                  (signal (car failure) (cdr failure))))
+        ;; The text is of the program: Emacs marks a no-break space as in a file one edits.
+        (setq-local nobreak-char-display nil)
         (setq-local ponteggio-garzone-token token)
         (ponteggio-pontata-mark what)))
     ;; Only an agent that tells has a state: a terminal has none, and is no garzone.
