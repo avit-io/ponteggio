@@ -108,6 +108,25 @@ A terminal, with no state, is not in it; with no garzone the line is empty."
                    ("d" "web" "d" "~ uscito" "")
                    ("e" "src" "e" "! aspetta" "")))))
 
+(ert-deftest ponteggio-list-goes-to-a-garzone ()
+  "The list has a row for one that is there, and RET on it goes there."
+  (let ((garzone (generate-new-buffer "listed")))
+    (unwind-protect
+        (save-window-excursion
+          (with-current-buffer garzone
+            (ponteggio-pontata-mark (ponteggio-what-garzone 'claude "/src/api")))
+          (ponteggio-state-set garzone (ponteggio-state-working))
+          (ponteggio-list)
+          (should (string-search "* lavora" (buffer-string)))
+          ;; It follows the state while it is shown.
+          (ponteggio-state-set garzone (ponteggio-state-gone))
+          (should (string-search "~ uscito" (buffer-string)))
+          (goto-char (point-min))
+          (ponteggio-list-go)
+          (should (eq (window-buffer) garzone)))
+      (kill-buffer garzone)
+      (when (get-buffer "*Ponteggio*") (kill-buffer "*Ponteggio*")))))
+
 (ert-deftest ponteggio-is-emacs-for-a-file ()
   "With Ponteggio on, opening a file is as in Emacs without it.
 The same windows, the same modes, the same hooks, the same keys; and the line
@@ -494,7 +513,9 @@ Once for each change, with the state before and after, in the buffer of the agen
             (should (equal (file-exists-p (expand-file-name "out-0" directory)) nil))
             (let ((default-directory temporary-file-directory))
               (ponteggio-send "echo four > out-4" (buffer-name terminal)))
-            (should (equal (funcall written "out-4") t))))
+            (should (equal (funcall written "out-4") t))
+            ;; The ones it asks among, with a prefix argument.
+            (should (equal (ponteggio-garzone--running) (list terminal)))))
       (when-let* ((buffer (get-buffer "send-tile")))
         (when-let* ((process (get-buffer-process buffer)))
           (set-process-query-on-exit-flag process nil))
@@ -597,6 +618,28 @@ Its size is taken once, as it starts: what the window does before is lost."
         (when-let* ((process (get-buffer-process buffer)))
           (set-process-query-on-exit-flag process nil))
         (kill-buffer buffer))
+      (delete-directory directory t))))
+
+(ert-deftest ponteggio-garzone-that-is-killed-is-gone ()
+  "An agent that ends without telling it is gone all the same."
+  (let* ((directory (file-name-as-directory (make-temp-file "work" t)))
+         (server-process t)
+         (server-use-tcp nil)
+         (server-socket-dir directory)
+         (ponteggio-agents
+          (list (cons 'mute (ponteggio-agent '("sleep" "60") #'ponteggio-agent-plain-launch
+                                             ponteggio-event-codec))))
+         (buffer (ponteggio-garzone-open "killed" (ponteggio-what-garzone 'mute directory))))
+    (unwind-protect
+        (progn
+          (ponteggio-state-set buffer (ponteggio-state-working))
+          (signal-process (get-buffer-process buffer) 'KILL)
+          (should (ponteggio-test--until
+                   (lambda () (equal (buffer-local-value 'ponteggio-buffer-state buffer)
+                                     (ponteggio-state-gone))))))
+      (when-let* ((process (get-buffer-process buffer)))
+        (set-process-query-on-exit-flag process nil))
+      (kill-buffer buffer)
       (delete-directory directory t))))
 
 (defun ponteggio-test--payload (event)
@@ -1896,6 +1939,12 @@ It speaks HTTP as little as a client of `url' needs."
     (should (equal (funcall always (sinopia-effect-write "/a b/c" "x")) "write"))
     (should (equal (funcall always (sinopia-effect-run '("make" "test") #'ignore)) "run make"))
     (should (equal (funcall always (sinopia-effect-live '("my prog" "x") #'ignore)) "run my prog"))
+    (should (equal (funcall always (sinopia-effect-write "/a\"b" "x")) "write"))
+    ;; A program that runs what it is told has leave for that command, not for any.
+    (should (equal (funcall always (sinopia-effect-run '("/bin/sh" "-c" "ls") #'ignore))
+                   "run /bin/sh -c ls"))
+    (should (equal (funcall always (sinopia-effect-run '("python3.13" "a.py") #'ignore))
+                   "run python3.13 a.py"))
     (should (equal (ponteggio-harness-question (sinopia-effect-run '("rm" "a b") #'ignore))
                    "run rm \"a b\""))))
 
@@ -2034,6 +2083,93 @@ It speaks HTTP as little as a client of `url' needs."
                                             (string-prefix-p "stand-in model" (process-name process)))
                                           (process-list)))
       (delete-directory folder t))))
+
+(defun ponteggio-test--with-worker (answers test)
+  "Call TEST with a worker told something, its folder and what its model heard.
+Its model gives ANSWERS: each the calls it makes, (NAME . ARGUMENTS), or a text."
+  (let* ((folder (file-name-as-directory (make-temp-file "cantiere" t)))
+         (model (ponteggio-test--model
+                 (seq-map
+                  (lambda (answer)
+                    `((choices . [((message
+                                    (role . "assistant")
+                                    (content . ,(if (stringp answer) answer ""))
+                                    ,@(and (consp answer)
+                                           `((tool_calls
+                                              . ,(vconcat
+                                                  (seq-map (pcase-lambda (`(,name . ,arguments))
+                                                             `((id . "c") (type . "function")
+                                                               (function (name . ,name)
+                                                                         (arguments . ,arguments))))
+                                                           answer)))))))])))
+                  answers)))
+         (ponteggio-agents
+          (list (cons 'qwen (ponteggio-model (format "http://127.0.0.1:%d/v1" (car model))
+                                             "qwen" ponteggio-harness-operaio))))
+         (buffer (ponteggio-sessione-start folder 'qwen)))
+    (unwind-protect
+        (progn
+          (with-current-buffer buffer (ponteggio-sessione-say "work"))
+          (funcall test buffer folder (cdr model)))
+      (when (buffer-live-p buffer) (kill-buffer buffer))
+      (seq-do #'delete-process (seq-filter (lambda (process)
+                                            (string-prefix-p "stand-in model" (process-name process)))
+                                          (process-list)))
+      (delete-directory folder t))))
+
+(defun ponteggio-test--is (buffer tag)
+  "Wait until the garzone in BUFFER is in the state TAG; nil if it never is."
+  (ponteggio-test--until
+   (lambda () (eq (car (buffer-local-value 'ponteggio-buffer-state buffer)) tag))))
+
+(ert-deftest ponteggio-harness-a-turn-outlives-a-bad-call ()
+  "Arguments that cannot be used are told to the model, and the turn goes on."
+  (ponteggio-test--with-worker
+   '((("run" . "{\"command\":\"echo \\\"ciao\"}"))
+     (("read_file" . "{\"path\":5}"))
+     (("write_file" . "{\"path\":\".\",\"content\":\"x\"}"))
+     (("write_file" . "{\"path\":\"a\\\"b\",\"content\":\"x\"}"))
+     "Done.")
+   (lambda (buffer folder heard)
+     (should (ponteggio-test--is buffer 'waiting))
+     (with-current-buffer buffer (ponteggio-sessione-yes))
+     (should (ponteggio-test--is buffer 'idle))
+     (should (file-exists-p (expand-file-name "a\"b" folder)))
+     (let ((told (seq-keep (lambda (message) (and (equal (alist-get 'role message) "tool")
+                                                  (alist-get 'content message)))
+                           (alist-get 'messages (car (last (funcall heard)))))))
+       (should (equal (length told) 4))
+       (should (string-prefix-p "run cannot be done so: " (nth 0 told)))
+       (should (string-prefix-p "read_file cannot be done so: " (nth 1 told)))
+       (should (equal (nth 2 told) "write_file cannot be done so: . cannot be written"))))))
+
+(ert-deftest ponteggio-harness-a-step-that-fails-ends-the-turn ()
+  "An answer that is not as it should be ends the turn, and it is said."
+  (ponteggio-test--with-worker
+   '((("read_file" . ((path . "a")))))
+   (lambda (buffer _folder _heard)
+     (should (ponteggio-test--is buffer 'idle))
+     (should (string-search "# it could not be done: "
+                            (with-current-buffer buffer (buffer-string)))))))
+
+(ert-deftest ponteggio-harness-a-command-ends-with-its-turn ()
+  "Stopped, or its buffer closed, a garzone leaves no command that runs.
+Also one that comes after a reading, which is over as soon as it begins."
+  (seq-do
+   (lambda (end)
+     (ponteggio-test--with-worker
+      '((("read_file" . "{\"path\":\"none\"}")
+         ("run" . "{\"command\":[\"sleep\",\"61\"]}")))
+      (lambda (buffer _folder _heard)
+        (let ((runs (lambda () (seq-find (lambda (process) (equal (process-command process)
+                                                                  '("sleep" "61")))
+                                         (process-list)))))
+          (should (ponteggio-test--is buffer 'waiting))
+          (with-current-buffer buffer (ponteggio-sessione-yes))
+          (should (funcall runs))
+          (with-current-buffer buffer (funcall end))
+          (should-not (funcall runs))))))
+   (list #'ponteggio-sessione-stop #'kill-buffer)))
 
 (ert-deftest ponteggio-harness-the-foreman-opens-tells-and-reaches ()
   "The foreman opens a worker, may tell only it, and says the goal reached."

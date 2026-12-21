@@ -416,6 +416,20 @@ it draws better than `term'.  For `ponteggio-garzone-terminal'."
   (add-hook 'pre-redisplay-functions #'ponteggio-garzone-eat-follow nil t)
   (eat-exec (current-buffer) (buffer-name) (car arguments) nil (cdr arguments)))
 
+(defun ponteggio-garzone--watch (buffer)
+  "Make the end of the program in BUFFER the end of its garzone.
+An agent tells that its session ends; one that is killed, or fails, does not."
+  (let* ((process (get-buffer-process buffer))
+         (theirs (and process (process-sentinel process)))
+         (ended (lambda ()
+                  (when (buffer-live-p buffer)
+                    (ponteggio-garzone--advance buffer (ponteggio-event-end))))))
+    (if (not process)
+        (funcall ended)
+      (set-process-sentinel process (lambda (process change)
+                                      (funcall theirs process change)
+                                      (unless (process-live-p process) (funcall ended)))))))
+
 (defun ponteggio-garzone-open (name what &optional show)
   "Open WHAT, a garzone, in a terminal named NAME, and give its buffer.
 The buffer says what it is, as `ponteggio-pontata-read' reads it.  This is
@@ -460,7 +474,8 @@ starts, to show it: the terminal is born as large as the window it is in."
         (ponteggio-pontata-mark what)))
     ;; Only an agent that tells has a state: a terminal has none, and is no garzone.
     (when codec
-      (ponteggio-state-set buffer (ponteggio-state-idle)))
+      (ponteggio-state-set buffer (ponteggio-state-idle))
+      (ponteggio-garzone--watch buffer))
     buffer))
 
 ;;;###autoload
