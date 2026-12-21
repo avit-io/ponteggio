@@ -49,6 +49,8 @@
 (declare-function term-exec "term")
 (declare-function term-char-mode "term")
 (declare-function vterm-mode "ext:vterm")
+(declare-function eat-mode "ext:eat")
+(declare-function eat-exec "ext:eat")
 (defvar vterm-shell)
 (defvar vterm-kill-buffer-on-exit)
 (declare-function project-root "project")
@@ -381,6 +383,15 @@ better than `term', and faster.  For `ponteggio-garzone-terminal'."
                           (lambda (process change)
                             (let ((vterm-kill-buffer-on-exit nil))
                               (funcall sentinel process change))))))
+
+(defun ponteggio-garzone-eat (arguments)
+  "Make the current buffer an eat terminal that runs ARGUMENTS.
+It is the terminal of the package eat, which has to be installed: all in Lisp,
+it draws better than `term'.  For `ponteggio-garzone-terminal'."
+  (unless (require 'eat nil t)
+    (user-error "The package eat is not installed"))
+  (eat-mode)
+  (eat-exec (current-buffer) (buffer-name) (car arguments) nil (cdr arguments)))
 
 (defun ponteggio-garzone-open (name what &optional show)
   "Open WHAT, a garzone, in a terminal named NAME, and give its buffer.

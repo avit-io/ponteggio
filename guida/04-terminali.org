@@ -31,7 +31,18 @@ Emacs: =C-k=, =C-a=, le frecce, =C-r= sono della shell o dell'agente.
 Restano a Emacs i tasti che cominciano con =C-c= e =C-x=, e =M-x=: per
 questo =C-c p …=, =C-x o=, =C-x b=, =C-x t …= funzionano anche lì.
 
-Con =vterm= (in Intonaco c'è):
+Con =eat= (in Intonaco c'è):
+
+| =C-c C-e=           | ferma i tasti: il terminale si legge come un buffer |
+| =C-c C-j=           | torna al programma                           |
+| =C-c C-c=           | manda =C-c= al programma: lo interrompe       |
+| =C-y=               | incolla, come se lo scrivessi                |
+| =C-c C-n= =C-c C-p= | va al prompt successivo, precedente          |
+
+In un Emacs dentro un terminale =Esc= da solo aspetta il tasto dopo, perché
+lì è anche =M-=: per fermare un programma usa =C-c C-c=.
+
+Con =vterm=:
 
 | =C-c C-t=           | entra nel /copy mode/, ed esce               |
 | =C-c C-c=           | manda =C-c= al programma: lo interrompe       |
@@ -51,12 +62,15 @@ finestra, e lo schermo si rompe. Si abbassa il minimo:
 (setopt vterm-min-window-width 20)
 #+end_src
 
-In Intonaco è già così.
-
 * Copiare
 
-Il terminale cambia di continuo, e per prenderne un pezzo lo fermi: il
-/copy mode/ fa del terminale un buffer di testo, in sola lettura.
+Il terminale cambia di continuo, e per prenderne un pezzo lo fermi.
+
+Con =eat=: =C-c C-e=, poi ti muovi, cerchi e copi con =M-w= come in ogni
+buffer; =C-c C-j= torna al programma.
+
+Con =vterm=, il /copy mode/ fa del terminale un buffer di testo, in sola
+lettura.
 
 1. =C-c C-t=: il terminale si ferma (nella riga del modo: =VTermCopy=).
 2. Ti muovi come in un file: =C-p=, =C-n=, =M-v= per risalire nello
@@ -82,7 +96,7 @@ a tmux:
 | lo zoom (=prefix z=)       | un tab con il solo buffer: =C-x t b=, poi =C-x t 0= |
 | una shell nel pane         | =C-c p t=                                           |
 | =send-keys=                | =C-c p l=                                           |
-| il copy mode               | =C-c C-t=                                           |
+| il copy mode               | =C-c C-e= con eat, =C-c C-t= con vterm              |
 | quale pane ti aspetta      | la riga, e =C-c p n=                                |
 
 Un terminale aperto da Ponteggio, se Emacs è un server, sa dov'è il suo

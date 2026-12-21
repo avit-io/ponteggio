@@ -3,14 +3,8 @@
 
 * Con Intonaco
 
-Se usi [[https://avit-io.github.io/intonaco/][Intonaco]], Ponteggio c'è già, con =vterm=: i tasti sono su
-=C-c p=, la riga è accesa, il terminale è =vterm=. Non serve altro.
-
-Intonaco ci aggiunge due scelte sue, che sono configurazione di Emacs e
-non di Ponteggio: ciò che Ponteggio mostra compare /accanto/ alla
-finestra in cui sei, non al suo posto (una regola di
-=display-buffer-alist=, capitolo 2); e un terminale può essere stretto
-quanto la sua finestra (=vterm-min-window-width=, capitolo 4).
+Se usi [[https://avit-io.github.io/intonaco/][Intonaco]], Ponteggio c'è già: i tasti sono su =C-c p=, la
+riga è accesa, il terminale è =eat=. Non serve altro.
 
 * Con Nix
 
@@ -20,10 +14,10 @@ Emacs, e Sinopia, la libreria su cui è scritto, con lui:
 #+begin_src nix
 inputs.ponteggio.url = "github:avit-io/ponteggio";
 # nixpkgs.overlays = [ ponteggio.overlays.default ];
-emacs.pkgs.withPackages (epkgs: [ epkgs.ponteggio epkgs.vterm ])
+emacs.pkgs.withPackages (epkgs: [ epkgs.ponteggio epkgs.eat ])
 #+end_src
 
-=vterm= non è obbligatorio, ma il terminale che Emacs ha da sé (=term=) è
+=eat= non è obbligatorio, ma il terminale che Emacs ha da sé (=term=) è
 lento: per lavorarci tutto il giorno conviene.
 
 * Senza Nix
@@ -37,8 +31,8 @@ Emacs 30.1 o più recente.
 (require 'ponteggio)
 (keymap-set ponteggio-mode-map "C-c p" ponteggio-command-map)
 (ponteggio-mode 1)
-(setopt ponteggio-garzone-terminal #'ponteggio-garzone-vterm)  ; se hai vterm
-(server-start)                                                 ; per i garzoni
+(setopt ponteggio-garzone-terminal #'ponteggio-garzone-eat)  ; se hai eat
+(server-start)                                               ; per i garzoni
 #+end_src
 
 I tasti stanno nella mappa del modo, non in quella globale: è questo che
@@ -94,7 +88,7 @@ rotta.
 * Provarlo senza installarlo
 
 #+begin_src sh
-nix shell --impure --expr 'let p = builtins.getFlake "github:avit-io/ponteggio"; pkgs = import p.inputs.nixpkgs { system = "x86_64-linux"; overlays = [ p.overlays.default ]; }; in pkgs.emacs-nox.pkgs.withPackages (e: [ e.ponteggio e.vterm ])' -c emacs -nw
+nix shell --impure --expr 'let p = builtins.getFlake "github:avit-io/ponteggio"; pkgs = import p.inputs.nixpkgs { system = "x86_64-linux"; overlays = [ p.overlays.default ]; }; in pkgs.emacs-nox.pkgs.withPackages (e: [ e.ponteggio e.eat ])' -c emacs -nw
 #+end_src
 
 Poi le righe qui sopra, con =M-:= o in =*scratch*=.

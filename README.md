@@ -158,10 +158,10 @@ agente, o uno di questi con altri argomenti, è un'altra voce:
       ponteggio-agents)
 ```
 
-Il terminale di default è `term`, quello che Emacs ha, e disegna piano. Con il pacchetto `vterm`:
-`(setopt ponteggio-garzone-terminal #'ponteggio-garzone-vterm)`, e `vterm-min-window-width` più
-basso di 80 se un garzone sta in finestre strette. Per un altro (`eat`) si dà una funzione come
-quella.
+Il terminale di default è `term`, quello che Emacs ha, e disegna piano. Con il pacchetto `eat`,
+tutto in Lisp: `(setopt ponteggio-garzone-terminal #'ponteggio-garzone-eat)`. Con `vterm`, che ha un
+modulo in C: `#'ponteggio-garzone-vterm`, e `vterm-min-window-width` più basso di 80 se un garzone
+sta in finestre strette. Per un altro si dà una funzione come quelle.
 
 ## Il canale testo
 

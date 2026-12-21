@@ -556,6 +556,32 @@ Its size is taken once, as it starts: what the window does before is lost."
         (kill-buffer buffer))
       (delete-directory directory t))))
 
+(ert-deftest ponteggio-garzone-opens-in-eat ()
+  "With the package eat, a garzone is an eat that stays when who works there has ended."
+  ;; eat runs what it is given with /usr/bin/env, which the sandbox of Nix has not.
+  (skip-unless (and (locate-library "eat") (file-executable-p "/usr/bin/env")))
+  (let* ((directory (file-name-as-directory (make-temp-file "work" t)))
+         (server-process nil)
+         (ponteggio-garzone-terminal #'ponteggio-garzone-eat)
+         (ponteggio-agents
+          (list (cons 'shell (ponteggio-agent '("sh" "-c" "echo 'it is \"here\"' > out; read line")
+                                              #'ponteggio-agent-plain-launch nil))))
+         (buffer (ponteggio-garzone-open "eat-tile" (ponteggio-what-garzone 'shell directory))))
+    (unwind-protect
+        (progn
+          (should (equal (buffer-local-value 'major-mode buffer) 'eat-mode))
+          (should (equal (ponteggio-test--until
+                          (lambda () (file-exists-p (expand-file-name "out" directory))))
+                         t))
+          (process-send-string (get-buffer-process buffer) "\n")
+          (should (equal (ponteggio-test--until (lambda () (not (get-buffer-process buffer)))) t))
+          (should (equal (buffer-live-p buffer) t)))
+      (when (buffer-live-p buffer)
+        (when-let* ((process (get-buffer-process buffer)))
+          (set-process-query-on-exit-flag process nil))
+        (kill-buffer buffer))
+      (delete-directory directory t))))
+
 (defun ponteggio-test--payload (event)
   "EVENT as a hook hands it over: its JSON, in base64."
   (base64-encode-string

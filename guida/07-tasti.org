@@ -45,7 +45,12 @@ Buffer, finestre e tab (capitolo 2):
 | =C-x t b=     | un buffer in un tab nuovo: lo zoom | =C-x t 0=  | chiude il tab                    |
 | =C-x t o=     | tab successivo                  | =C-x t RET=   | un tab per nome                  |
 
-Dentro un terminale vterm (capitolo 4):
+Dentro un terminale eat (capitolo 4):
+
+| =C-c C-e= | leggere e copiare, come un buffer | =C-c C-j=         | torna al programma |
+| =C-c C-c= | manda =C-c= al programma      | =C-y=                 | incolla         |
+
+Dentro un terminale vterm:
 
 | =C-c C-t= | copy mode: entra, esce        | =RET= (nel copy mode) | copia ed esce   |
 | =C-c C-c= | manda =C-c= al programma      | =C-y=                 | incolla         |
@@ -54,7 +59,7 @@ Dentro un terminale vterm (capitolo 4):
 
 | =ponteggio-agents=              | =claude=, =qwen=, =shell= | gli agenti: un nome e come si lancia; =shell= è il terminale |
 | =ponteggio-garzone-agent=       | =claude=                  | quale agente parte se non lo chiedi                     |
-| =ponteggio-garzone-terminal=    | =ponteggio-garzone-term=  | il terminale; =ponteggio-garzone-vterm= con vterm        |
+| =ponteggio-garzone-terminal=    | =ponteggio-garzone-term=  | il terminale; =ponteggio-garzone-eat=, =ponteggio-garzone-vterm= |
 | =ponteggio-garzone-environment= | niente                    | che cosa togliere o mettere nell'ambiente di un garzone |
 | =display-buffer-alist=          | di Emacs                  | dove compare un buffer, anche un garzone (capitolo 2)   |
 
