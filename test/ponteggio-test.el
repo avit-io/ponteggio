@@ -570,6 +570,7 @@ Its size is taken once, as it starts: what the window does before is lost."
     (unwind-protect
         (progn
           (should (equal (buffer-local-value 'major-mode buffer) 'eat-mode))
+          (should (equal (buffer-local-value 'nobreak-char-display buffer) nil))
           (should (equal (ponteggio-test--until
                           (lambda () (file-exists-p (expand-file-name "out" directory))))
                          t))
