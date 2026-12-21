@@ -1139,7 +1139,10 @@ Ogni passo è una PR, provata col modello vero prima del push.
    64 secondi su CPU. Ollama dà al modello 4096 token di contesto se non
    gli si dice altro (=OLLAMA_CONTEXT_LENGTH=): con un file letto non
    bastano.)
-3. L'operaio: scrivere e lanciare, con i permessi.
+3. L'operaio: scrivere e lanciare, con i permessi. (fatto: provato con
+   =qwen3.5:0.8b=, una scrittura e un comando, ognuno chiesto e permesso.
+   Un comando detto come una stringa sola si divide in parole, senza
+   shell: il modello piccolo lo dice così.)
 4. Il capocantiere: i tuoi gesti e gli obiettivi.
 5. Il revisore, dopo il worktree.
 

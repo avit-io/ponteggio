@@ -236,9 +236,18 @@ di OpenAI, quella di Ollama, llama-server, vLLM e di molti servizi:
 ```
 
 Si apre nel canale testo, `C-u C-c p S`, e il buffer, i tasti, la riga e l'elenco sono quelli di
-sempre. Oggi c'è un harness, il lettore (`ponteggio-harness-lettore`): elenca, cerca (con `rg`) e
-legge i file del cantiere, e risponde; non cambia niente, quindi non chiede mai. Un percorso fuori
-dal cantiere è un errore che torna al modello. Il prompt è corto (sotto i 600 token, contro gli
+sempre. Oggi ci sono due harness:
+
+- il lettore (`ponteggio-harness-lettore`): elenca, cerca (con `rg`) e legge i file del cantiere, e
+  risponde; non cambia niente, quindi non chiede mai;
+- l'operaio (`ponteggio-harness-operaio`): in più scrive un file, ne cambia un testo che c'è una
+  volta sola, e lancia un comando, senza shell.
+
+Ciò che cambia il mondo si riconosce dal costruttore del piano: prima di ogni scrittura e di ogni
+comando il garzone chiede (`y`, `a`, `n`), la riga dice `!`, e `C-c p n` ti ci porta. «Sempre» vale
+finché il garzone vive: per una scrittura, tutte le scritture; per un comando, quel programma
+(`make`, non ogni comando). Un no non fa niente, e il modello lo sa. Un percorso fuori dal cantiere
+è un errore che torna al modello. Il prompt è corto (sotto i 600 token, contro gli
 11.000 di Qwen Code), e se il cantiere ha `AGENTS.md` gli si aggiunge. La chiave di un servizio, se
 serve, viene da `auth-source`; su `localhost` non si cerca.
 
@@ -304,7 +313,7 @@ Senza Nix bastano le due `lisp/` nel `load-path`.
 | 4     | i permessi come effetti di Sinopia; la revisione su un worktree | disegnato |
 | –     | gli strumenti e gli obiettivi: il garzone che lavora su Ponteggio | qui, nel canale testo |
 | –     | il colpo d'occhio: la riga di tutti i garzoni, l'elenco | qui              |
-| 5     | l'harness di Ponteggio: un modello, un prompt, degli strumenti | il lettore qui; l'operaio, il capocantiere e il revisore disegnati |
+| 5     | l'harness di Ponteggio: un modello, un prompt, degli strumenti | il lettore e l'operaio qui; il capocantiere e il revisore disegnati |
 
 ## I parenti
 

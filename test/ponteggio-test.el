@@ -1795,7 +1795,7 @@ It speaks HTTP as little as a client of `url' needs."
           (should-error (ponteggio-garzone folder 'qwen) :type 'user-error)
           (setq buffer (ponteggio-sessione-start folder 'qwen))
           (should (equal (ponteggio-sessione-tells (buffer-local-value 'ponteggio-buffer-what buffer))
-                         '(ready said reply use result note done)))
+                         '(ready said reply use result note ask answered done)))
           (with-current-buffer buffer (ponteggio-sessione-say "What does README say?"))
           (should (equal (buffer-local-value 'ponteggio-buffer-state buffer)
                          (ponteggio-state-working)))
@@ -1845,6 +1845,151 @@ It speaks HTTP as little as a client of `url' needs."
           (should-error (ponteggio-sessione-stop) :type 'user-error))
       (kill-buffer buffer)
       (delete-process mute)
+      (delete-directory folder t))))
+
+(ert-deftest ponteggio-harness-always-is-for-every-write-or-one-program ()
+  (let ((always (lambda (effect)
+                  (ponteggio-harness-always-of (ponteggio-harness-question effect)))))
+    (should (equal (funcall always (sinopia-effect-write "/a b/c" "x")) "write"))
+    (should (equal (funcall always (sinopia-effect-run '("make" "test") #'ignore)) "run make"))
+    (should (equal (funcall always (sinopia-effect-live '("my prog" "x") #'ignore)) "run my prog"))
+    (should (equal (ponteggio-harness-question (sinopia-effect-run '("rm" "a b") #'ignore))
+                   "run rm \"a b\""))))
+
+(ert-deftest ponteggio-harness-asks-before-each-change ()
+  "Laws of the guard: what changes nothing passes; each change waits for a yes."
+  (let* ((show (lambda (read) (list (sinopia-effect-out (format "%S" read)))))
+         (reading (list (sinopia-effect-read "f" show) (sinopia-effect-ask '("ls") show)
+                        (sinopia-effect-out "x")))
+         (changing (list (sinopia-effect-write "a" "1")
+                         (sinopia-effect-read "a" (lambda (_) (list (sinopia-effect-write "b" "2"))))
+                         (sinopia-effect-run '("make") show)))
+         (world (lambda (&rest person)
+                  (list :files '(("f" . "F")) :commands '((("ls") . (ok "f\n")) (("make") . (ok "")))
+                        :person person))))
+    ;; Nothing asked of what changes nothing.
+    (should (equal (sinopia-effect-denote (ponteggio-harness-guard reading nil) (funcall world))
+                   (sinopia-effect-denote reading (funcall world))))
+    ;; Yes to all: what the plan does; no to all: no file, no command, and the model is told.
+    (should (equal (nth 3 (sinopia-effect-denote (ponteggio-harness-guard changing nil)
+                                                 (funcall world "y" "y" "y")))
+                   (nth 3 (sinopia-effect-denote changing (funcall world)))))
+    (pcase-let ((`(,out ,err ,_ ,files)
+                 (sinopia-effect-denote (ponteggio-harness-guard changing nil)
+                                        (funcall world "n" "n" "n"))))
+      (should (equal files '(("f" . "F"))))
+      ;; The write inside what the reading goes on with is asked too.
+      (should (equal err "write a\nwrite b\nrun make\n"))
+      (should (equal out (concat "The user said no to: write a\nThe user said no to: write b\n"
+                                 "The user said no to: run make\n"))))
+    ;; Always to a write: the writes that follow are not asked; a program still is.
+    (should (equal (nth 1 (sinopia-effect-denote
+                           (ponteggio-harness-guard (list (sinopia-effect-write "a" "1")
+                                                          (sinopia-effect-write "b" "2")
+                                                          (sinopia-effect-run '("make") show))
+                                                    nil)
+                           (funcall world "a" "y")))
+                   "write a\nrun make\n"))
+    (should (equal (nth 1 (sinopia-effect-denote (ponteggio-harness-guard changing '("write" "run make"))
+                                                 (funcall world)))
+                   ""))))
+
+(ert-deftest ponteggio-harness-edits-a-text-that-is-there-once ()
+  (should (equal (ponteggio-harness-edit "a b a" "b" "c") (sinopia-ok "a c a")))
+  (should (eq (car (ponteggio-harness-edit "a b a" "a" "c")) 'err))
+  (should (eq (car (ponteggio-harness-edit "a b a" "z" "c")) 'err))
+  (should (eq (car (ponteggio-harness-edit "a b a" "" "c")) 'err)))
+
+(ert-deftest ponteggio-harness-the-worker-writes-edits-and-runs ()
+  (let* ((folder (file-name-as-directory (make-temp-file "cantiere" t)))
+         (plan (lambda (name arguments)
+                 (pcase-let ((`(ok ,plan) (ponteggio-harness-plan ponteggio-harness-operaio
+                                                                  (list "c" name arguments) folder)))
+                   plan)))
+         (file (lambda (name) (expand-file-name name (file-truename folder)))))
+    (unwind-protect
+        (progn
+          (should (equal (sinopia-effect-denote
+                          (ponteggio-harness-guard
+                           (funcall plan "write_file" "{\"path\":\"a\",\"content\":\"uno\"}") nil)
+                          (list :commands (list (cons (list "test" "-d" (file-name-directory (funcall file "a")))
+                                                      '(ok "")))
+                                :person '("y")))
+                         (list "Written a." (format "write %s\n" (funcall file "a")) 0
+                               (list (cons (funcall file "a") "uno")))))
+          ;; A folder that is not there is made, and that is asked too.
+          (should (equal (nth 1 (sinopia-effect-denote
+                                 (ponteggio-harness-guard
+                                  (funcall plan "write_file" "{\"path\":\"d/a\",\"content\":\"\"}") nil)
+                                 (list :commands (list (cons (list "mkdir" "-p" (funcall file "d/"))
+                                                             '(ok "")))
+                                       :person '("y" "y"))))
+                         (format "run mkdir -p %s\nwrite %s\n" (funcall file "d/") (funcall file "d/a"))))
+          (should (equal (nth 3 (sinopia-effect-denote
+                                 (ponteggio-harness-guard
+                                  (funcall plan "edit_file" "{\"path\":\"a\",\"old\":\"n\",\"new\":\"N\"}")
+                                  '("write"))
+                                 (list :files (list (cons (funcall file "a") "uno")))))
+                         (list (cons (funcall file "a") "uNo"))))
+          (should (equal (car (sinopia-effect-denote
+                               (funcall plan "run" "{\"command\":[\"make\",\"test\"]}")
+                               '(:commands ((("make" "test") . (ok "fine\n"))))))
+                         "fine\n"))
+          ;; One string is split into words, without a shell.
+          (should (equal (car (sinopia-effect-denote
+                               (funcall plan "run" "{\"command\":\"echo \\\"a b\\\" $HOME\"}")
+                               '(:commands ((("echo" "a b" "$HOME") . (ok "a b $HOME\n"))))))
+                         "a b $HOME\n"))
+          (should (eq (car (ponteggio-harness-plan ponteggio-harness-operaio
+                                                   '("c" "run" "{\"command\":[1]}") folder))
+                      'err))
+          (should (eq (car (ponteggio-harness-plan ponteggio-harness-lettore
+                                                   '("c" "run" "{\"command\":[\"make\"]}") folder))
+                      'err)))
+      (delete-directory folder t))))
+
+(ert-deftest ponteggio-harness-a-turn-asks-and-is-answered ()
+  "The model writes and runs: the first is allowed, the second denied, and it is told."
+  (let* ((folder (file-name-as-directory (make-temp-file "cantiere" t)))
+         (calls (lambda (id name arguments)
+                  `((choices . [((message (role . "assistant") (content . "")
+                                          (tool_calls . [((id . ,id) (type . "function")
+                                                          (function (name . ,name)
+                                                                    (arguments . ,arguments)))])))]))))
+         (model (ponteggio-test--model
+                 (list (funcall calls "c1" "write_file" "{\"path\":\"a.txt\",\"content\":\"ciao\"}")
+                       (funcall calls "c2" "run" "{\"command\":[\"rm\",\"a.txt\"]}")
+                       '((choices . [((message (role . "assistant") (content . "Done.")))])))))
+         (ponteggio-agents
+          (list (cons 'qwen (ponteggio-model (format "http://127.0.0.1:%d/v1" (car model))
+                                             "qwen" ponteggio-harness-operaio))))
+         (buffer (ponteggio-sessione-start folder 'qwen))
+         (state (lambda () (buffer-local-value 'ponteggio-buffer-state buffer))))
+    (unwind-protect
+        (with-current-buffer buffer
+          (ponteggio-sessione-say "write a.txt, then remove it")
+          (should (ponteggio-test--until (lambda () (eq (car (funcall state)) 'waiting))))
+          (should (string-prefix-p "write " (cadr (funcall state))))
+          (should-not (file-exists-p (expand-file-name "a.txt" folder)))
+          (ponteggio-sessione-yes)
+          (should (ponteggio-test--until
+                   (lambda () (and (eq (car (funcall state)) 'waiting)
+                                   (string-prefix-p "run rm" (cadr (funcall state)))))))
+          (should (equal (with-temp-buffer (insert-file-contents (expand-file-name "a.txt" folder))
+                                           (buffer-string))
+                         "ciao"))
+          (ponteggio-sessione-no)
+          (should (ponteggio-test--until (lambda () (equal (funcall state) (ponteggio-state-idle)))))
+          (should (file-exists-p (expand-file-name "a.txt" folder)))
+          (should (string-search "Done." (buffer-string)))
+          (should (string-search "? run rm a.txt asks leave: y, a for always, or n" (buffer-string)))
+          (should (equal (alist-get 'content (car (last (alist-get 'messages
+                                                                    (car (last (funcall (cdr model))))))))
+                         "The user said no to: run rm a.txt\n")))
+      (kill-buffer buffer)
+      (seq-do #'delete-process (seq-filter (lambda (process)
+                                            (string-prefix-p "stand-in model" (process-name process)))
+                                          (process-list)))
       (delete-directory folder t))))
 
 (provide 'ponteggio-test)
