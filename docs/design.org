@@ -78,7 +78,19 @@ cose di sé:*
    (=ponteggio-state-functions=).
 
 *Il resto è Emacs.* I file, le finestre, i tab non sono nel modello: un
-file non ha spazio, e vive dove Emacs lo mette. Il collegamento con un
+file non ha spazio, e vive dove Emacs lo mette. Un tab è uno /spazio di
+lavoro/, tuo: ci tieni garzoni di più cantieri, e lo stesso cantiere
+può stare in più tab. Che un garzone resti nel tab da cui l'hai aperto
+è come lavori, non un fatto del garzone.
+
+*Il nome di un garzone è il nome del suo buffer*, e dice che cosa fa:
+=fattura=, =review-pr-12=. Il cantiere dice dove, il nome che cosa: sono
+due fatti diversi, e non si ricavano l'uno dall'altro. Quando parte
+si chiama come oggi, l'agente e il cantiere (=claude: api=); il nome
+dell'attività glielo dai dopo, quando la sai, con =C-x x r=, come a
+ogni buffer. Aprire non chiede niente di più: nei casi semplici il nome
+non serve, e non deve rallentare. Gli hook trovano il garzone col suo
+token, e il rilancio tiene il nome: rinominarlo non rompe niente. Il collegamento con un
 agente è solo la cartella: l'agente cambia i file della sua, e tu li
 apri come sempre.
 
@@ -121,16 +133,17 @@ apre finestre e non tocca tab per mostrarlo.
 
 *** La riga
 
-Una riga di testo che dice sempre come stanno tutti gli agenti,
-raggruppati per spazio:
+Una riga di testo che dice sempre come stanno tutti i garzoni, ognuno
+col suo nome:
 
 #+begin_example
-api: claude* qwen!  ·  web: claude~
+fattura*  review-pr-12!  claude: api~
 #+end_example
 
-- ogni spazio ha il suo nome (l'ultima parte della cartella) e i suoi
-  agenti, nell'ordine in cui li hai visti l'ultima volta;
-- ogni agente ha il nome del suo agente e il segno del suo stato: =*=
+- ogni garzone ha il suo nome, quello del suo buffer, nell'ordine in
+  cui li hai visti l'ultima volta. Il cantiere non c'è: la riga dice
+  che cosa ti aspetta, non dove; il cantiere è una colonna dell'elenco;
+- ogni garzone ha il segno del suo stato: =*=
   lavora, =!= ti aspetta, =~= se n'è andato, niente se è fermo;
 - chi ti aspetta ha la faccia dell'attesa (=ponteggio-waiting=), così
   si vede anche in una riga lunga;
@@ -389,8 +402,17 @@ Il codice di oggi non è ancora questo. Per arrivarci:
 - *L'elenco.* (fatto) =*Ponteggio*=, in =tabulated-list-mode=, con
   =C-c p e=. «Chiede» è ciò che lo stato dice: nel canale terminale il
   nome dello strumento, nel canale testo il titolo della richiesta.
-- *La riga in alto, in intonaco.* (da fare, fuori da Ponteggio)
+- *La riga in alto, in intonaco.* (fatto, fuori da Ponteggio)
   =tab-bar-format-global= nella barra dei tab.
+- *La riga per nome.* (da fare) La riga dice i garzoni col nome del loro
+  buffer, senza raggrupparli per cantiere; un garzone rinominato con
+  =C-x x r= si vede col nome nuovo. Il capocantiere, quando apre un
+  garzone con =open_agent=, può dargli il nome dell'attività che gli
+  affida.
+- *Cantiere, nel codice.* (da fare) =ponteggio-buffer-space=,
+  =ponteggio-space-of= e =ponteggio-space-name= diventano del cantiere,
+  e «spazio» esce anche da qui: resta, in intonaco, lo spazio di lavoro,
+  il tab.
 
 Ogni punto è un cambiamento a sé, con le sue leggi, e si fa uno alla
 volta: un commit per punto, così si vede quale crea attrito. E per ognuno vale la prova di sempre: chi usa Emacs in
@@ -406,13 +428,13 @@ parole vengono dal cantiere, come il nome di Ponteggio.
 |------------------+---------------------------------------------------------------------------------------------+---------------------------------|
 | *agente*         | un programma che sa lavorare da sé, ciò che si installa; o un modello con un harness di Ponteggio | Claude Code, Qwen Code; Qwen 3.5 lettore |
 | *harness*        | ciò che fa di un modello un agente: un prompt e degli strumenti. Di Claude Code e Qwen Code è il loro; di Ponteggio è un valore, nella voce dell'agente | lettore, operaio, capocantiere |
-| *garzone*        | un agente al lavoro: aperto da te, in un cantiere, nel suo buffer. È l'unità di Ponteggio: tutto il resto parla di garzoni | il Claude che lavora su =api= |
+| *garzone*        | un agente al lavoro: aperto da te, in un cantiere, nel suo buffer. È l'unità di Ponteggio: tutto il resto parla di garzoni. Il suo nome è quello del buffer, e dice che cosa fa | =fattura=, il Claude che lavora su =api= |
 | *cantiere*       | la cartella in cui un garzone lavora; si fissa quando parte, e non cambia                   | =api=, =api/src=                |
 | *canale*         | come parli con un garzone: /terminale/, con l'interfaccia dell'agente, o /testo/, in un buffer di Emacs, via ACP o, per un agente con un harness di Ponteggio, dal suo ciclo. È del garzone, non un tipo di garzone | lo stesso Claude, nell'uno o nell'altro |
 | *stato*          | come sta un garzone: /fermo/, /lavora/, /ti aspetta/, /uscito/                              | niente, =*=, =!=, =~=           |
 | *attesa*         | un garzone che ti aspetta, e che cosa chiede                                                | «Bash: make test»               |
 | *conversazione*  | ciò che il garzone ricorda, e che riprende quando riparte                                   |                                 |
-| *riga*           | il colpo d'occhio sempre visibile: i garzoni, per cantiere, ognuno col suo stato            | =api: claude* qwen!=            |
+| *riga*           | il colpo d'occhio sempre visibile: i garzoni, ognuno col suo nome e il suo stato            | =fattura* review-pr-12!=        |
 | *elenco*         | il colpo d'occhio intero, quando lo chiedi: un buffer, un garzone per riga                  | =*Ponteggio*=                   |
 | *terminale*      | una shell in un cantiere. Non è un garzone: niente stato, niente riga, niente elenco         | =C-c p t=                       |
 
