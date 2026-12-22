@@ -294,6 +294,15 @@ Once for each change, with the state before and after, in the buffer of the agen
       (ponteggio-mode -1)
       (setq global-mode-string before))))
 
+(ert-deftest ponteggio-line-leaves-room-for-what-is-after-it ()
+  "Beside the clock it is « ! 1 08:47 », and not « ! 108:47 »; when it is empty it takes no room."
+  (let ((say (lambda () (eval (cadr ponteggio--line) t))))
+    (should (equal (funcall say) ""))
+    (with-temp-buffer
+      (ponteggio-pontata-mark (ponteggio-what-garzone 'claude "/w/"))
+      (ponteggio-state-set (current-buffer) '(waiting "Bash"))
+      (should (equal (funcall say) "! 1 ")))))
+
 ;;;; The garzone: events, and the state after them
 
 (seq-do #'sinopia-law-ert (sinopia-codec-laws ponteggio-event-codec))
