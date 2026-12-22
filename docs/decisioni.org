@@ -345,3 +345,14 @@ non si fa una PR per tradurre.
 sa già chiedere un buffer: =read-buffer=, come =C-x b=, propone l'ultimo
 visto che non si vede e rispetta il completamento che hai scelto. Il
 giudice della legge è Emacs stesso, con =other-buffer=.
+
+** Le skill stanno in git, e da fuori le porta Taccuino (2026-12-22)
+
+Il metodo, scritto per un agente, è una skill. =law-first=, l'ordine di una
+modifica, è di Sinopia, perché è di chi scrive leggi; =ponteggio-step=, dove
+si scrive che cosa, è di qui. La prima si prende col flake e si committa:
+un link allo store sarebbe fuori dal cantiere, e un lettore non lo potrebbe
+leggere.
+
+=AGENTS.md= dice le due skill col loro percorso, perché il lettore non le
+trova da sé: =rg --files= salta le cartelle nascoste.

@@ -55,7 +55,8 @@
           "nixpkgs"
         ],
         "ocra": "ocra",
-        "sinopia": "sinopia"
+        "sinopia": "sinopia",
+        "taccuino": "taccuino"
       }
     },
     "sinopia": {
@@ -64,16 +65,31 @@
         "ocra": "ocra_2"
       },
       "locked": {
-        "lastModified": 1797927728,
-        "narHash": "sha256-IlKKDQbSA3pg5bNdZVy1a0eg2JwhEEwXcd1m7pVq+hc=",
+        "lastModified": 1797930239,
+        "narHash": "sha256-slSLLPCfCDqwLGa+YhOYDrNKAm5zg/8/bpMD8BA8Nyk=",
         "owner": "avit-io",
         "repo": "sinopia",
-        "rev": "9c276f50b236e92313a4a2aecca45db36127b155",
+        "rev": "c1339c961f5a8192888e84c7a183e02832be9cdc",
         "type": "github"
       },
       "original": {
         "owner": "avit-io",
         "repo": "sinopia",
+        "type": "github"
+      }
+    },
+    "taccuino": {
+      "locked": {
+        "lastModified": 1797930181,
+        "narHash": "sha256-Koo4zItrt19YWDcYeJ+rOIbFDJTYoSfphG2qXjPzyPU=",
+        "owner": "avit-io",
+        "repo": "taccuino",
+        "rev": "7db8e6efc31289ad99df4ff42e98fc0f5c37a2fe",
+        "type": "github"
+      },
+      "original": {
+        "owner": "avit-io",
+        "repo": "taccuino",
         "type": "github"
       }
     }
