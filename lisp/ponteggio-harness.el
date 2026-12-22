@@ -789,7 +789,7 @@ a turn stopped in between leaves no call without its answer."
 (defun ponteggio-harness--ask (buffer turn then)
   "Ask the user, in BUFFER, what the plan of TURN said last; THEN takes the answer.
 The question is a request like those of an agent: the garzone waits, the line
-says so, and y, a or n answer it."
+says so, and one answers it as any other."
   (when (ponteggio-harness--ours buffer turn)
     (let ((id (format "ask-%x" (random most-positive-fixnum)))
           (question (buffer-local-value 'ponteggio-harness-said buffer)))
