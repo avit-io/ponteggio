@@ -198,7 +198,7 @@ Out of git there is none, and it is said."
          (save-window-excursion
            (unwind-protect
                (progn
-                 (ponteggio-worktree top "pdf")
+                 (ponteggio-worktree-garzone top "pdf")
                  (should (equal (buffer-name (window-buffer)) "pdf"))
                  (should (equal (cddr (buffer-local-value 'ponteggio-buffer-what (window-buffer)))
                                 (list 'quiet top '(terminal)
@@ -206,7 +206,7 @@ Out of git there is none, and it is said."
                  (should (string-search "2 files" said)))
              (when (get-buffer "pdf") (kill-buffer "pdf")))
            (let ((out (file-name-as-directory (make-temp-file "nogit" t))))
-             (should-error (ponteggio-worktree out "pdf") :type 'user-error)
+             (should-error (ponteggio-worktree-garzone out "pdf") :type 'user-error)
              (delete-directory out))))))))
 
 (provide 'ponteggio-worktree-test)

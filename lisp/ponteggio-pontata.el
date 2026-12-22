@@ -555,7 +555,7 @@ order, is what one has chosen for C-x b."
 Interactively it asks which, as \\[switch-to-buffer] does, of the agents alone."
   (interactive
    (list (progn (unless (ponteggio-snapshot-all (ponteggio-snapshot-read))
-                  (user-error "No agent: C-c p g opens one"))
+                  (user-error (substitute-command-keys "No agent: \\[ponteggio-garzone] opens one")))
                 (ponteggio-show--read))))
   (ponteggio-go (or (get-buffer buffer) (user-error "No agent is named %s" buffer))))
 
@@ -720,6 +720,11 @@ For `ponteggio-state-functions', `ponteggio-known-functions' and
   (remove-hook 'ponteggio-state-functions #'ponteggio-list-follow)
   (remove-hook 'ponteggio-known-functions #'ponteggio-list-follow)
   (remove-hook 'buffer-list-update-hook #'ponteggio-list-follow))
+
+(defun ponteggio-list-space ()
+  "The space one is in on the list, on its title or on one of its garzoni, or nil."
+  (or (get-text-property (pos-bol) 'ponteggio-space)
+      (ponteggio-list--space-of (ponteggio-list--at))))
 
 (defun ponteggio-list-garzone ()
   "The buffer of the garzone one is on in the list, or an error that says why none."

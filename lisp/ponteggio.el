@@ -22,7 +22,7 @@
 ;; - `ponteggio-acts': what one does to a garzone from the list
 ;;
 ;; The commands are `ponteggio-garzone' to open an agent in a terminal, `ponteggio-sessione'
-;; to open it in a session, `ponteggio-worktree' on a worktree of its own, `ponteggio-terminal' for a shell, `ponteggio-show' to go to an
+;; to open it in a session, `ponteggio-worktree-garzone' on a worktree of its own, `ponteggio-terminal' for a shell, `ponteggio-show' to go to an
 ;; agent, and `ponteggio-next' to the one that waits.  `ponteggio-command-map' has them, to
 ;; bind to a prefix, and `ponteggio-mode' shows in the mode line who waits and who works.
 ;; Ponteggio makes buffers and says which, never where: the windows are Emacs's.  A space is the

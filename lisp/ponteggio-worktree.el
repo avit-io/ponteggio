@@ -5,7 +5,7 @@
 ;;; Commentary:
 ;; A worktree is another directory of the same repository.  A garzone that works in one does not
 ;; touch yours: you give it a work, look at it, and keep it or throw it away.  One says so when
-;; one opens it, with `ponteggio-worktree', and the others are opened as always.
+;; one opens it, with `ponteggio-worktree-map', and the others are opened as always.
 ;;
 ;; Ponteggio asks for git, and not for a way to use it: it knows no main branch, and speaks to
 ;; no other computer.  A worktree begins from the last commit of your directory, whatever branch
@@ -20,8 +20,6 @@
 (require 'ponteggio-pontata)
 (require 'ponteggio-garzone)
 (require 'ponteggio-sessione)
-
-(declare-function project-root "project")
 
 ;;;; Git
 
@@ -132,20 +130,6 @@ If OPEN fails, or is quit, the worktree goes."
 
 ;;;; The command
 
-(defun ponteggio-ask-channel (agent where)
-  "Ask how to speak to AGENT, to be opened: the channel, a `ponteggio-channel'.
-WHERE says where, in words.  If it can be spoken to in one way only, it is that."
-  (pcase (alist-get agent ponteggio-agents)
-    ('nil (user-error "No agent named %s in `ponteggio-agents'" agent))
-    (`(agent ,_ ,launch ,_ ,text)
-     (cond ((not text) (ponteggio-channel-terminal))
-           ((not launch) (ponteggio-channel-text nil))
-           (t (pcase (read-multiple-choice (format "A %s in %s" agent where)
-                                           '((?t "terminal" "The agent in its terminal")
-                                             (?x "text" "The agent in a buffer of Emacs")))
-                (`(?t . ,_) (ponteggio-channel-terminal))
-                (_ (ponteggio-channel-text nil))))))))
-
 (defun ponteggio-worktree--read-name (space agent)
   "Ask for the name of a work of AGENT in SPACE; a free one is proposed."
   (pcase (ponteggio-worktree--top space)
@@ -154,32 +138,11 @@ WHERE says where, in words.  If it can be spoken to in one way only, it is that.
      (let ((free (ponteggio-worktree-name agent (ponteggio-worktree--taken top))))
        (string-trim (read-string (format-prompt "Name of the work" free) nil nil free))))))
 
-(defun ponteggio-worktree--space-here ()
-  "The space one means here: that of who works in this worktree, or the project."
-  (or (seq-some (pcase-lambda (`((garzone ,_ ,_ ,space ,_ ,worktree) . ,_))
-                  (and worktree (string-prefix-p worktree (expand-file-name default-directory)) space))
-                (ponteggio-snapshot-all (ponteggio-snapshot-read)))
-      (and-let* ((project (project-current))) (project-root project))))
-
-;;;###autoload
-(defun ponteggio-worktree (directory name &optional agent)
-  "Open a garzone for DIRECTORY on a worktree of its own, NAME, and go to it.
-Its files are those of the last commit, and yours are not touched.  NAME is
-that of the work: of the directory, of its branch and of the garzone.  AGENT is
-a name of `ponteggio-agents', and `ponteggio-garzone-agent' when it is not said.
-Interactively it asks where, and proposes the project one is in, and then the
-name; with a prefix argument it asks which agent too."
-  (interactive
-   (let* ((directory (read-directory-name "On a worktree of: " (ponteggio-worktree--space-here)))
-          (agent (and current-prefix-arg
-                      (intern (completing-read "Agent: " (seq-map #'car ponteggio-agents) nil t)))))
-     (list directory
-           (ponteggio-worktree--read-name directory (or agent ponteggio-garzone-agent))
-           agent)))
-  (let* ((space (file-name-as-directory (expand-file-name directory)))
-         (agent (or agent ponteggio-garzone-agent))
-         ;; Asked before anything is made.
-         (channel (ponteggio-ask-channel agent (format "%s, on a worktree" (ponteggio-space-name space)))))
+(defun ponteggio-worktree-open (directory name agent channel)
+  "Open a garzone of AGENT for DIRECTORY on a worktree of its own, NAME; go to it.
+CHANNEL is how one speaks to it.  Its files are those of the last commit, and
+yours are not touched; how many you have changed since is said."
+  (let ((space (file-name-as-directory (expand-file-name directory))))
     (ponteggio-worktree-with
      space name
      (lambda (folder)
@@ -197,7 +160,37 @@ name; with a prefix argument it asks which agent too."
                  (1 ": 1 file you have changed is not in it")
                  (_ (format ": %d files you have changed are not in it" mine)))))))
 
-(keymap-set ponteggio-command-map "w" #'ponteggio-worktree)
+(defun ponteggio-worktree--read ()
+  "Ask what one asks to open a garzone, and the name of its work: a list."
+  (let ((directory (ponteggio-read-directory))
+        (agent (ponteggio-read-agent)))
+    (list directory (ponteggio-worktree--read-name directory agent) agent)))
+
+;;;###autoload
+(defun ponteggio-worktree-garzone (directory name &optional agent)
+  "As `ponteggio-garzone' in DIRECTORY, but on a worktree of its own, NAME.
+NAME is that of the work: of the worktree, of its branch and of the garzone.
+AGENT is a name of `ponteggio-agents'.  Interactively it asks what
+`ponteggio-garzone' does, and the name: a free one is proposed."
+  (interactive (ponteggio-worktree--read))
+  (ponteggio-worktree-open directory name (or agent ponteggio-garzone-agent)
+                           (ponteggio-channel-terminal)))
+
+;;;###autoload
+(defun ponteggio-worktree-sessione (directory name &optional agent)
+  "As `ponteggio-sessione' in DIRECTORY, but on a worktree of its own, NAME.
+NAME and AGENT are as in `ponteggio-worktree-garzone'."
+  (interactive (ponteggio-worktree--read))
+  (ponteggio-worktree-open directory name (or agent ponteggio-garzone-agent)
+                           (ponteggio-channel-text nil)))
+
+(defvar-keymap ponteggio-worktree-map
+  :doc "The commands that open a garzone, on a worktree of its own: the same letters.
+It is a prefix, as \\`C-x 4' is for another window and \\`C-x t' for another tab."
+  "g" #'ponteggio-worktree-garzone
+  "S" #'ponteggio-worktree-sessione)
+
+(keymap-set ponteggio-command-map "w" ponteggio-worktree-map)
 
 (provide 'ponteggio-worktree)
 ;;; ponteggio-worktree.el ends here

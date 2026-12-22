@@ -114,6 +114,17 @@ Ora si raccoglie in un punto solo, dagli eventi, per ogni canale.
 - /Da chiuso non si nasconde, non si scrive./ Niente testo invisibile, e il
   cursore non può finirci dentro.
 
+** Che cosa si apre lo dice il comando (2026-12-22)
+
+=+= e =w= chiedevano con un menu di un tasto: terminale o testo? Non è un gesto
+di Emacs. =RET= non accettava niente, e =C-c p g= e =C-c p S= dicevano già la
+stessa cosa. In Emacs la variante è un altro comando, e «lo stesso, altrove» è
+un prefisso: =C-x 4=, =C-x 5=, =C-x t=. Il worktree è un altrove: =C-c p w g= e
+=C-c p w S=.
+
+Un menu di un tasto resta dove Emacs lo usa: per rispondere a una domanda, non
+per scegliere un'opzione.
+
 ** La domanda è un buffer (2026-12-22)
 
 Per rispondere dall'elenco si poteva chiedere in fondo allo schermo, =y=, =a=

@@ -252,30 +252,75 @@ that waits, which would take it for the answer; nor to one in text in its turn."
                       '(idle working waiting gone)))
             '(text terminal))))
 
-(ert-deftest ponteggio-acts-open-another-in-the-space ()
-  "+ opens a garzone where one is in the list: on a row, on a title; and asks how, if it can."
+(defun ponteggio-work-test--asked (command prefix)
+  "What COMMAND asks one, with PREFIX or not, and what it opens: (PROMPTS WHAT).
+One accepts what is proposed; and a menu of keys, which proposes nothing, is an error."
+  (let* ((asked nil)
+         (say (lambda (prompt given) (push prompt asked) given)))
+    (cl-letf (((symbol-function 'read-directory-name)
+               (lambda (prompt &optional directory &rest _) (funcall say prompt directory)))
+              ((symbol-function 'completing-read)
+               (lambda (prompt _names _p _r _i _h &optional default &rest _) (funcall say prompt default)))
+              ((symbol-function 'read-string)
+               (lambda (prompt _i _h &optional default &rest _) (funcall say prompt default)))
+              ((symbol-function 'read-multiple-choice) (lambda (&rest _) (ert-fail "A menu")))
+              ((symbol-function 'ponteggio-worktree-with)
+               (lambda (_space name open) (funcall open (format "/w/api.ponteggio/%s/" name)))))
+      (let ((current-prefix-arg (and prefix '(4))))
+        (call-interactively command))
+      (list (reverse asked) (cddr (buffer-local-value 'ponteggio-buffer-what (window-buffer)))))))
+
+(ert-deftest ponteggio-openings-ask-the-same ()
+  "The four commands that open a garzone ask where, and those of a worktree the name too.
+A prefix argument asks which agent, in each.  On the list the space at point is proposed,
+and + takes it, without asking."
   (ponteggio-snapshot-test--with-list
    (lambda ()
-     (let* ((ids (seq-reduce #'ponteggio-garzone-test--step
-                             '((open 0 testo "/w/api/") (open 0 testo "/w/web/")) nil))
-            (asked nil)
-            (opened (lambda (on key)
-                      (ponteggio-snapshot-test--on on)
-                      (cl-letf (((symbol-function 'read-multiple-choice)
-                                 (lambda (prompt choices &rest _)
-                                   (push prompt asked)
-                                   (assq key choices))))
-                        (ponteggio-work-test--press "+"))
-                      (prog1 (cddr (buffer-local-value 'ponteggio-buffer-what (window-buffer)))
-                        (set-window-buffer nil "*Ponteggio*"))))
-            (ponteggio-garzone-agent 'quiet))
-       (should (equal (funcall opened (car ids) ?t) '(quiet "/w/api/" (terminal) nil)))
-       (should (equal (funcall opened "/w/web/" ?x) '(quiet "/w/web/" (text "s-1") nil)))
-       (should (equal (seq-uniq asked) '("A quiet in web" "A quiet in api")))
-       ;; One that has no terminal is asked nothing.
-       (let ((ponteggio-agents (list (cons 'quiet (ponteggio-agent nil nil nil '(quiet))))))
-         (should (equal (funcall opened (car ids) ?t) '(quiet "/w/api/" (text "s-1") nil))))
-       (should (equal (length asked) 2))))))
+     (seq-reduce #'ponteggio-garzone-test--step
+                 '((open 0 testo "/w/api/") (open 0 testo "/w/web/")) nil)
+     (cl-letf (((symbol-function 'ponteggio-worktree--top) (lambda (_) '(ok "/w/api/")))
+               ((symbol-function 'ponteggio-worktree--taken) #'ignore)
+               ((symbol-function 'ponteggio-worktree--ask) #'ignore))
+       (let ((ponteggio-garzone-agent 'quiet)
+             (where "Garzone in: ") (agent "Agent (default quiet): ")
+             (name "Name of the work (default quiet-1): ")
+             (there "/w/api.ponteggio/quiet-1/"))
+         (seq-do
+          (pcase-lambda (`(,key ,prompts ,what))
+            (seq-do
+             (lambda (prefix)
+               (ponteggio-snapshot-test--on "/w/api/")
+               (select-window (get-buffer-window "*Ponteggio*"))
+               (let ((command (or (keymap-lookup ponteggio-command-map key)
+                                  (key-binding (kbd key)))))
+                 (should (equal (ponteggio-work-test--asked command prefix)
+                                (list (if prefix
+                                          (append (seq-intersection prompts (list where)) (list agent)
+                                                  (seq-intersection prompts (list name)))
+                                        prompts)
+                                      what))))
+               (set-window-buffer nil "*Ponteggio*"))
+             '(nil t)))
+          `(("+" () (quiet "/w/api/" (terminal) nil))
+            ("S" (,where) (quiet "/w/api/" (text "s-1") nil))
+            ("w g" (,where ,name) (quiet "/w/api/" (terminal) ,there))
+            ("w S" (,where ,name) (quiet "/w/api/" (text "s-1") ,there)))))
+       ;; Under the prefix they are the same commands as in the list.
+       (seq-do (lambda (key)
+                 (should (eq (keymap-lookup ponteggio-command-map key)
+                             (keymap-lookup ponteggio-list-mode-map key))))
+               '("w g" "w S"))))))
+
+(ert-deftest ponteggio-acts-open-one-that-has-no-terminal ()
+  "+ opens in text who can be spoken to in no other way."
+  (ponteggio-snapshot-test--with-list
+   (lambda ()
+     (ponteggio-garzone-test--step nil '(open 0 testo "/w/api/"))
+     (let ((ponteggio-garzone-agent 'quiet)
+           (ponteggio-agents (list (cons 'quiet (ponteggio-agent nil nil nil '(quiet))))))
+       (ponteggio-snapshot-test--on "/w/api/")
+       (should (equal (ponteggio-work-test--press "+") 'done))
+       (should (equal (nth 4 (buffer-local-value 'ponteggio-buffer-what (window-buffer))) '(text "s-1")))))))
 
 (ert-deftest ponteggio-acts-show-the-whole-question ()
   "r shows all that the tool is given, and not only what counts most."

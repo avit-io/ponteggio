@@ -249,18 +249,18 @@ garzone su cui era, e ciò che hai chiuso resta chiuso.
 I tasti sono quelli di un elenco di Emacs. Un gesto vale per ciò che hai
 sotto il cursore:
 
-| Tasto   | Su un garzone                                              | Su un cantiere                         |
-|---------+------------------------------------------------------------+----------------------------------------|
-| =RET=   | ci vai                                                     | apri la cartella                       |
-| =TAB=   | apre e chiude il dettaglio                                 | apre e chiude la sezione               |
-| =r=     | rispondi a ciò che chiede                                  |                                        |
-| =s=     | gli dici una riga                                          |                                        |
-| =G=     | lo rilanci, se è uscito                                    |                                        |
-| =k=     | lo chiudi, come =C-x k=                                    |                                        |
-| =w=     | apri un garzone nel cantiere, su un worktree suo           | apri un garzone lì, su un worktree suo |
-| =+=     | apri un altro garzone nel cantiere, e chiede in che canale | apri un garzone lì                     |
-| =n= =p= | la riga dopo, la riga prima                                | lo stesso                              |
-| =g= =q= | rilegge, chiude                                            | lo stesso                              |
+| Tasto       | Su un garzone                                     | Su un cantiere                         |
+|-------------+---------------------------------------------------+----------------------------------------|
+| =RET=       | ci vai                                            | apri la cartella                       |
+| =TAB=       | apre e chiude il dettaglio                        | apre e chiude la sezione               |
+| =r=         | rispondi a ciò che chiede                         |                                        |
+| =s=         | gli dici una riga                                 |                                        |
+| =G=         | lo rilanci, se è uscito                           |                                        |
+| =k=         | lo chiudi, come =C-x k=                           |                                        |
+| =w g= =w S= | aprine uno nel cantiere, su un worktree suo       | apri un garzone lì, su un worktree suo |
+| =+=         | apri un altro garzone nel cantiere, nel terminale | apri un garzone lì                     |
+| =n= =p=     | la riga dopo, la riga prima                       | lo stesso                              |
+| =g= =q=     | rilegge, chiude                                   | lo stesso                              |
 
 - *Rispondere vuole un gesto in più.* =r= mostra la domanda intera in un
   buffer suo: che cosa chiede, la modifica come diff, il resto di ciò che lo
@@ -278,11 +278,18 @@ sotto il cursore:
 
 ** I comandi
 
-| =C-c p g= | un garzone nel canale terminale | =C-c p n= | al prossimo che ti aspetta          |
-| =C-c p S= | un garzone nel canale testo     | =C-c p s= | a un garzone, per nome              |
-| =C-c p G= | rilancia quello uscito          | =C-c p e= | l'elenco                            |
-| =C-c p t= | il terminale del progetto       | =C-c p l= | la riga, o la regione, al terminale |
-| =C-c p w= | un garzone su un worktree suo   |           |                                     |
+| =C-c p g= | un garzone nel canale terminale          | =C-c p n= | al prossimo che ti aspetta          |
+| =C-c p S= | un garzone nel canale testo              | =C-c p s= | a un garzone, per nome              |
+| =C-c p G= | rilancia quello uscito                   | =C-c p e= | l'elenco                            |
+| =C-c p t= | il terminale del progetto                | =C-c p l= | la riga, o la regione, al terminale |
+| =C-c p w= | gli stessi, su un worktree: =w g=, =w S= |           |                                     |
+
+Che garzone si apre lo dice il comando, e non un menu. Su un worktree è lo
+stesso comando con =w= davanti, come =C-x 4= apre in un'altra finestra e
+=C-x t= in un altro tab. Chi apre chiede sempre la stessa cosa: dove, e propone
+il cantiere in cui sei, o quello sotto il cursore nell'elenco. Su un worktree
+chiede anche il nome del lavoro. =C-u= davanti chiede quale agente. =RET=
+accetta ciò che è proposto.
 
 Andare a un garzone è il gesto di =C-x b=: dove si vede già, o nella
 finestra in cui sei. Vale anche per un garzone appena aperto. Anche
@@ -295,8 +302,8 @@ l'ultima parola: i garzoni e i terminali sono della categoria =ponteggio=.
 
 ** Il worktree
 
-Più garzoni in un cantiere lavorano nella stessa cartella, che è la tua. =w=
-ne apre uno in una cartella sua, un /worktree/ di git: gli affidi un lavoro, e
+Più garzoni in un cantiere lavorano nella stessa cartella, che è la tua. =w g=
+e =w S= ne aprono uno in una cartella sua, un /worktree/ di git: gli affidi un lavoro, e
 i tuoi file restano come sono.
 
 - Il nome che gli dai è quello del lavoro: della cartella, accanto al

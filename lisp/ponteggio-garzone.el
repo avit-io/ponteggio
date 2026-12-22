@@ -448,7 +448,9 @@ starts, to show it: the terminal is born as large as the window it is in."
                (`(,arguments . ,environment)
                 (cond
                  ((not launch)
-                  (user-error "The agent %s has no terminal: C-c p S opens it in text" agent))
+                  (user-error (substitute-command-keys
+                               "The agent %s has no terminal: \\[ponteggio-sessione] opens it in text")
+                              agent))
                  ((and codec (not server-process))
                   (user-error
                    "Emacs is not a server, so the agent could not tell: M-x server-start"))
@@ -482,6 +484,31 @@ starts, to show it: the terminal is born as large as the window it is in."
       (ponteggio-garzone--watch buffer))
     buffer))
 
+;; Who opens a garzone asks the same, whatever the command: where, and with a prefix argument
+;; which agent.  In what way one speaks to it, and if it is on a worktree, the command says.
+
+(defun ponteggio-space-here ()
+  "The space one means where one is, to propose it.
+On the list, that at point; in the worktree of a garzone, its space; or else the
+project."
+  (or (and (derived-mode-p 'ponteggio-list-mode) (ponteggio-list-space))
+      (seq-some (pcase-lambda (`((garzone ,_ ,_ ,space ,_ ,worktree) . ,_))
+                  (and worktree (string-prefix-p worktree (expand-file-name default-directory)) space))
+                (ponteggio-snapshot-all (ponteggio-snapshot-read)))
+      (and-let* ((project (project-current))) (project-root project))))
+
+(defun ponteggio-read-directory ()
+  "Ask where to open a garzone: the space one means here is proposed."
+  (read-directory-name "Garzone in: " (ponteggio-space-here)))
+
+(defun ponteggio-read-agent ()
+  "The agent to open: the usual one, or with a prefix argument the one asked for."
+  (if current-prefix-arg
+      (intern (completing-read (format-prompt "Agent" ponteggio-garzone-agent)
+                               (seq-map #'car ponteggio-agents) nil t nil nil
+                               (symbol-name ponteggio-garzone-agent)))
+    ponteggio-garzone-agent))
+
 ;;;###autoload
 (defun ponteggio-garzone (directory &optional agent)
   "Open a garzone in DIRECTORY: a terminal with AGENT; go to it.
@@ -489,10 +516,7 @@ AGENT is a name of `ponteggio-agents', and `ponteggio-garzone-agent' when it is
 not said.  Interactively it asks where, and the project one is in is proposed;
 with a prefix argument it asks which agent too."
   (interactive
-   (list (read-directory-name "Garzone in: "
-                              (if-let* ((project (project-current))) (project-root project)))
-         (and current-prefix-arg
-              (intern (completing-read "Agent: " (seq-map #'car ponteggio-agents) nil t)))))
+   (list (ponteggio-read-directory) (ponteggio-read-agent)))
   (let ((what (ponteggio-garzone-new (or agent ponteggio-garzone-agent) directory
                                      (ponteggio-channel-terminal))))
     (ponteggio-garzone-open (ponteggio-garzone-name what) what #'ponteggio-go)))
