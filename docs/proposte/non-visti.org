@@ -1,0 +1,128 @@
+#+title: Proposta: chi ha finito, e non l'hai visto
+#+subtitle: Un pallino, come per la posta non letta
+
+Da approvare prima del codice.
+
+* Il problema
+
+Un garzone chiede un permesso, e la riga lo dice: =!=. Un altro finisce il turno
+con una domanda, «quale delle due?», e la riga non dice niente: per Ponteggio è
+fermo, come uno che non ha mai cominciato. Con più tab e più buffer resta lì
+finché non ci ripassi per caso.
+
+* L'idea
+
+Un segno nuovo, =•=: *ha finito, e non l'hai ancora guardato*.
+
+| Segno  | Vuol dire                              | Quando sparisce  |
+|--------+----------------------------------------+------------------|
+| =!=    | è bloccato, ti chiede qualcosa         | quando rispondi  |
+| =•=    | non lavora più, e non l'hai visto      | quando lo guardi |
+| niente | è fermo, e lo sai già; o deve iniziare |                  |
+
+Non prova a capire se la risposta è una domanda. L'agente dice solo che il turno
+è finito; il resto sarebbe indovinare dal testo, e un segno che ogni tanto
+sbaglia si smette di guardarlo. Che sia una domanda, un risultato o un errore, è
+una cosa che ancora non sai.
+
+Il precedente in Emacs è ERC: nella riga i canali con qualcosa di nuovo, che
+spariscono quando ci vai.
+
+* Che cosa vedi
+
+- *La riga*: =! 1 • 2=. Uno è bloccato, due hanno finito. Ciò che è zero non si
+  scrive, e la riga resta corta quanti che siano.
+- *=C-c p n=* passa prima dai =!= e poi dai =•=. È un giro: anche se a un =!= non
+  rispondi, dopo l'ultimo vengono i =•=.
+- *L'elenco* ha il segno sulla riga del garzone e il conto nel titolo del
+  cantiere, e di chi è fermo dice da che ora:
+
+#+begin_example
+ Garzone     Agente   Canale      Dove   Stato           In breve
+api  ~/src/api/  ! 1 • 1
+ claude      claude   testo              ! aspetta       Bash: rm -rf build/
+ descrizione claude   testo              • fermo 16:25   Sì, posso modificare i file del repo.
+ fattura     claude   terminale          fermo 15:40     Fatto: il totale ora torna.
+#+end_example
+
+L'ora, e non «da 40 minuti»: un'ora scritta resta vera, i minuti andrebbero
+riscritti di continuo. Se non è di oggi, si legge il giorno.
+
+Nell'echo area non si dice niente: non è urgente. Quello resta di =!=.
+
+* Quando nasce
+
+Quando un garzone passa da /lavora/ o /aspetta/ a /fermo/ o /uscito/, e in quel
+momento non si vede in nessuna finestra. Vale nei due canali, perché la fine del
+turno si sa in tutti e due.
+
+- Uno appena aperto, o rilanciato, non ce l'ha: non ha finito niente.
+- Uno che finisce mentre lo vedi non ce l'ha.
+- Finché un aiutante lavora non è fermo, e quindi non ce l'ha.
+- Uno che esce a metà lavoro ce l'ha: è una cosa che vuoi sapere. Uno che era
+  già fermo, ed esce, no.
+
+* Quando sparisce
+
+Quando il suo buffer si vede in una finestra: ci vai, o torni al tab dove sta.
+Non serve rispondere: se restasse fino alla risposta, un lavoro concluso, a cui
+non c'è niente da dire, terrebbe il segno per sempre. Sparisce anche se gli parli
+dall'elenco, perché ricomincia un turno.
+
+*Non bastano*:
+
+- un'anteprima mentre scegli un buffer (=C-x b= in Intonaco li mostra scorrendo):
+  conta quello che scegli, non quelli su cui passi;
+- il dettaglio nell'elenco: della risposta dice solo la prima riga, e la domanda
+  di solito è in fondo.
+
+* I valori
+
+Lo stato non cambia: resta ciò che dicono gli eventi, e nient'altro. Ciò che hai
+visto non è un evento del garzone, è una cosa tua: sta accanto.
+
+#+begin_example
+Finished = (never) | (unseen time) | (seen time)
+
+ponteggio-finished-after : Finished × State × State × time × in-view → Finished
+                           ; lo stato prima, quello dopo, quando, e se si vede
+ponteggio-finished-seen  : Finished → Finished
+                           ; (unseen t) → (seen t); gli altri restano
+#+end_example
+
+L'istantanea lo porta per ogni garzone, e la riga, =C-c p n= e l'elenco lo
+leggono da lì. Che un buffer torna in vista lo dice Emacs, con
+=window-buffer-change-functions= nel solo buffer del garzone: chi apre un file non
+se ne accorge. Provato in Emacs 31: lo dice anche cambiando tab, e durante
+un'anteprima il minibuffer è attivo, e da lì la si riconosce.
+
+* Le leggi
+
+| Legge                         | Che cosa dice                                                                                     |
+|-------------------------------+---------------------------------------------------------------------------------------------------|
+| =finished-is-what-you-missed= | ha =•= chi ha smesso di lavorare senza che si vedesse, e da allora non si è visto; e nessun altro |
+| =finished-goes-when-seen=     | vederlo toglie il suo =•=, e non cambia né lo stato né gli altri                                  |
+| =finished-is-not-a-preview=   | passarci sopra mentre scegli un buffer non toglie niente; sceglierlo sì                           |
+| =finished-says-since-when=    | l'ora è quella dell'ultima volta che ha smesso, e guardarlo non la cambia                         |
+
+E tre che ci sono cambiano:
+
+| Legge                           | Che cosa dirà                                                                     |
+|---------------------------------+-----------------------------------------------------------------------------------|
+| =line-counts-who-waits=         | la riga conta quanti hanno =!= e quanti hanno =•=, e nessuno due volte            |
+| =list-section-counts-who-waits= | ogni titolo conta i suoi, e insieme fanno la riga                                 |
+| =next-goes-to-all-who-wait=     | andare al prossimo, ancora e ancora, passa da tutti: prima ogni =!=, poi ogni =•= |
+
+* Che cosa resta fuori
+
+- *Chi hai guardato e dimenticato.* Il segno non c'è più: lo dice l'ora
+  nell'elenco. Segnare di nuovo come non visto, come nella posta, dopo, se serve.
+- *Se sei via dalla tastiera.* Uno che finisce in una finestra aperta conta come
+  visto, anche se non c'eri: quando torni ce l'hai davanti.
+- *Una notifica fuori da Emacs.*
+
+* I passi
+
+1. *Il segno*: il valore, quando nasce e quando sparisce, la riga e l'elenco.
+2. *=C-c p n=*: prima i =!=, poi i =•=.
+3. *L'ora* nell'elenco.
