@@ -185,16 +185,22 @@ none, and so is what is not well formed.  What a helper does is aside."
   (when-let* ((process (get-buffer-process (current-buffer))))
     (and (process-get process 'ponteggio-ready) (process-get process 'ponteggio-client))))
 
-(defun ponteggio-acp--failed (buffer)
-  "What to do when a request of the session in BUFFER fails: a note says why."
-  (lambda (error)
-    (ponteggio-sessione-event
-     buffer (ponteggio-told-note (ponteggio-acp--text (alist-get 'message error))))))
+(defun ponteggio-acp--tell (avvio event)
+  "Tell EVENT of the session AVVIO started; if that is past, nobody hears.
+What a process told is read a little at a time, and what was asked of it fails
+when it ends: both can come when another has taken its place in the buffer."
+  (ponteggio-sessione-event (ponteggio-garzone-of-avvio avvio) event))
 
-(defun ponteggio-acp--listen (client buffer)
-  "Read what CLIENT tells into events of BUFFER, and answer what it asks.
+(defun ponteggio-acp--failed (avvio)
+  "What to do when a request of the session AVVIO started fails: a note says why."
+  (lambda (error)
+    (ponteggio-acp--tell
+     avvio (ponteggio-told-note (ponteggio-acp--text (alist-get 'message error))))))
+
+(defun ponteggio-acp--listen (client avvio)
+  "Read what CLIENT tells into events of what AVVIO started; answer what it asks.
 A request that is not for leave is answered that it is not known here."
-  (let ((tell (lambda (event) (ponteggio-sessione-event buffer event))))
+  (let ((tell (lambda (event) (ponteggio-acp--tell avvio event))))
     (acp-subscribe-to-notifications
      :client client
      :on-notification (lambda (message) (seq-do tell (ponteggio-acp-read message))))
@@ -244,16 +250,17 @@ MCP Parameters:
   "Begin with CLIENT the session that BUFFER is: new, or taken up again by its id.
 When it has begun, what the agent tells is read, and the session is ready."
   (pcase-let* ((`(sessione ,_ ,folder ,id) (buffer-local-value 'ponteggio-buffer-what buffer))
+               (avvio (buffer-local-value 'ponteggio-garzone-avvio buffer))
                (servers (ponteggio-acp--servers buffer))
-               (failed (ponteggio-acp--failed buffer))
+               (failed (ponteggio-acp--failed avvio))
                (begun (lambda (result)
-                        (ponteggio-acp--listen client buffer)
+                        (ponteggio-acp--listen client avvio)
                         (process-put (map-elt client :process) 'ponteggio-ready t)
                         (let ((mode (alist-get 'currentModeId (alist-get 'modes result))))
                           (when (stringp mode)
-                            (ponteggio-sessione-event buffer (ponteggio-told-mode mode))))
-                        (ponteggio-sessione-event
-                         buffer (ponteggio-told-ready
+                            (ponteggio-acp--tell avvio (ponteggio-told-mode mode))))
+                        (ponteggio-acp--tell
+                         avvio (ponteggio-told-ready
                                  (or id (alist-get 'sessionId result))
                                  (append (alist-get 'availableModes (alist-get 'modes result))
                                          nil))))))
@@ -275,17 +282,14 @@ When it has begun, what the agent tells is read, and the session is ready."
 (defun ponteggio-acp--attach (client buffer)
   "Make the process of CLIENT the process of BUFFER: its end is the session's."
   (let* ((process (map-elt client :process))
+         (avvio (buffer-local-value 'ponteggio-garzone-avvio buffer))
          (theirs (process-sentinel process)))
     (set-process-buffer process buffer)
     (process-put process 'ponteggio-client client)
     (set-process-sentinel process (lambda (process change)
                                     (funcall theirs process change)
-                                    (ponteggio-acp--sentinel process change)))))
-
-(defun ponteggio-acp--sentinel (process _change)
-  "When PROCESS is no more, its session has ended."
-  (unless (process-live-p process)
-    (ponteggio-sessione-event (process-buffer process) (ponteggio-told-end))))
+                                    (unless (process-live-p process)
+                                      (ponteggio-acp--tell avvio (ponteggio-told-end)))))))
 
 ;;;; The effect
 
@@ -317,7 +321,8 @@ What it tells of a session taken up again, the old turns, is not read twice."
   (with-current-buffer buffer
     (unless (get-buffer-process buffer)
       (user-error "No agent runs here: `ponteggio-garzone-again' starts it again"))
-    (let ((done (lambda (ok) (ponteggio-sessione-event buffer (ponteggio-told-done ok)))))
+    (let* ((avvio ponteggio-garzone-avvio)
+           (done (lambda (ok) (ponteggio-acp--tell avvio (ponteggio-told-done ok)))))
       (acp-send-request
        :client (or (ponteggio-acp--client) (user-error "The session has not begun yet"))
        :request (acp-make-session-prompt-request
@@ -329,7 +334,7 @@ What it tells of a session taken up again, the old turns, is not read twice."
                                                 '("end_turn" "cancelled"))
                                         t)))
        :on-failure (lambda (error)
-                     (funcall (ponteggio-acp--failed buffer) error)
+                     (funcall (ponteggio-acp--failed avvio) error)
                      (funcall done nil))))
     (ponteggio-sessione-event buffer (ponteggio-told-said text))))
 
@@ -365,7 +370,8 @@ What it tells of a session taken up again, the old turns, is not read twice."
 (cl-defmethod ponteggio-canale-mode ((_channel (head session)) buffer id then)
   "Ask the agent of the session in BUFFER to be in its mode ID; then THEN.
 If it puts itself in another, THEN is not called."
-  (let ((before (buffer-local-value 'ponteggio-sessione-current-mode buffer)))
+  (let ((avvio (buffer-local-value 'ponteggio-garzone-avvio buffer))
+        (before (buffer-local-value 'ponteggio-sessione-current-mode buffer)))
     (acp-send-request
      :client (or (with-current-buffer buffer (ponteggio-acp--client))
                  (user-error "The session has not begun yet"))
@@ -374,7 +380,8 @@ If it puts itself in another, THEN is not called."
                :mode-id id)
      :on-success
      (lambda (_)
-       (when (buffer-live-p buffer)
+       ;; Asked of an agent that is past, it says nothing of the one that runs now.
+       (when (ponteggio-garzone-of-avvio avvio)
          ;; An agent may take another mode than ID, as Claude's adapter takes acceptEdits
          ;; for auto on a model without it: it says so before it answers.
          (pcase (buffer-local-value 'ponteggio-sessione-current-mode buffer)
@@ -383,7 +390,7 @@ If it puts itself in another, THEN is not called."
             (funcall then))
            (other (ponteggio-sessione-event
                    buffer (ponteggio-told-note (format "the agent took %s, not %s" other id)))))))
-     :on-failure (ponteggio-acp--failed buffer))))
+     :on-failure (ponteggio-acp--failed avvio))))
 
 (provide 'ponteggio-acp)
 ;;; ponteggio-acp.el ends here

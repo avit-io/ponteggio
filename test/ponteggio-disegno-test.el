@@ -10,7 +10,7 @@
 ;;
 ;; Reading is of text, and what does not hold is a list of problems, a value: so the guard has
 ;; a law of its own, on designs that are generated and broken in one way.
-;; It is loaded after the other tests, whose names it looks for.
+;; The names of the other tests are looked for when it runs: it can be loaded before them.
 
 ;;; Code:
 

@@ -12,15 +12,16 @@ Un passo è una PR. Prima la legge, che è rossa; poi il codice, che la fa
 verde. I test di prima restano verdi: se uno cambia ciò che dice, la PR
 spiega perché.
 
-- *3. L'identità.* Un garzone ha un id, e l'avvio il suo gettone. L'elenco
-  tiene l'id.
-- *4. L'elenco.* Una legge alla volta: la voce è una riga, =RET= non crea
-  buffer, segue chi si chiude e si rinomina, il cursore resta, l'ordine è
-  suo.
+- *4. L'elenco.* Tiene l'id dei garzoni, non il nome. Una legge alla
+  volta: la voce è una riga, =RET= non crea buffer, segue chi si chiude e
+  si rinomina, il cursore resta, l'ordine è suo.
 - *5. Uno stato solo.* Gli hook si leggono nella lingua degli eventi, e
-  =ponteggio-garzone-step= se ne va.
-- *6. Un garzone col suo canale.* Un costruttore invece di due.
-- *7. I permessi.* Le leggi su piani generati.
+  =ponteggio-garzone-step= se ne va. Ciò che un processo finito aveva ancora da
+  raccontare non lo fa tornare al lavoro: oggi sì, e manca la legge.
+- *6. Un garzone col suo canale.* Un costruttore invece di due. L'id, che
+  oggi sta accanto sul buffer, entra nel valore.
+- *7. I permessi e gli strumenti.* Le leggi su piani generati. Uno strumento
+  trova un garzone dal suo id: oggi dal nome, che puoi cambiare.
 - *8. Il terminale.* Esce da =ponteggio-agents= e dai garzoni.
 - *9. I file e la guida.* I nomi dei file, il README, le parole rimaste.
 
@@ -34,10 +35,6 @@ scrivere.
 
 | Legge nel disegno                       | Oggi   | Con che nome, o che cosa manca                                          | Passo |
 |-----------------------------------------+--------+-------------------------------------------------------------------------+-------|
-| =garzone-rename-changes-only-the-name=  | manca  | il nome è l'identità                                                    |     3 |
-| =garzone-again-keeps-who-it-is=         | manca  |                                                                         |     3 |
-| =garzone-old-avvio-tells-nothing=       | manca  | nel canale terminale il gettone è già dell'avvio                        |     3 |
-| =garzone-tells-only-of-itself=          | manca  |                                                                         |     3 |
 | =stato-aspetta-when-something-is-asked= | verde  | =ponteggio-sessione-waits-when-something-is-asked=                      |     5 |
 | =stato-lavora-while-an-aiutante-does=   | verde  | =ponteggio-sessione-is-not-idle-while-a-helper-works=                   |     5 |
 | =stato-turno-is-from-detto-to-finito=   | verde  | =ponteggio-sessione-is-in-a-turn-from-what-you-say-to-its-end=          |     5 |
@@ -70,17 +67,16 @@ scrivere.
 
 * Le parole
 
-| Nel codice di oggi                                     | Nel disegno                        | Passo |
-|--------------------------------------------------------+------------------------------------+-------|
-| =ponteggio-what=: =garzone=, =sessione=                | =garzone=, col suo canale          |     6 |
-| =ponteggio-buffer-space=, =ponteggio-space-of=         | cantiere                           |     6 |
-| =ponteggio-state=: =idle=, =working=, =waiting=, =gone= | =fermo=, =lavora=, =aspetta=, =uscito= | 5 |
-| =ponteggio-event= e =ponteggio-told=                   | =ponteggio-evento=, una lingua sola |    5 |
-| =ponteggio-canale-run= e gli altri quattro             | della fonte                        |     6 |
-| =ponteggio-snapshot=, =ponteggio-pontata-read=         | istantanea                         |     4 |
-| =ponteggio-pontata-line=, =ponteggio-list=             | riga, elenco                       |     4 |
-| =PONTEGGIO_TILE=                                       | il gettone dell'avvio              |     3 |
-| l'agente =shell=                                       | un terminale                       |     8 |
+| Nel codice di oggi                                      | Nel disegno                            | Passo |
+|---------------------------------------------------------+----------------------------------------+-------|
+| =ponteggio-what=: =garzone=, =sessione=                 | =garzone=, col suo canale              |     6 |
+| =ponteggio-buffer-space=, =ponteggio-space-of=          | cantiere                               |     6 |
+| =ponteggio-state=: =idle=, =working=, =waiting=, =gone= | =fermo=, =lavora=, =aspetta=, =uscito= |     5 |
+| =ponteggio-event= e =ponteggio-told=                    | =ponteggio-evento=, una lingua sola    |     5 |
+| =ponteggio-canale-run= e gli altri quattro              | della fonte                            |     6 |
+| =ponteggio-snapshot=, =ponteggio-pontata-read=          | istantanea                             |     4 |
+| =ponteggio-pontata-line=, =ponteggio-list=              | riga, elenco                           |     4 |
+| l'agente =shell=                                        | un terminale                           |     8 |
 
 Gli eventi, uno per uno:
 
@@ -106,7 +102,7 @@ zero la riga resta: la parola non torna.
 | =pontata=  |    5 | garzone, o istantanea          |
 | =snapshot= |   12 | istantanea                     |
 | =told=     |   21 | evento                         |
-| =tile=     |    1 | gettone                        |
+| =tile=     |    0 | gettone                        |
 
 * I file
 

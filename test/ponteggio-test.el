@@ -424,7 +424,7 @@ Once for each change, with the state before and after, in the buffer of the agen
     (let ((server-process nil))
       (should (equal (funcall found) nil))
       (should (equal (seq-take (ponteggio-garzone--environment "token-1" default-directory) 2)
-                     '("ANTHROPIC_API_KEY" "PONTEGGIO_TILE=token-1"))))
+                     '("ANTHROPIC_API_KEY" "PONTEGGIO_AVVIO=token-1"))))
     (let ((server-process t) (server-use-tcp nil) (server-name "main") (server-socket-dir "/run/e"))
       (should (equal (funcall found) '("EMACS_SOCKET_NAME=/run/e/main"))))))
 
@@ -457,7 +457,7 @@ Once for each change, with the state before and after, in the buffer of the agen
            ;; It is no garzone: not in the line, and what is handed for it is read by nobody.
            (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) ""))
            (should (equal (ponteggio-garzone-event
-                           (buffer-local-value 'ponteggio-garzone-token (get-buffer name))
+                           (buffer-local-value 'ponteggio-garzone-avvio (get-buffer name))
                            (ponteggio-test--payload '(permission "Bash")))
                           nil))
            (should (equal (buffer-local-value 'ponteggio-buffer-state (get-buffer name)) nil))
@@ -643,7 +643,7 @@ Its size is taken once, as it starts: what the window does before is lost."
 
 (ert-deftest ponteggio-garzone-event-is-where-the-state-changes ()
   (with-temp-buffer
-    (setq-local ponteggio-garzone-token "token-1")
+    (setq-local ponteggio-garzone-avvio "token-1")
     (setq-local ponteggio-buffer-what (ponteggio-what-garzone 'claude "/w/"))
     (let ((tell (lambda (token event)
                   (should (equal (ponteggio-garzone-event token (ponteggio-test--payload event))
@@ -791,7 +791,7 @@ The answer is nil, without calling THUNK, if there is no emacsclient to reach it
   (ponteggio-test--with-server
    (lambda ()
      (with-temp-buffer
-       (setq-local ponteggio-garzone-token "token-1")
+       (setq-local ponteggio-garzone-avvio "token-1")
        (setq-local ponteggio-buffer-what (ponteggio-what-garzone 'claude "/w/"))
        (let ((tell (lambda (environment json)
                      ;; The event is in a file, not written to the hook: outside a garzone the hook
@@ -932,7 +932,7 @@ as envrc gives one."
             (ponteggio-garzone-open "probe-g" (ponteggio-what-garzone 'probe there)))
           (let ((garzone (funcall env)))
             (should (member (concat "PONTEGGIO_TEST_DIR=" there) garzone))
-            (should (seq-find (lambda (line) (string-prefix-p "PONTEGGIO_TILE=" line)) garzone))
+            (should (seq-find (lambda (line) (string-prefix-p "PONTEGGIO_AVVIO=" line)) garzone))
             (should (member "PONTEGGIO_EXTRA=1" garzone)))
           (with-current-buffer from
             (ponteggio-sessione-open "probe-s" (ponteggio-what-sessione 'probe there nil)))

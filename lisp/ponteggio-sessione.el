@@ -352,9 +352,14 @@ header says, and its text, to which what the event shows is added."
 (defun ponteggio-sessione-run (buffer)
   "Begin the session that BUFFER is, in BUFFER, and give BUFFER.
 If it has an id it is taken up again, and what was read stays; otherwise it is
-new, and the agent gives it its id."
-  (ponteggio-canale-run (ponteggio-sessione-channel (buffer-local-value 'ponteggio-buffer-what buffer))
-                        buffer)
+new, and the agent gives it its id.  It is an avvio: what an old one still
+tells is not heard."
+  (with-current-buffer buffer
+    (when (assq 'said ponteggio-sessione-pending)
+      (user-error "The agent is in a turn: C-c C-c stops it"))
+    (let ((channel (ponteggio-sessione-channel ponteggio-buffer-what)))
+      (setq-local ponteggio-garzone-avvio (ponteggio-garzone-new-token))
+      (ponteggio-canale-run channel buffer)))
   buffer)
 
 ;;;; The effect
