@@ -27,7 +27,7 @@
       # nix run .#skills writes them there.
       skills = taccuino.lib.compose pkgs {
         root = ./.;
-        from.law-first = sinopia.lib.skills.law-first;
+        from = { inherit (sinopia.lib.skills) law-first refactoring; };
       };
     in
     {
