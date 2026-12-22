@@ -327,18 +327,24 @@ If it cannot be said, it stays, so that nothing written is lost."
   "Say TEXT to the agent of the session one is on."
   (interactive (list (read-string "Say: ")) ponteggio-sessione-mode)
   (when (string-blank-p text) (user-error "Nothing to say"))
-  ;; A turn at a time: what one said in a turn would end it twice.
-  (when (assq 'said ponteggio-buffer-pending)
-    (user-error "The agent is in a turn: wait for it, or C-c C-c stops it"))
+  (when-let* ((why (ponteggio-deaf (current-buffer)))) (user-error "%s" why))
   (ponteggio-canale-say (ponteggio-sessione-channel ponteggio-buffer-what) (current-buffer) text))
 
+(defun ponteggio-sessione-answer (buffer ask yes)
+  "Answer the agent of the session in BUFFER on ASK, what it asks: YES, or no.
+YES is `always' for leave the agent keeps, if it gives that.  If ASK is asked no
+more, nothing is answered: an answer is to what one has read."
+  (unless (and (buffer-live-p buffer) (member ask (buffer-local-value 'ponteggio-buffer-pending buffer)))
+    (user-error "It asks this no more"))
+  (ponteggio-canale-answer
+   (ponteggio-sessione-channel (buffer-local-value 'ponteggio-buffer-what buffer)) buffer ask yes))
+
 (defun ponteggio-sessione--answer (yes)
-  "Answer the first thing the agent of the session one is on asks: YES, or no.
-YES is `always' for leave the agent keeps, if it gives that."
-  (ponteggio-canale-answer (ponteggio-sessione-channel ponteggio-buffer-what) (current-buffer)
-                           (or (assq 'ask ponteggio-buffer-pending)
-                               (user-error "Nothing is asked here"))
-                           yes))
+  "Answer the first thing the agent of the session one is on asks: YES, or no."
+  (ponteggio-sessione-answer (current-buffer)
+                             (or (assq 'ask ponteggio-buffer-pending)
+                                 (user-error "Nothing is asked here"))
+                             yes))
 
 (defun ponteggio-sessione-changes (buffer &optional all)
   "The patches of the changes the session in BUFFER tells, in order.

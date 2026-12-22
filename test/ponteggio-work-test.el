@@ -1,0 +1,314 @@
+;;; ponteggio-work-test.el --- The laws of working from the list  -*- lexical-binding: t; -*-
+
+;;; Commentary:
+;; The laws of docs/design.org, « Agire dall'elenco ».  The garzoni are those of
+;; ponteggio-garzone-test.el, and the keys are pressed in `*Ponteggio*'.  No program runs in
+;; them: whether one does, and what is typed to it, is said here.
+;;
+;; `make test' loads the files by their names, and this one needs two others: its own is after.
+
+;;; Code:
+
+(require 'cl-lib)
+(require 'ert)
+(require 'seq)
+(require 'sinopia-law)
+(require 'ponteggio)
+(let ((here (file-name-directory (or load-file-name buffer-file-name))))
+  (require 'ponteggio-garzone-test (expand-file-name "ponteggio-garzone-test" here))
+  (require 'ponteggio-snapshot-test (expand-file-name "ponteggio-snapshot-test" here)))
+
+(defvar ponteggio-work-test--typed nil
+  "What was typed in the terminals, the last first: (BUFFER TEXT).")
+
+(defun ponteggio-work-test--try (thunk)
+  "Call THUNK where the program of each garzone in a terminal runs until it is gone.
+Give `done', or `refused' if it says that it cannot be.  A line one is asked for is
+\"go on\"."
+  (cl-letf (((symbol-function 'get-buffer-process)
+             (lambda (buffer)
+               (let ((buffer (get-buffer buffer)))
+                 (and (equal (nth 4 (buffer-local-value 'ponteggio-buffer-what buffer)) '(terminal))
+                      (not (equal (buffer-local-value 'ponteggio-buffer-state buffer) '(gone)))
+                      buffer))))
+            ((symbol-function 'process-send-string)
+             (lambda (process text) (push (list process text) ponteggio-work-test--typed)))
+            ((symbol-function 'read-string) (lambda (&rest _) "go on"))
+            ;; What Emacs asks, before it closes one that runs, is Emacs's.
+            (kill-buffer-query-functions nil))
+    (condition-case nil (progn (funcall thunk) 'done)
+      (user-error 'refused))))
+
+(defun ponteggio-work-test--press (&rest keys)
+  "Press KEYS, one after the other, where one is: the first in `*Ponteggio*'."
+  (select-window (get-buffer-window "*Ponteggio*"))
+  (ponteggio-work-test--try
+   (lambda () (seq-do (lambda (key) (call-interactively (key-binding (kbd key)))) keys))))
+
+(defconst ponteggio-work-test--acts '(say yes always no again close)
+  "What one does to a garzone.")
+
+(defun ponteggio-work-test--by-list (id act)
+  "Do ACT to the garzone ID from its row in the list."
+  (ponteggio-snapshot-test--on id)
+  (pcase-exhaustive act
+    ('say (ponteggio-work-test--press "s"))
+    ('yes (ponteggio-work-test--press "r" "y"))
+    ('always (ponteggio-work-test--press "r" "a"))
+    ('no (ponteggio-work-test--press "r" "n"))
+    ('again (ponteggio-work-test--press "G"))
+    ('close (ponteggio-work-test--press "k"))))
+
+(defun ponteggio-work-test--there (id act)
+  "Do ACT to the garzone ID in its buffer."
+  (let ((buffer (ponteggio-garzone-test--get id)))
+    (with-current-buffer buffer
+      (ponteggio-work-test--try
+       (lambda ()
+         (pcase-exhaustive act
+           ('say (if (ponteggio-text-p ponteggio-buffer-what)
+                     (ponteggio-sessione-say "go on")
+                   (ponteggio-send "go on" buffer)))
+           ('yes (ponteggio-sessione-yes))
+           ('always (ponteggio-sessione-always))
+           ('no (ponteggio-sessione-no))
+           ('again (ponteggio-garzone-again))
+           ('close (kill-buffer buffer))))))))
+
+(defun ponteggio-work-test--after (steps n then)
+  "What THEN gives, called with the ids of the garzoni STEPS opened and one of them.
+It is the one of N among those that are there; t if none is."
+  (let ((ponteggio-garzone-test--heard nil)
+        (ponteggio-work-test--typed nil))
+    (ponteggio-snapshot-test--with-list
+     (lambda ()
+       (let ((ids (seq-reduce #'ponteggio-garzone-test--step steps nil)))
+         (pcase (seq-filter #'ponteggio-garzone-test--get ids)
+           ('nil t)
+           (open (funcall then ids (nth (% n (length open)) open)))))))))
+
+(defun ponteggio-work-test--gen-act ()
+  "A generator of what one does."
+  (sinopia-gen-element ponteggio-work-test--acts))
+
+(defun ponteggio-work-test--in-text-p (id)
+  "Whether one speaks in text to the garzone ID."
+  (ponteggio-text-p (buffer-local-value 'ponteggio-buffer-what (ponteggio-garzone-test--get id))))
+
+(defconst ponteggio-work-test-laws
+  (list
+   (sinopia-law
+    'act-is-on-the-garzone-one-is-on
+    "What one does is done to the garzone at point, though it was renamed since: to no other.
+And the list is where it was, with its windows: one does it from there."
+    (list (ponteggio-garzone-test--gen-steps) (sinopia-gen-nat) (ponteggio-work-test--gen-act))
+    (lambda (steps n act)
+      (ponteggio-work-test--after
+       steps n
+       (lambda (ids id)
+         (let* ((others (remove id ids))
+                (before (seq-map #'ponteggio-garzone-test--see others))
+                (goes (and (memq act '(yes always no)) (not (ponteggio-work-test--in-text-p id)))))
+           ;; The list does not hear that the names go around.
+           (let* ((buffer-list-update-hook nil)
+                  (there (seq-filter #'ponteggio-garzone-test--get ids))
+                  (names (seq-map (lambda (one) (buffer-name (ponteggio-garzone-test--get one))) there))
+                  (named (progn
+                           (seq-mapn (lambda (one name)
+                                       (with-current-buffer (ponteggio-garzone-test--get one)
+                                         (rename-buffer (concat "was " name))))
+                                     there names)
+                           (seq-mapn (lambda (one name)
+                                       (with-current-buffer (ponteggio-garzone-test--get one)
+                                         (rename-buffer name)))
+                                     there (reverse names))
+                           (seq-map #'ponteggio-garzone-test--see others))))
+             (ponteggio-work-test--by-list id act)
+             (and (equal (seq-map #'cdr named) (seq-map #'cdr before))
+                  (equal (seq-map #'ponteggio-garzone-test--see others) named)
+                  (seq-every-p (lambda (heard) (equal (car heard) id)) ponteggio-garzone-test--heard)
+                  (seq-every-p (lambda (typed) (equal (ponteggio-garzone-id (car typed)) id))
+                               ponteggio-work-test--typed)
+                  (or goes
+                      (equal (seq-map (lambda (window) (buffer-name (window-buffer window)))
+                                      (window-list nil 'no-minibuffer (frame-first-window)))
+                             '("*scratch*" "*Ponteggio*"))))))))))
+   (sinopia-law
+    'act-does-what-its-buffer-does
+    "Done from the list or in the buffer of the garzone, it leaves the same, or is refused."
+    (list (ponteggio-garzone-test--gen-steps) (sinopia-gen-nat) (ponteggio-work-test--gen-act))
+    (lambda (steps n act)
+      (let ((after (lambda (do)
+                     (ponteggio-work-test--after
+                      steps n
+                      (lambda (ids id)
+                        ;; In a terminal there is no answer to give: the law below says what is.
+                        (if (and (memq act '(yes always no)) (not (ponteggio-work-test--in-text-p id)))
+                            t
+                          (let ((said (funcall do id act)))
+                            (cl-sublis (seq-map-indexed #'cons ids)
+                                       (list said
+                                             (seq-map #'ponteggio-garzone-test--see ids)
+                                             ponteggio-garzone-test--heard
+                                             (seq-map #'cadr ponteggio-work-test--typed))
+                                       :test #'equal))))))))
+        (equal (funcall after #'ponteggio-work-test--by-list)
+               (funcall after #'ponteggio-work-test--there)))))
+   (sinopia-law
+    'act-answers-what-was-read
+    "The answer is to the question one read, whole, or to none if it is asked no more."
+    ;; The second that is opened, in text, asks; and then something happens, or nothing.
+    (list (ponteggio-garzone-test--gen-steps)
+          (sinopia-gen-one-of
+           (list (sinopia-gen-element
+                  '(nil
+                    ((tell 1 (nil . (answered 1 t))) (tell 1 (nil . (ask 2 "Edit" nil))))
+                    ((tell 1 (nil . (ask 2 "Edit" nil))))
+                    ((tell 1 (nil . (done t))) (again 1) (tell 1 (nil . (ask 1 "Bash" nil))))
+                    ((close 1))))
+                 (sinopia-gen-map (lambda (steps) (seq-drop steps 2)) (ponteggio-garzone-test--gen-steps))))
+          (sinopia-gen-element '(("y" . t) ("a" . always) ("n" . nil))))
+    (lambda (before after answer)
+      (ponteggio-work-test--after
+       (append before '((tell 1 (nil . (ready "s-1" nil))) (tell 1 (nil . (ask 1 "Bash" nil))))) 0
+       (lambda (ids _)
+         (let* ((id (nth 1 ids))
+                (buffer (or (ponteggio-garzone-test--get id) (current-buffer)))
+                (ask (assq 'ask (buffer-local-value 'ponteggio-buffer-pending buffer)))
+                (token (buffer-local-value 'ponteggio-garzone-token buffer)))
+           (ponteggio-snapshot-test--on id)
+           (if (not ask)
+               t
+             (ponteggio-work-test--press "r")
+             (let ((asking (current-buffer))
+                   (read (string-search (nth 2 ask) (buffer-string))))
+               (seq-reduce #'ponteggio-garzone-test--step after ids)
+               (setq ponteggio-garzone-test--heard nil)
+               (let* ((there (ponteggio-garzone-test--get id))
+                      (asks (and there
+                                 (equal (buffer-local-value 'ponteggio-garzone-token there) token)
+                                 (member ask (buffer-local-value 'ponteggio-buffer-pending there))))
+                      (said (ponteggio-work-test--try
+                             (lambda ()
+                               (with-current-buffer asking
+                                 (call-interactively (key-binding (kbd (car answer)))))))))
+                 (and read
+                      (equal said (if asks 'done 'refused))
+                      (equal ponteggio-garzone-test--heard
+                             (and asks (list (list id 'answer ask (cdr answer))))))))))))))
+   (sinopia-law
+    'act-only-what-the-channel-can
+    "What a garzone cannot take now is not done, and nothing of it is.
+In a terminal the answer is given there: r goes to it.  And no line is typed to one
+that waits, which would take it for the answer; nor to one in text in its turn."
+    (list (ponteggio-garzone-test--gen-steps) (sinopia-gen-nat)
+          (sinopia-gen-element '("r" "s")))
+    (lambda (steps n key)
+      (ponteggio-work-test--after
+       steps n
+       (lambda (_ids id)
+         (let* ((buffer (ponteggio-garzone-test--get id))
+                (text (ponteggio-work-test--in-text-p id))
+                (state (car (buffer-local-value 'ponteggio-buffer-state buffer)))
+                (turn (assq 'said (buffer-local-value 'ponteggio-buffer-pending buffer)))
+                (before (ponteggio-garzone-test--see id)))
+           (ponteggio-snapshot-test--on id)
+           (let ((said (ponteggio-work-test--press key))
+                 (took (or ponteggio-garzone-test--heard ponteggio-work-test--typed)))
+             (if (equal key "r")
+                 (and (equal said (if (eq state 'waiting) 'done 'refused))
+                      (null took)
+                      (equal (ponteggio-garzone-test--see id) before)
+                      (equal (eq (window-buffer) buffer) (and (eq state 'waiting) (not text))))
+               (let ((can (if text (not (or turn (eq state 'gone))) (not (memq state '(waiting gone))))))
+                 (and (equal said (if can 'done 'refused))
+                      (equal (and took t) can)
+                      (or can (equal (ponteggio-garzone-test--see id) before))))))))))))
+  "The laws of what one does from the list.")
+
+(seq-do #'sinopia-law-ert ponteggio-work-test-laws)
+
+(ert-deftest ponteggio-acts-laws-see-what-counts ()
+  "The cases have garzoni of each channel that wait, are in a turn, idle and gone."
+  (let* ((gens (sinopia-law-gens (car ponteggio-work-test-laws)))
+         (seen (seq-map
+                (lambda (k)
+                  (pcase-let ((`(,steps ,n ,act)
+                               (sinopia-gen-run (sinopia-gen-tuple gens) (* k 7919) (/ k 6))))
+                    (ponteggio-work-test--after
+                     steps n
+                     (lambda (_ids id)
+                       (let ((buffer (ponteggio-garzone-test--get id)))
+                         (list (if (ponteggio-work-test--in-text-p id) 'text 'terminal)
+                               (car (buffer-local-value 'ponteggio-buffer-state buffer))
+                               act))))))
+                (number-sequence 1 120))))
+    (seq-do (lambda (channel)
+              (seq-do (lambda (state)
+                        (should (>= (seq-count (lambda (one) (equal (list (car-safe one) (car-safe (cdr-safe one)))
+                                                                    (list channel state)))
+                                               seen)
+                                    3)))
+                      '(idle working waiting gone)))
+            '(text terminal))))
+
+(ert-deftest ponteggio-acts-open-another-in-the-space ()
+  "+ opens a garzone where one is in the list: on a row, on a title; and asks how, if it can."
+  (ponteggio-snapshot-test--with-list
+   (lambda ()
+     (let* ((ids (seq-reduce #'ponteggio-garzone-test--step
+                             '((open 0 testo "/w/api/") (open 0 testo "/w/web/")) nil))
+            (asked nil)
+            (opened (lambda (on key)
+                      (ponteggio-snapshot-test--on on)
+                      (cl-letf (((symbol-function 'read-multiple-choice)
+                                 (lambda (prompt choices &rest _)
+                                   (push prompt asked)
+                                   (assq key choices))))
+                        (ponteggio-work-test--press "+"))
+                      (prog1 (cddr (buffer-local-value 'ponteggio-buffer-what (window-buffer)))
+                        (set-window-buffer nil "*Ponteggio*"))))
+            (ponteggio-garzone-agent 'quiet))
+       (should (equal (funcall opened (car ids) ?t) '(quiet "/w/api/" (terminal))))
+       (should (equal (funcall opened "/w/web/" ?x) '(quiet "/w/web/" (text "s-1"))))
+       (should (equal (seq-uniq asked) '("A quiet in web" "A quiet in api")))
+       ;; One that has no terminal is asked nothing.
+       (let ((ponteggio-agents (list (cons 'quiet (ponteggio-agent nil nil nil '(quiet))))))
+         (should (equal (funcall opened (car ids) ?t) '(quiet "/w/api/" (text "s-1")))))
+       (should (equal (length asked) 2))))))
+
+(ert-deftest ponteggio-acts-show-the-whole-question ()
+  "r shows all that the tool is given, and not only what counts most."
+  (ponteggio-snapshot-test--with-list
+   (lambda ()
+     (let* ((id (car (ponteggio-garzone-test--step nil '(open 0 testo "/w/api/"))))
+            (buffer (ponteggio-garzone-test--get id)))
+       (ponteggio-sessione-event
+        buffer (ponteggio-told-ask
+                7 "Write" '((toolCall (rawInput (file_path . "/w/api/a.el") (content . "one\ntwo")
+                                                (mode . 420))))))
+       (ponteggio-snapshot-test--on id)
+       (ponteggio-work-test--press "r")
+       (should (equal (buffer-string)
+                      "Write: a.el\n\ncontent:\none\ntwo\n\nmode: 420\n"))
+       (should (string-search "y" header-line-format))
+       ;; It gives no leave for always, and none is offered.
+       (should-not (string-search "always" header-line-format))
+       ;; Left, it is asked still.
+       (let ((asking (current-buffer)))
+         (ponteggio-work-test--try (lambda () (call-interactively (key-binding (kbd "q")))))
+         (should-not (buffer-live-p asking)))
+       (should (assq 'ask (buffer-local-value 'ponteggio-buffer-pending buffer))))))
+  ;; What is to change is read as a patch, and not twice; and what is not said is said not to be.
+  (let ((diff '((type . "diff") (path . "/w/api/a.el") (oldText . "one\n") (newText . "two\n"))))
+    (should (equal (substring-no-properties
+                    (ponteggio-question
+                     `(ask 7 "Edit" ((toolCall (rawInput (file_path . "/w/api/a.el") (old_string . "one\n")
+                                                         (new_string . "two\n") (replace_all . t))
+                                               (content . [,diff]))))
+                     "/w/api/"))
+                   (concat "Edit: a.el\n\n" (ponteggio-acp-patch diff) "\nreplace_all: true\n"))))
+  (should (string-prefix-p "Write\n\nIt says no more" (ponteggio-question '(ask 7 "Write" nil) "/w/"))))
+
+(provide 'ponteggio-work-test)
+;;; ponteggio-work-test.el ends here

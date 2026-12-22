@@ -49,6 +49,7 @@ nella guida. Il codice è in inglese: più sotto, come si chiama lì.
 | *evento*        | una cosa che un garzone racconta: un permesso chiesto, un turno finito                               |
 | *stato*         | come sta: /fermo/, /lavora/, /aspetta/, /uscito/                                                     |
 | *attesa*        | un garzone che aspetta te, e che cosa chiede                                                         |
+| *domanda*       | ciò che un garzone chiede, intero, da leggere prima di rispondere                                    |
 | *turno*         | da ciò che gli dici a quando ha finito                                                               |
 | *avvio*         | una volta che l'agente è partito. Rilanciare un garzone è un avvio nuovo dello stesso garzone        |
 | *conversazione* | ciò che l'agente ricorda, e che nel canale testo riprende al rilancio                                |
@@ -74,6 +75,7 @@ altri sono parole inglesi:
 | attesa   | =waiting=             | aiutante   | =helper=   |
 | avvio    | =token=, il suo segno | obiettivo  | =goal=     |
 | canale   | =channel=             | sezione    | =section=  |
+| domanda  | =question=            | gesto      | =act=      |
 | agente   | =agent=               | dettaglio  | =detail=   |
 
 Qualche nome più vecchio è italiano (=ponteggio-sessione=, il canale testo;
@@ -240,25 +242,31 @@ garzone su cui era, e ciò che hai chiuso resta chiuso.
 I tasti sono quelli di un elenco di Emacs. Un gesto vale per ciò che hai
 sotto il cursore:
 
-| Tasto   | Su un garzone                      | Su un cantiere           |
-|---------+------------------------------------+--------------------------|
-| =RET=   | ci vai                             | apri la cartella         |
-| =TAB=   | apre e chiude il dettaglio         | apre e chiude la sezione |
-| =r=     | rispondi a ciò che chiede          |                          |
-| =s=     | gli dici una riga                  |                          |
-| =G=     | lo rilanci, se è uscito            |                          |
-| =k=     | lo chiudi, come =C-x k=            |                          |
-| =+=     | apri un altro garzone nel cantiere | apri un garzone lì       |
-| =n= =p= | la riga dopo, la riga prima        | lo stesso                |
-| =g= =q= | rilegge, chiude                    | lo stesso                |
+| Tasto   | Su un garzone                                              | Su un cantiere           |
+|---------+------------------------------------------------------------+--------------------------|
+| =RET=   | ci vai                                                     | apri la cartella         |
+| =TAB=   | apre e chiude il dettaglio                                 | apre e chiude la sezione |
+| =r=     | rispondi a ciò che chiede                                  |                          |
+| =s=     | gli dici una riga                                          |                          |
+| =G=     | lo rilanci, se è uscito                                    |                          |
+| =k=     | lo chiudi, come =C-x k=                                    |                          |
+| =+=     | apri un altro garzone nel cantiere, e chiede in che canale | apri un garzone lì       |
+| =n= =p= | la riga dopo, la riga prima                                | lo stesso                |
+| =g= =q= | rilegge, chiude                                            | lo stesso                |
 
-- *Rispondere vuole un gesto in più.* =r= mostra la domanda intera, e poi
-  chiede sì, sempre o no. In un elenco =n= va alla riga dopo: se volesse
-  dire no, negheresti un permesso muovendoti.
+- *Rispondere vuole un gesto in più.* =r= mostra la domanda intera in un
+  buffer suo: che cosa chiede, la modifica come diff, il resto di ciò che lo
+  strumento riceve. Lì =y=, =a= e =n= rispondono, come nel buffer del garzone,
+  e =q= la lascia com'è. Nell'elenco =n= va alla riga dopo: se volesse dire no,
+  negheresti un permesso muovendoti. La risposta va a quella domanda, o a
+  nessuna.
 - *Un gesto fa ciò che fa nel buffer del garzone*, né più né meno: è lo
   stesso comando, detto da qui.
 - *Ciò che un canale non sa fare, da qui non si fa.* Nel terminale i
-  permessi li tiene l'agente: =r= ti porta da lui.
+  permessi li tiene l'agente: =r= ti porta da lui. Una riga non si scrive a
+  chi nel terminale aspetta una risposta: la prenderebbe per la tua.
+- *L'elenco resta dov'è.* Solo andare da qualcuno, o aprirlo, cambia ciò che
+  vedi.
 
 ** I comandi
 
@@ -552,6 +560,7 @@ ponteggio-pontata        garzone e stato, il buffer che li porta; la riga, l'ele
   └ ponteggio-sessione   il canale testo: il buffer e i comandi
       └ ponteggio-acp        la fonte di chi parla ACP
       └ ponteggio-harness    la fonte di un modello
+ponteggio-acts           i tuoi gesti dall'elenco, e la domanda
 ponteggio-strumenti      i tuoi gesti, dati a un garzone
 #+end_example
 

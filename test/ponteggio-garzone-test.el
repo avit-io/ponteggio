@@ -26,6 +26,19 @@
     (ponteggio-sessione-event buffer (ponteggio-told-ready (or (ponteggio-conversation (current-buffer)) "s-1")
                                                            nil))))
 
+(defvar ponteggio-garzone-test--heard nil
+  "What was said and answered to the garzoni in text, the last first: (ID WHAT ...).")
+
+(cl-defmethod ponteggio-canale-say ((_channel (head quiet)) buffer text)
+  "Hear TEXT, for BUFFER: a turn begins."
+  (push (list (ponteggio-garzone-id buffer) 'say text) ponteggio-garzone-test--heard)
+  (ponteggio-sessione-event buffer (ponteggio-told-said text)))
+
+(cl-defmethod ponteggio-canale-answer ((_channel (head quiet)) buffer ask yes)
+  "Hear YES, or no, on ASK, for BUFFER."
+  (push (list (ponteggio-garzone-id buffer) 'answer ask yes) ponteggio-garzone-test--heard)
+  (ponteggio-sessione-event buffer (ponteggio-told-answered (nth 1 ask) yes)))
+
 (defun ponteggio-garzone-test--in-a-yard (thunk)
   "Call THUNK where garzoni can be opened and no agent runs, and close them all."
   (let ((ponteggio-agents

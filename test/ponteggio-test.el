@@ -1307,7 +1307,7 @@ Nil if the lines the patch says were there are not."
               (lambda (old new)
                 (let ((text (lambda (lines) (and lines (concat (string-join lines "\n") "\n")))))
                   (equal (ponteggio-test--apply
-                          old (ponteggio-acp--patch
+                          old (ponteggio-acp-patch
                                `((path . "f") (oldText . ,(funcall text old))
                                  (newText . ,(or (funcall text new) "")))))
                          new)))))
@@ -1391,7 +1391,7 @@ Nil if the lines the patch says were there are not."
 (ert-deftest ponteggio-sessione-patch-is-the-lines-that-changed ()
   "The diff of a change: the lines that changed, and three around them."
   (let ((patch (lambda (old new)
-                 (ponteggio-acp--patch `((path . "f") (oldText . ,old) (newText . ,new)))))
+                 (ponteggio-acp-patch `((path . "f") (oldText . ,old) (newText . ,new)))))
         (numbered (lambda (letter changed)
                     (mapconcat (lambda (n) (if (equal n changed) "b5" (format "%s%d" letter n)))
                                (number-sequence 1 10) "\n"))))

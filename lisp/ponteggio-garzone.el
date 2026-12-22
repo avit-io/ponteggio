@@ -550,11 +550,10 @@ garzone."
          (and current-prefix-arg
               (completing-read "Send to: "
                                (seq-map #'buffer-name (ponteggio-garzone--running)) nil t))))
-  (let* ((target (if buffer (get-buffer buffer) (ponteggio-terminal--of (ponteggio-terminal--here))))
-         (process (and target (get-buffer-process target))))
-    (unless process
-      (user-error "No terminal runs here: `ponteggio-terminal' opens it"))
-    (process-send-string process (ponteggio-terminal-input text))))
+  (let ((target (or (if buffer (get-buffer buffer) (ponteggio-terminal--of (ponteggio-terminal--here)))
+                    (user-error "No terminal runs here: `ponteggio-terminal' opens it"))))
+    (when-let* ((why (ponteggio-deaf target))) (user-error "%s" why))
+    (process-send-string (get-buffer-process target) (ponteggio-terminal-input text))))
 
 ;;;###autoload
 (defun ponteggio-garzone-again ()
@@ -562,17 +561,22 @@ garzone."
 Of a garzone: the same agent in the same directory, in a new terminal that
 takes the name, the columns and the window of the old one, and who it is.  It is
 a new session: what the agent remembers of the old one is its own affair.  Of a
-session: the agent takes it up again, in the buffer it was in."
+session: the agent takes it up again, in the buffer it was in.  If no window
+shows it, none does after."
   (interactive)
   (when (get-buffer-process (current-buffer))
     (user-error "The agent still runs here"))
   (pcase ponteggio-buffer-what
     ((pred ponteggio-text-p) (ponteggio-sessione-run (current-buffer)))
     ((and `(garzone . ,_) what)
-     (let ((old (current-buffer))
-           (name (buffer-name)))
+     (let* ((old (current-buffer))
+            (name (buffer-name))
+            (window (get-buffer-window old t)))
        ;; In the window of the old one, as it was.
-       (with-current-buffer (ponteggio-garzone-open name what #'switch-to-buffer)
+       (with-current-buffer (ponteggio-garzone-open
+                             name what (and window
+                                            (lambda (buffer)
+                                              (with-selected-window window (switch-to-buffer buffer)))))
          (kill-buffer old)
          (rename-buffer name))))
     (_ (user-error "No agent to start again here"))))
