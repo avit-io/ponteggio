@@ -1,5 +1,6 @@
 #+title: Ponteggio
 #+subtitle: Lavorare in Emacs con i terminali, i progetti e gli agenti, in un posto solo
+#+repository: https://github.com/avit-io/ponteggio
 
 Il ponteggio sta davanti alla parete: regge chi lavora, più d'uno alla
 volta, e a lavoro finito si smonta. Qui la parete è Emacs, e chi lavora
