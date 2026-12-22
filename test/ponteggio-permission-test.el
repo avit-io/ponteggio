@@ -106,7 +106,7 @@ Each step is an effect without what it goes on with; a question has its answer."
       (`((prompt ,question ,k) . ,rest)
        (next (append (funcall k (if answers (sinopia-ok (car answers)) (sinopia-err 'no-person))) rest)
              (cdr answers) (cons (list 'prompt question (car answers)) done)))
-      (`((,(and tag (or 'read 'ask 'run 'live)) ,what ,k) . ,rest)
+      ((and `((,tag ,what ,k) . ,rest) (guard (memq 'k (assq tag sinopia-effect-kinds))))
        (next (append (funcall k (sinopia-ok "")) rest) answers (cons (list tag what) done)))
       (`(,effect . ,rest) (next rest answers (cons effect done))))))
 
@@ -176,6 +176,59 @@ the plan does what it did."
                                           (ponteggio-permission-test--steps
                                            guarded (make-list 1000 "y")))
                               (ponteggio-permission-test--steps plan nil)))))))
+
+;; Effects that Sinopia has not, one for each thing an effect can do.  They are added to its sum
+;; and to its kinds, as it would add them, and Ponteggio is told nothing.
+(defconst ponteggio-permission-test--added
+  '((erase changes) (move changes k) (look reads k) (note says) (quit leaves))
+  "Rows as those of `sinopia-effect-kinds', of effects that are not there.")
+
+(defun ponteggio-permission-test--with-added (thunk)
+  "Call THUNK where Sinopia has the effects of `ponteggio-permission-test--added' too."
+  (let ((sinopia-effect-kinds (append sinopia-effect-kinds ponteggio-permission-test--added))
+        (sinopia-effect
+         (sinopia-data 'sinopia-effect
+                       (append '((out text) (say text) (write path text) (read path k) (ask argv k)
+                                 (run argv k) (live argv k) (prompt text k) (exit code))
+                               (seq-map (pcase-lambda (`(,tag ,_ . ,k)) (append (list tag 'what) k))
+                                        ponteggio-permission-test--added)))))
+    (funcall thunk)))
+
+(sinopia-law-ert
+ (sinopia-law 'permission-goes-by-the-kind
+              "What changes the world Sinopia says, and it is asked, also of an effect not there yet.
+Of every effect there is, and of some that could be: a change is done after a
+yes and not after a no, and nothing else is asked; and so for what follows it.
+An always, said to a change nobody knows, is for that one."
+              (list (sinopia-gen-element (append sinopia-effect-kinds ponteggio-permission-test--added))
+                    (sinopia-gen-element '("y" "a" "n" nil)))
+              (pcase-lambda (`(,tag ,kind . ,k) answer)
+                (ponteggio-permission-test--with-added
+                 (lambda ()
+                   (let* ((command (memq tag '(ask run live)))
+                          (what (cond (command '("ls")) ((eq tag 'exit) 0) (t "/w/a b")))
+                          (words (cond (command "run ls")
+                                       ((eq tag 'write) "write /w/a b")
+                                       (t (format "%s \"/w/a b\"" tag))))
+                          (step (append (list tag what) (and (eq tag 'write) '("x"))))
+                          (yes (member answer '("y" "a")))
+                          (after '((erase "/w/b")))
+                          (asked (lambda (words does)
+                                   (cons (list 'prompt (concat words "\n") answer)
+                                         (if yes does
+                                           (list (list 'out (format "The user said no to: %s\n" words)))))))
+                          (follows (and k (funcall asked "erase /w/b" after)))
+                          (steps (ponteggio-permission-test--steps
+                                  (ponteggio-harness-guard
+                                   (list (append step (and k (list (lambda (_) after))))) nil)
+                                  (list answer answer))))
+                     (and (equal steps
+                                 (pcase tag
+                                   ('prompt (cons (list 'prompt what answer) follows))
+                                   ((guard (eq kind 'changes)) (funcall asked words (cons step follows)))
+                                   (_ (cons step follows))))
+                          (or (not (memq tag '(erase move)))
+                              (equal (ponteggio-harness-always-of words) words)))))))))
 
 (sinopia-law-ert
  (sinopia-law 'permission-always-is-no-wider

@@ -252,7 +252,7 @@ sempre. Oggi ci sono due harness:
   `ponteggio-agents`, anche Claude Code, nella modalità con cui comincia, e dice solo ai garzoni
   che ha aperto lui.
 
-Ciò che cambia il mondo si riconosce dal costruttore del piano: prima di ogni scrittura e di ogni
+Che cosa cambia il mondo lo dice Sinopia, per ogni effetto di un piano: prima di ogni scrittura e di ogni
 comando il garzone chiede (`y`, `a`, `n`), la riga dice `!`, e `C-c p n` ti ci porta. «Sempre» vale
 finché il garzone vive: per una scrittura, tutte le scritture; per un comando, quel programma
 (`make`, non ogni comando). Un no non fa niente, e il modello lo sa. Un percorso fuori dal cantiere,
