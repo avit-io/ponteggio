@@ -1,111 +1,159 @@
-#+title: Proposta: la revisione su un worktree
-#+subtitle: Rivedere i file, non il racconto
+#+title: Proposta: un garzone sul suo worktree
+#+subtitle: Affidare un lavoro, guardarlo, unirlo o buttarlo
 
-Le scelte sono decise; il resto ne segue. Da approvare prima del codice.
+Da approvare prima del codice.
 
-Oggi la revisione è ciò che l'agente racconta: le patch che arrivano con
-gli strumenti di modifica, nel canale testo. Non basta, e la prova con
-=claude-agent-acp= 0.107.0 lo mostra: un file creato con =Write= ha il
-diff in un messaggio e la fine dello strumento in un altro, e Ponteggio
-lo perde; ciò che cambia la shell non arriva mai; nel canale terminale
-non c'è niente. La revisione deve guardare i file, non il racconto.
+* Il problema
+
+I garzoni di un cantiere lavorano tutti nella tua cartella, dove lavori
+anche tu.
+
+- Due che toccano lo stesso file si pestano i piedi.
+- =git diff= mescola tutto: non dice chi ha fatto che cosa.
+- Buttare il lavoro di uno senza toccare il tuo è difficile.
+- La revisione di oggi (=d=, nel canale testo) è ciò che l'agente racconta:
+  ciò che cambia la shell non c'è, e nel terminale non c'è niente.
 
 * L'idea
 
-Un garzone può lavorare in un worktree suo: una copia di lavoro di git,
-con un ramo suo, accanto alla tua. Lì cambia ciò che vuole, con gli
-strumenti o con la shell, in qualunque canale; la tua copia non la
-tocca. La revisione è ciò che nel worktree differisce dal punto da cui
-è partito. Quando hai visto, lo prendi o lo butti.
+Un /worktree/ è una seconda cartella dello stesso repository, su un altro
+ramo: la storia è la stessa, i file sono separati.
+
+#+begin_example
+~/src/api                  main    la tua: nessuno la tocca
+~/src/api.ponteggio/pdf    pdf     solo del garzone
+#+end_example
+
+Il lavoro di un garzone è allora un ramo che vive poco, come quello di una
+PR. Di un worktree si chiede sempre una cosa sola: *che cosa, qui, non è
+ancora nel tronco*. È ciò che guardi, ed è ciò che perderesti buttandolo.
+
+* Una giornata
+
+#+begin_example
+      s  «manca il test»
+   ┌───────────────────┐
+   ▼                   │
+lavora ──► fermo ──► = guardi ──► si unisce ──► D pulisci
+                       │
+                       └────► da buttare ──► D
+#+end_example
+
+1. *Apri*: =w= sull'elenco, o =C-c p w=. Dai un nome al lavoro (=pdf=), scegli
+   terminale o testo, e gli dici che cosa fare.
+2. *Guardi*: ~=~, quando è fermo o quando vuoi.
+3. *Correggi*: =s=, e riguardi. È il giro che si fa di più.
+4. *Si unisce*: un ramo e una PR come le altre. Il commit lo fa il garzone, se
+   glielo chiedi, o tu con Magit: il suo buffer è nella sua cartella.
+5. *Pulisci*: =D=.
 
 * Le scelte
 
-1. *A richiesta.* Aprendo un garzone (=C-c p g=, =C-c p S=) in una cartella
-   che è in git, Ponteggio chiede «In a worktree? (y or n)», sempre, dopo
-   la cartella. Fuori da git non chiede.
-2. *Dove.* Accanto al repository, in =REPO.ponteggio/NOME=, non dentro:
-   git e gli strumenti non vedono un repository nel repository.
-3. *Il cantiere* resta la cartella che hai scelto: l'elenco raggruppa per
-   cantiere. Il worktree è dove il garzone lavora, e l'elenco lo dice in
-   una colonna =Worktree=.
-4. *La parola* è /worktree/, quella di git, senza tradurla.
-5. *La revisione* è tutto ciò che differisce dalla base. L'ultimo turno
-   chiederebbe una fotografia a ogni turno: si aggiunge dopo, se serve.
-6. *L'ambiente.* Ponteggio non fa =direnv allow=: è un permesso tuo. Il
-   garzone parte, e envrc dice che il worktree aspetta il permesso.
-7. *I figli.* Un agente aperto con =open-agent= da uno che è in un
-   worktree, nello stesso repository, ha un worktree suo, fatto dal ramo
-   del padre. Non chiede niente: chi apre è l'agente, e la domanda è tua.
-8. *Senza worktree* ~C-c p =~ dice che non c'è: «No worktree here: open the
-   garzone in one to review it». La revisione sulle patch raccontate si
-   toglie: un modo solo.
+1. *Lo dici tu.* =+= apre nella tua cartella, per lavorarci insieme; =w= su un
+   worktree, per affidare un lavoro. Nessuna domanda agli altri, e chi lavora
+   già nella tua cartella non ci si sposta: le sue modifiche sono mescolate
+   alle tue.
+2. *Il nome è del lavoro.* =w= lo chiede e propone =AGENTE-1=. È il nome del
+   ramo, della cartella e del buffer: con una PR è quello che si legge.
+3. *Dove.* Accanto al repository, in =REPO.ponteggio/NOME=, non dentro: git e
+   gli strumenti non vedono un repository nel repository.
+4. *Il tronco* è il ramo della tua cartella quando apri, di solito =main=. Il
+   worktree parte dal suo ultimo commit, e il tronco si ricorda nella parte di
+   git che è del worktree: resta se il garzone cambia ramo, e se ne va con lui.
+5. *Il cantiere resta la tua cartella*, e nell'elenco il garzone sta lì. Che
+   lavora su un worktree si legge nella sua riga.
+6. *L'ambiente è quello del cantiere*: gli stessi programmi che hai tu. Un
+   =.envrc= che git non conosce nel worktree non c'è, e uno che c'è chiederebbe
+   =direnv allow= a ogni lavoro.
+7. *Ponteggio non fa commit e non unisce.* Lo fanno già il garzone, Magit e
+   GitHub.
 
 * Come va
 
-- *Aprire.* Il nome è =AGENTE-N=, col primo =N= che non ha già un ramo
-  =ponteggio/AGENTE-N=: =claude-1=, =claude-2=. Ponteggio fa
-  =git worktree add -b ponteggio/NOME REPO.ponteggio/NOME HEAD=, e
-  scrive la base, il commit di =HEAD=, nella configurazione del ramo
-  (=branch.ponteggio/NOME.ponteggio-base=): sta in git, sopravvive a
-  Emacs, e se ne va col ramo. Se hai scelto una sottocartella del
-  repository, il garzone lavora nella stessa sottocartella del worktree.
-  Il nome del buffer è quello di sempre (=claude: api=).
-- *Rivedere:* ~C-c p =~, nei due canali: ~=~ è il tasto del diff in
-  Emacs (~C-x v =~, e ~=~ in dired e in =vc-dir=). Nel buffer del canale
-  testo anche ~=~, al posto del =d= di oggi. Mostra in =diff-mode= tutto
-  ciò che il worktree ha di diverso dalla base: i commit del garzone, ciò
-  che non ha committato, i file nuovi. Git lo calcola con un indice
-  temporaneo (=GIT_INDEX_FILE=), senza toccare l'indice del garzone. Il
-  diff è nel worktree: =RET= su un pezzo apre il file del garzone. Il
-  =C-u d= di oggi, l'intera sessione, se ne va: è già ciò che ~=~ fa.
-- *Prendere:* =C-c p v=, il tasto del commit in Emacs (=C-x v v=, =v= in
-  =vc-dir=). Ciò che il garzone non ha committato si committa sul suo
-  ramo, con un messaggio che scrivi tu nel buffer di commit di Emacs
-  (=log-edit=, =C-c C-c= lo conferma), come ogni commit. Il ramo resta:
-  lo unisci tu, con gli strumenti di sempre. Se non c'è niente da
-  committare lo dice. Il garzone può continuare a lavorare.
-- *Buttare:* =C-c p D=, il tasto di ciò che si cancella davvero (=D= in
-  dired e in ibuffer). Dopo una domanda che dice se il ramo è già unito
-  al tuo =HEAD= o no, Ponteggio ferma il garzone, chiude il suo buffer, e
-  toglie il worktree e il ramo. Dopo che hai unito il ramo, è anche il
-  modo di fare pulizia.
-- *Chiudere il buffer* non tocca il worktree: il lavoro resta finché non
-  lo prendi o lo butti. =C-c p G= rilancia il garzone nello stesso
-  worktree.
-- *Ritrovarlo.* Dopo aver chiuso il buffer o Emacs, si riapre un garzone
-  scegliendo con =C-c p g= la cartella del worktree: Ponteggio lo
-  riconosce dal ramo =ponteggio/= e non chiede niente. Il cantiere è la
-  cartella corrispondente nel repository.
+** Guardare: ~=~
 
-La riga =+ file= nel buffer del canale testo resta, come notizia.
+In =diff-mode=, tutto ciò che nel worktree non è nel tronco: i commit, le
+modifiche non committate, i file nuovi. =RET= su un pezzo apre il file del
+garzone in quel punto.
+
+Si confronta col punto in cui il lavoro si stacca dal tronco, il tuo o quello
+di =origin=, il più avanti dei due. Così se =main= va avanti non si mescola, se
+il garzone si riallinea il diff resta il suo, e se il lavoro è unito è vuoto.
+L'indice del garzone non si tocca.
+
+Nel canale testo ~=~ prende il posto di =d=. In un garzone senza worktree dice
+che non ce n'è uno: un modo solo di rivedere.
+
+** Pulire, o buttare: =D=
+
+Prima guarda che cosa c'è di nuovo su =origin=, perché una PR si unisce là. Poi
+dice che cosa perderesti, e chiede:
+
+#+begin_example
+pdf: tutto è in main. Tolgo worktree e ramo? (y or n)
+pdf: 2 commit e 3 file non sono in main, e si perdono. Tolgo lo stesso? (yes or no)
+#+end_example
+
+Poi ferma il garzone, chiude il buffer, toglie la cartella e il ramo. Se il
+garzone ha cambiato ramo, toglie quello su cui è, e quello di partenza se non
+ha niente di suo. Il ramo su GitHub non lo tocca. Se =origin= non risponde lo
+dice, e giudica da ciò che sa.
+
+** Chiudere il garzone
+
+=k= chiude il buffer; il worktree resta. *Chiudere non perde mai il lavoro.*
+L'elenco lo mostra sotto il suo cantiere, senza garzone, anche dopo aver
+riavviato Emacs. Lì ~=~ lo guarda, =D= lo pulisce, =w= ci mette un garzone,
+=RET= apre la cartella.
+
+#+begin_example
+api  ~/src/api/
+ claude    claude   testo                 fermo
+ pdf       claude   terminale  worktree   * lavora   Edit: lib/pdf.el
+ login                         worktree   -          2 commit, 1 file
+#+end_example
+
+* Le leggi
+
+| Legge                          | Che cosa dice                                                                 |
+|--------------------------------+-------------------------------------------------------------------------------|
+| =worktree-leaves-yours-alone=  | aprire, guardare e pulire non cambiano la tua cartella, il tuo ramo, l'indice |
+| =review-is-what-trunk-has-not= | il diff, applicato a dove si stacca dal tronco, dà i file del worktree        |
+| =review-is-empty-once-merged=  | unito il lavoro con un merge, qui o su GitHub, non c'è niente da guardare     |
+| =review-is-not-of-others=      | ciò che il tronco ha di nuovo non è nel diff, riallineato o no                |
+| =clean-loses-nothing-unsaid=   | ciò che si perde è ciò che è stato detto: senza un sì non cambia niente       |
+| =close-keeps-the-worktree=     | chiudere il garzone, o Emacs, lascia worktree e ramo, e l'elenco li mostra    |
+
+* I passi
+
+1. *Dove lavora, nel valore.* Il garzone ha il cantiere e, se c'è, il
+   worktree.
+2. *Aprire*: =w= e =C-c p w=.
+3. *Guardare*: ~=~, al posto di =d=.
+4. *Pulire*: =D=.
+5. *Il worktree senza garzone* nell'elenco.
 
 * Che cosa non fa
 
-- Non copia nel worktree ciò che git ignora: =node_modules=, una build,
-  un =.envrc= non committato. Il worktree è ciò che git sa.
-- Non unisce da sé: il ramo è tuo.
-- Un figlio parte dall'ultimo commit del padre: ciò che il padre non ha
-  committato non c'è.
-- Un figlio aperto in un altro repository, o da un padre senza worktree,
-  si apre come oggi, senza worktree.
-- Una cartella che non è in git non ha worktree: il garzone si apre come
-  oggi, e ~C-c p =~ lo dice.
+- *I conflitti non spariscono.* Due lavori sulla stessa riga si scontrano
+  quando si uniscono. Lavori piccoli e uniti presto sono il rimedio.
+- *Non copia ciò che git non conosce*: =node_modules=, una build. Ciò che hai
+  a metà e non hai committato, il garzone non lo vede.
+- *Una PR unita con /squash/ o /rebase/* non si riconosce come unita: =D= dice che si
+  perde qualcosa, anche se il contenuto c'è.
+- *Fuori da git* =w= dice che non c'è un repository.
 
-* La prova
+* Da provare con un agente vero
 
-- Test, su un repository di git fatto nel test: aprire in un worktree
-  (ramo, cartella, base); la revisione vede un file nuovo fatto dalla
-  shell, una modifica e un commit, e lascia stare l'indice del garzone;
-  prendere committa; buttare toglie worktree e ramo; senza worktree
-  ~C-c p =~ lo dice.
-- Con un agente vero, prima del push: un garzone claude nel canale
-  terminale e uno nel canale testo, ognuno in un worktree; un file
-  scritto con =Write= e uno dalla shell compaiono in ~C-c p =~; =C-c p v= e
-  =C-c p D= nel repository vero di prova.
+- Claude Code chiede se ti fidi di una cartella nuova: a ogni worktree, o una
+  volta per tutte?
+- I permessi dati per sempre nel progetto valgono anche lì?
 
-* Dopo: il revisore
+* Dopo
 
-Con il worktree c'è anche che cosa rivedere, e serve chi lo faccia: un
-quarto harness, =revisore=, con gli strumenti del lettore e =review=, che dà
-il diff del worktree di un altro garzone, come lo mostra ~C-c p =~. È un
-=ask=: legge, e non chiede.
+- *I figli.* Un agente aperto con =open-agent= da chi è su un worktree: per ora
+  va dove gli si dice, come oggi. Un worktree suo, dal ramo di chi apre, quando
+  serve.
+- *Il revisore*, un quarto harness che legge ciò che mostra ~=~ di un altro
+  garzone, e non cambia niente.
+- *Dire qualcosa di un pezzo del diff* da lì, senza tornare all'elenco.
