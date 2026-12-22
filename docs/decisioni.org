@@ -79,7 +79,26 @@ riempiva la barra, si tagliava, e dei tab accanto restava solo il numero.
 Chi sono lo dice l'elenco. Supera l'idea di dirli per nome, dello stesso
 giorno.
 
+** L'elenco è il posto da cui lavori (2026-12-22)
+
+Era una parentesi: si apriva, si guardava, si chiudeva. Con più garzoni in
+più cantieri è invece il punto dove si decide che cosa fare, come lo stato
+di un repository in Magit, e da lì si agisce.
+
+- /Un nome teneva tre fatti./ =claude: api= diceva agente e cantiere, che
+  sparivano rinominandolo, e il canale non lo diceva niente. Ora ogni fatto
+  è del garzone, e il nome è solo il nome.
+- /Niente =magit-section=/ per ora: è una dipendenza in più, ed Emacs 30 sa già
+  raggruppare le righe di una tabella (=tabulated-list-groups=), come nel suo
+  elenco dei buffer. Ciò che l'elenco dice è un valore: cambiare chi lo
+  scrive non cambia le leggi.
+- /Niente sezione «ti aspettano» in cima/: ripeterebbe garzoni che ci sono
+  già. A chi aspetta porta =C-c p n=, e ogni titolo dice quanti sono.
+- /I segni su più garzoni/ (=m=, come in dired) dopo, se servono.
+
 ** L'elenco è una parentesi (2026-12-20)
+
+Superata da «L'elenco è il posto da cui lavori»; =tabulated-list-mode= resta.
 
 Si apre, si guarda, si chiude. È =tabulated-list-mode=, che Emacs ha già,
 e non una vista che Ponteggio tiene in piedi.
