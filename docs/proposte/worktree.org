@@ -159,7 +159,7 @@ api  ~/src/api/
 
 1. /Fatto./ *Dove lavora, nel valore.* Il garzone ha il cantiere e, se c'è,
    il worktree.
-2. *Aprire*: =w= e =C-c p w=.
+2. /Fatto./ *Aprire*: =w= e =C-c p w=.
 3. *Guardare*: ~=~, al posto di =d=.
 4. *Portare*: =a=.
 5. *Pulire*: =D=.

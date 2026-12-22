@@ -85,10 +85,11 @@ terminale, dove gli altri tasti vanno a chi ci lavora.
 |-----------|---------------------|-----------------------------------------------------------------------|
 | `C-c p g` | `ponteggio-garzone` | apre dove sei un garzone nel canale terminale, in una cartella; col prefisso chiede quale agente |
 | `C-c p S` | `ponteggio-sessione` | apre dove sei un garzone nel canale testo, in una cartella; col prefisso chiede quale agente |
+| `C-c p w` | `ponteggio-worktree` | apre dove sei un garzone su un worktree suo: i tuoi file restano come sono |
 | `C-c p G` | `ponteggio-garzone-again` | rilancia il garzone uscito; in testo riprende la conversazione |
 | `C-c p n` | `ponteggio-next`    | va al prossimo garzone che ti aspetta, in qualunque cantiere          |
 | `C-c p s` | `ponteggio-show`    | va a un garzone, di qualunque cantiere; chiede come `C-x b`           |
-| `C-c p e` | `ponteggio-list`    | i garzoni, per cantiere: che cosa chiede, che cosa fa, che cosa ha risposto; `RET` ci va, `TAB` apre il dettaglio, `r` risponde, `s` gli dice una riga, `G` rilancia, `k` chiude, `+` ne apre un altro |
+| `C-c p e` | `ponteggio-list`    | i garzoni, per cantiere: che cosa chiede, che cosa fa, che cosa ha risposto; `RET` ci va, `TAB` apre il dettaglio, `r` risponde, `s` gli dice una riga, `G` rilancia, `k` chiude, `+` ne apre un altro, `w` su un worktree suo |
 | `C-c p t` | `ponteggio-terminal` | va al terminale del progetto, e lo apre dove sei se non c'è; col prefisso, un altro |
 | `C-c p l` | `ponteggio-send` | manda la riga, o la regione, al terminale del progetto; col prefisso chiede a quale (diventerà: chiede sempre, e propone l'ultimo) |
 

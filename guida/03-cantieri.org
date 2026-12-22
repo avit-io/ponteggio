@@ -34,6 +34,32 @@ Con =C-u= davanti scegli anche quale agente.
 Il terminale del progetto (=C-c p t=) si apre nella stessa cartella, ma
 non è un garzone e non fa un cantiere: è una shell.
 
+* Affidare un lavoro: il worktree
+
+I garzoni di un cantiere lavorano nella tua cartella, dove lavori anche tu.
+Va bene per lavorare insieme. Per affidare un lavoro e rivederlo alla fine
+conviene una cartella solo sua: un /worktree/ di git, una seconda copia dei
+file dello stesso repository.
+
+1. =C-c p w=, o =w= sull'elenco (=C-c p e=).
+2. Emacs chiede il nome del lavoro, e propone =claude-1=: scrivi =pdf=.
+3. Chiede se nel terminale o in testo, e il garzone parte.
+
+Lavora in =api.ponteggio/pdf=, accanto ad =api=, su un ramo =pdf=, e i tuoi file
+restano come sono. Ha i programmi del tuo cantiere, e nell'elenco sta lì
+sotto, con =worktree= nella sua riga. Parte dal tuo ultimo commit: se hai file
+cambiati dopo, Emacs ti dice quanti non ci sono.
+
+Per guardare e tenere il suo lavoro usi git come sempre: dal suo buffer sei già
+nella sua cartella, e lì =C-x g= di Magit è il suo ramo. Quando non serve più:
+
+#+begin_example
+git worktree remove ../api.ponteggio/pdf
+git branch -D pdf
+#+end_example
+
+Il ramo tienilo, se il lavoro è solo lì.
+
 * I file non hanno cantiere
 
 Un file, un aiuto, una lista sono buffer di Emacs: Ponteggio non li

@@ -68,8 +68,8 @@
               # docs: a test holds the design and the laws together.
               fileset = pkgs.lib.fileset.unions [ ./lisp ./test ./docs ];
             };
-            # ripgrep: the tools of the reader search with it.
-            nativeBuildInputs = [ emacs pkgs.ripgrep ];
+            # ripgrep: the tools of the reader search with it.  git: the worktrees are its.
+            nativeBuildInputs = [ emacs pkgs.ripgrep pkgs.gitMinimal ];
           } ''
           export HOME=$TMPDIR
           cp -r $src/. . && chmod -R u+w .
