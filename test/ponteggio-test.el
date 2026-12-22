@@ -83,10 +83,14 @@ The windows are put back as they were, and the buffers are killed."
 (defconst ponteggio-test--busy
   (ponteggio-snapshot
    :all '(((garzone "4" claude "/work/web/src/" (terminal)) "e" (waiting nil))
-          ((garzone "1" claude "/work/api/" (terminal)) "b" (working))
+          ((garzone "1" claude "/work/api/" (terminal)) "b" (working)
+           ((said "fix it\n\nand test it") (helper 1 "read the docs") (helper 2 "run the tests"))
+           ((said . "fix it\n\nand test it") (did "Edit" . "/work/api/src/a.el")))
           ((garzone "5" shell "/work/api/" (terminal)) "shell" nil)
-          ((garzone "3" qwen "/work/web/" (text "s-1")) "qwen: web" (gone))
-          ((garzone "2" claude "/work/api/" (text "s-2")) "claude: api<2>" (waiting "Bash"))))
+          ((garzone "3" qwen "/work/web/" (text "s-1")) "qwen: web" (gone) nil
+           ((reply . "Fixed.\n") (goals ("a" . t) ("b")) (mode . "auto")))
+          ((garzone "2" claude "/work/api/" (text "s-2")) "claude: api<2>" (waiting "Bash")
+           ((ask 1 "Bash" ((toolCall (rawInput (command . "make test\nmake lint")))))))))
   "Four garzoni in three spaces and a terminal: one works, two wait, one is gone.")
 
 (ert-deftest ponteggio-line-says-how-many-wait ()
@@ -103,13 +107,20 @@ The windows are put back as they were, and the buffers are killed."
   "A list, as one reads it: the laws say what holds of all of them."
   (should (equal (seq-map (pcase-lambda (`(,_ ,title ,rows))
                             (cons (substring-no-properties title)
-                                  (seq-map (pcase-lambda (`(,id ,row)) (cons id (append row nil))) rows)))
+                                  (seq-map (pcase-lambda (`(,id ,row ,_)) (cons id (append row nil))) rows)))
                           (ponteggio-snapshot-sections ponteggio-test--busy))
                  '(("api  /work/api/  ! 1"
-                    ("1" "b" "claude" "terminale" "* lavora" "")
-                    ("2" "claude<2>" "claude" "testo" "! aspetta" "Bash"))
+                    ("1" "b" "claude" "terminale" "* lavora" "2 aiutanti · Edit: src/a.el")
+                    ("2" "claude<2>" "claude" "testo" "! aspetta" "Bash: make test"))
                    ("src  /work/web/src/  ! 1" ("4" "e" "claude" "terminale" "! aspetta" ""))
-                   ("web  /work/web/" ("3" "qwen" "qwen" "testo" "~ uscito" ""))))))
+                   ("web  /work/web/" ("3" "qwen" "qwen" "testo" "~ uscito" "obiettivi 1/2 · Fixed.")))))
+  (should (equal (seq-mapcat (pcase-lambda (`(,_ ,_ ,rows)) (seq-map (lambda (row) (nth 2 row)) rows))
+                             (ponteggio-snapshot-sections ponteggio-test--busy))
+                 '((("detto" "fix it" "and test it") ("fa" "Edit: src/a.el")
+                    ("aiutanti" "read the docs" "run the tests"))
+                   (("chiede" "Bash: make test" "make lint"))
+                   nil
+                   (("risposta" "Fixed.") ("obiettivi" "[x] a" "[ ] b") ("modalità" "auto"))))))
 
 (ert-deftest ponteggio-list-is-opened-and-closed ()
   "Opened again what one closed is closed, and once it is gone nothing listens for it."
@@ -126,10 +137,12 @@ The windows are put back as they were, and the buffers are killed."
                         '(ponteggio-list-go ponteggio-list-toggle next-line previous-line
                                             revert-buffer quit-window)))
          ;; Closed, one is on the title, and the rows are not seen; opened again it is so.
-         (let ((seen (lambda () (seq-count (lambda (name)
-                                             (goto-char (point-min))
-                                             (and (search-forward name nil t) (not (invisible-p (point)))))
-                                           names))))
+         ;; Of who has told nothing there is no more to open, and it is said.
+         (goto-char (point-min))
+         (search-forward "l-a")
+         (should-error (ponteggio-list-toggle) :type 'user-error)
+         (goto-char (point-min))
+         (let ((seen (lambda () (seq-count (lambda (name) (string-search name (buffer-string))) names))))
            (should (equal (funcall seen) 3))
            (ponteggio-list-toggle)
            (should (equal (get-text-property (point) 'ponteggio-space)
@@ -295,10 +308,11 @@ Once for each change, with the state before and after, in the buffer of the agen
         (ponteggio-state-say (current-buffer) '(idle) '(working))
         (should (equal said nil))
         ;; What the agent asks, in words, if it says it; or nothing after the name.
-        (setq-local ponteggio-buffer-asks "? Write asks leave")
-        (ponteggio-state-say (current-buffer) nil '(waiting nil))
-        (should (equal said (format "%s waits for you: ? Write asks leave" (buffer-name))))
-        (setq-local ponteggio-buffer-asks nil)
+        (setq-local ponteggio-buffer-pending
+                    '((said "x") (ask 1 "Bash" ((toolCall (rawInput (command . "rm -rf build/\nls")))))))
+        (ponteggio-state-say (current-buffer) nil '(waiting "Bash"))
+        (should (equal said (format "%s waits for you: Bash: rm -rf build/" (buffer-name))))
+        (setq-local ponteggio-buffer-pending nil)
         (ponteggio-state-say (current-buffer) nil '(waiting nil))
         (should (equal said (format "%s waits for you" (buffer-name))))))))
 
@@ -334,14 +348,23 @@ Once for each change, with the state before and after, in the buffer of the agen
     (should (equal (funcall read "{\"session_id\": \"abc123\", \"cwd\": \"/Users/me\",
   \"permission_mode\": \"default\", \"hook_event_name\": \"PermissionRequest\",
   \"tool_name\": \"Bash\", \"tool_input\": {\"command\": \"rm -rf node_modules\"}}")
-                   '(ok (permission "Bash"))))
+                   '(ok (permission "Bash" ((command . "rm -rf node_modules"))))))
+    (should (equal (funcall read "{\"hook_event_name\": \"UserPromptSubmit\", \"prompt\": \"fix it\"}")
+                   '(ok (prompt "fix it"))))
+    (should (equal (funcall read "{\"hook_event_name\": \"PostToolUse\", \"tool_name\": \"Edit\",
+  \"tool_input\": {\"file_path\": \"/w/a\"}, \"tool_response\": {\"success\": true}}")
+                   '(ok (tool "Edit" ((file_path . "/w/a"))))))
     (should (equal (funcall read "{\"hook_event_name\": \"Notification\",
   \"message\": \"Claude needs your permission\", \"notification_type\": \"permission_prompt\"}")
                    '(ok (notice "permission_prompt"))))
     (should (equal (funcall read "{\"hook_event_name\": \"Stop\", \"stop_hook_active\": true}")
-                   '(ok (stop))))
-    (should (equal (funcall read "{\"hook_event_name\": \"PostToolUseFailure\"}") '(ok (tool))))
-    (should (equal (funcall read "{\"hook_event_name\": \"Interrupt\"}") '(ok (stop))))
+                   '(ok (stop ""))))
+    (should (equal (funcall read "{\"hook_event_name\": \"Stop\", \"last_assistant_message\": \"Done.\"}")
+                   '(ok (stop "Done."))))
+    ;; What says more can lack: the event is the same.
+    (should (equal (funcall read "{\"hook_event_name\": \"PostToolBatch\", \"tool_calls\": []}")
+                   '(ok (tool "" nil))))
+    (should (equal (funcall read "{\"hook_event_name\": \"Interrupt\"}") '(ok (stop ""))))
     ;; An event that is not listened to, one that lacks what says it, and what is not JSON.
     (should (equal (car (funcall read "{\"hook_event_name\": \"PreToolUse\"}")) 'err))
     (should (equal (car (funcall read "{\"hook_event_name\": \"PermissionRequest\"}")) 'err))
@@ -357,17 +380,17 @@ Once for each change, with the state before and after, in the buffer of the agen
 It is written here again, and not taken from the code, to be compared with it."
   (pcase-exhaustive hook
     ('(start) '(idle))
-    ('(prompt) '(working))
+    (`(prompt ,_) '(working))
     ((guard (equal state '(gone))) state)
-    ('(tool) '(working))
-    (`(permission ,tool) (list 'waiting tool))
+    (`(tool . ,_) '(working))
+    (`(permission ,tool ,_) (list 'waiting tool))
     (`(notice ,kind)
      (if (and (member kind '("permission_prompt" "elicitation_dialog" "elicitation_url_dialog"
                              "agent_needs_input"))
               (not (eq (car state) 'waiting)))
          '(waiting nil)
        state))
-    ('(stop) '(idle))
+    (`(stop ,_) '(idle))
     ('(end) '(gone))))
 
 (defun ponteggio-test--after-hooks (hooks)
@@ -384,10 +407,10 @@ It is written here again, and not taken from the code, to be compared with it."
 
 (ert-deftest ponteggio-hooks-follow-a-turn ()
   "A turn of Claude Code, a hook after the other, and the state after each."
-  (let ((hooks '((start) (prompt) (permission "Bash") (notice "permission_prompt") (tool)
-                 (notice "idle_prompt") (permission "Bash") (permission "Edit") (stop) (end)
+  (let ((hooks '((start) (prompt "x") (permission "Bash" nil) (notice "permission_prompt") (tool "Bash" nil)
+                 (notice "idle_prompt") (permission "Bash" nil) (permission "Edit" nil) (stop "ok") (end)
                  ;; What comes late, when it is gone; and then /clear, which begins again.
-                 (stop) (notice "permission_prompt") (start))))
+                 (stop "ok") (notice "permission_prompt") (start))))
     (should (equal (seq-map (lambda (n) (ponteggio-test--after-hooks (seq-take hooks n)))
                             (number-sequence 1 (length hooks)))
                    '((idle) (working) (waiting "Bash") (waiting "Bash") (working)
@@ -489,7 +512,7 @@ It is written here again, and not taken from the code, to be compared with it."
            (should (equal (ponteggio-test--line) ""))
            (should (equal (ponteggio-garzone-event
                            (buffer-local-value 'ponteggio-garzone-token (get-buffer name))
-                           (ponteggio-test--payload '(permission "Bash")))
+                           (ponteggio-test--payload '(permission "Bash" nil)))
                           nil))
            (should (equal (buffer-local-value 'ponteggio-buffer-state (get-buffer name)) nil))
            ;; From elsewhere one goes back to it; with another, there are two.
@@ -680,25 +703,25 @@ Its size is taken once, as it starts: what the window does before is lost."
                   (should (equal (ponteggio-garzone-event token (ponteggio-test--payload event))
                                  nil))
                   ponteggio-buffer-state)))
-      (should (equal (funcall tell "token-1" '(prompt)) '(working)))
-      (should (equal (funcall tell "token-1" '(permission "Bash")) '(waiting "Bash")))
+      (should (equal (funcall tell "token-1" '(prompt "x")) '(working)))
+      (should (equal (funcall tell "token-1" '(permission "Bash" nil)) '(waiting "Bash")))
       ;; Of a garzone that is not there, and what is not an event: nothing changes.
-      (should (equal (funcall tell "token-2" '(stop)) '(waiting "Bash")))
+      (should (equal (funcall tell "token-2" '(stop "")) '(waiting "Bash")))
       (should (equal (ponteggio-garzone-event "token-1" "not base64, not JSON") nil))
       (should (equal (ponteggio-garzone-event "token-1" (base64-encode-string "{}" t)) nil))
       (should (equal ponteggio-buffer-state '(waiting "Bash")))
-      (should (equal (funcall tell "token-1" '(stop)) '(idle)))
+      (should (equal (funcall tell "token-1" '(stop "")) '(idle)))
       ;; What a buffer is and how it is doing are of the buffer, whatever its mode becomes.
       (text-mode)
       (should (equal (list (cddr ponteggio-buffer-what) ponteggio-buffer-state)
                      '((claude "/w/" (terminal)) (idle))))
-      (should (equal (funcall tell "token-1" '(prompt)) '(working)))
+      (should (equal (funcall tell "token-1" '(prompt "x")) '(working)))
       ;; A garzone of an agent that is not known, or that tells nothing: nobody reads what
       ;; is handed for it.
       (setq-local ponteggio-buffer-what (ponteggio-garzone-new 'nobody "/w/" '(terminal)))
-      (should (equal (funcall tell "token-1" '(stop)) '(working)))
+      (should (equal (funcall tell "token-1" '(stop "")) '(working)))
       (setq-local ponteggio-buffer-what (ponteggio-garzone-new 'shell "/w/" '(terminal)))
-      (should (equal (funcall tell "token-1" '(stop)) '(working))))))
+      (should (equal (funcall tell "token-1" '(stop "")) '(working))))))
 
 ;;;; The spia: the state in the line, and the next that waits
 
@@ -1198,6 +1221,43 @@ as envrc gives one."
                   (equal (ponteggio-test--after (append events '((end)) late)) '((gone)))))))
 
 (sinopia-law-ert
+ (sinopia-law 'known-reply-is-its-pieces
+              "Of a reply that comes in pieces is known what is of it whole: its first line.
+What was said before it, another reply too, is not in it."
+              (list (ponteggio-test--gen-turns)
+                    (sinopia-gen-list (sinopia-gen-string "ab `\n"))
+                    (sinopia-gen-string "ab\n"))
+              (lambda (events pieces other)
+                (let ((known (lambda (&rest replies)
+                               (ponteggio-first-line
+                                (or (alist-get
+                                     'reply (seq-reduce #'ponteggio-known-after
+                                                        (append events `((reply ,other) (note "x"))
+                                                                (seq-map #'ponteggio-told-reply replies))
+                                                        nil))
+                                    "")))))
+                  (or (null pieces)
+                      (and (equal (apply known pieces) (funcall known (apply #'concat pieces)))
+                           (equal (apply known pieces)
+                                  (ponteggio-first-line (apply #'concat pieces)))))))))
+
+(sinopia-law-ert
+ (sinopia-law 'known-is-of-this-turn
+              "Once you say something, of what was known only your goals and its mode are left.
+What you said is known until you say something else."
+              (list (ponteggio-test--gen-turns) (ponteggio-test--gen-turns)
+                    (sinopia-gen-element '("fix it" "a\nb")))
+              (lambda (before after text)
+                (let* ((known (seq-reduce #'ponteggio-known-after before nil))
+                       (said (ponteggio-known-after known (ponteggio-told-said text)))
+                       (after (seq-remove (lambda (event) (eq (car event) 'said)) after)))
+                  (and (equal (seq-sort-by #'car #'string< said)
+                              (append (seq-filter #'identity (list (assq 'goals known) (assq 'mode known)))
+                                      (list (cons 'said text))))
+                       (equal (alist-get 'said (seq-reduce #'ponteggio-known-after after said))
+                              text))))))
+
+(sinopia-law-ert
  (sinopia-law 'ponteggio-sessione-shows-every-event
               "Whatever came before it, an event is shown as text, and so is its text."
               (list (sinopia-gen-element ponteggio-test--told)
@@ -1211,7 +1271,7 @@ as envrc gives one."
               "There are as many goals as you set, and no more reached than the agent said."
               (list (ponteggio-test--gen-turns))
               (lambda (events)
-                (let ((goals (seq-reduce #'ponteggio-sessione-goals events nil))
+                (let ((goals (seq-reduce #'ponteggio-goals-after events nil))
                       (count (lambda (tag) (seq-count (lambda (event) (eq (car event) tag)) events))))
                   (and (= (length goals) (funcall count 'goal))
                        (<= (seq-count #'cdr goals) (funcall count 'reached)))))))
@@ -1643,7 +1703,7 @@ ARGUMENTS) calls TOOL and gives the text it answers.  The script is ended after.
          (buffer (ponteggio-sessione-start root 'stand-in nil "default")))
     (unwind-protect
         (should (equal (ponteggio-test--until
-                        (lambda () (equal (buffer-local-value 'ponteggio-sessione-current-mode buffer)
+                        (lambda () (equal (ponteggio-known 'mode buffer)
                                           "default")))
                        t))
       (set-process-query-on-exit-flag (get-buffer-process buffer) nil)
@@ -1674,8 +1734,7 @@ never a terminal, which would run what it is sent."
          (terminal (format "shell: %s" name))
          (parent (generate-new-buffer " parent"))
          (opened nil)
-         (mode (lambda (buffer) (buffer-local-value 'ponteggio-sessione-current-mode
-                                                    (get-buffer buffer))))
+         (mode (lambda (buffer) (ponteggio-known 'mode (get-buffer buffer))))
          (id (lambda (buffer) (ponteggio-garzone-id (get-buffer buffer))))
          (text (lambda (buffer) (with-current-buffer buffer (buffer-string)))))
     ;; Who calls the tools: a session of the stand-in, in its mode default.
@@ -1683,7 +1742,7 @@ never a terminal, which would run what it is sent."
       (ponteggio-sessione-mode)
       (setq-local ponteggio-buffer-what (ponteggio-garzone-new 'stand-in root '(text "s-0")))
       (setq-local ponteggio-acp-key "ponteggio-test-tools")
-      (setq-local ponteggio-sessione-current-mode "default"))
+      (setq-local ponteggio-buffer-known '((mode . "default"))))
     (should
      (ponteggio-test--with-server
       (lambda ()
@@ -1731,7 +1790,7 @@ never a terminal, which would run what it is sent."
                   (sleep-for 0.2)
                   (should-not (file-exists-p (expand-file-name "out" root)))
                   ;; Who opens is in a mode its agent cannot be in: it opens, and is not told.
-                  (with-current-buffer parent (setq-local ponteggio-sessione-current-mode "plan"))
+                  (with-current-buffer parent (setq-local ponteggio-buffer-known '((mode . "plan"))))
                   (let ((other (car (split-string (funcall call "open-agent"
                                                            `((where . ,name) (message . "write a.txt")))
                                                   " is open"))))
@@ -1742,7 +1801,7 @@ never a terminal, which would run what it is sent."
                     (should (equal (funcall mode other) "auto"))
                     (should-not (string-search "> write" (funcall text other))))
                   ;; The agent takes another mode than the one asked: it is that, and not told.
-                  (with-current-buffer parent (setq-local ponteggio-sessione-current-mode "edits"))
+                  (with-current-buffer parent (setq-local ponteggio-buffer-known '((mode . "edits"))))
                   (let ((other (car (split-string (funcall call "open-agent"
                                                            `((where . ,name) (message . "write a.txt")))
                                                   " is open"))))
@@ -1762,7 +1821,7 @@ never a terminal, which would run what it is sent."
                   (should (string-search "No project or directory nowhere"
                                          (funcall call "open-agent"
                                                   '((where . "nowhere") (message . "x")))))
-                  (with-current-buffer parent (setq-local ponteggio-sessione-current-mode "default"))
+                  (with-current-buffer parent (setq-local ponteggio-buffer-known '((mode . "default"))))
                   (let ((answer (funcall call "tell" '((agent . "nobody") (message . "x")))))
                     (should (string-search "No agent has the id nobody" answer))
                     (should (string-search (format "%s, id %s" agent (funcall id agent)) answer))
@@ -1778,7 +1837,7 @@ never a terminal, which would run what it is sent."
 
 (ert-deftest ponteggio-sessione-goals-are-yours-and-the-agent-reaches-them ()
   "Goals set in a session; the agent reads them, and says one reached, with its tools."
-  (let ((goals (lambda (events) (seq-reduce #'ponteggio-sessione-goals events nil))))
+  (let ((goals (lambda (events) (seq-reduce #'ponteggio-goals-after events nil))))
     (should (equal (funcall goals '((goal "a") (said "x") (goal "b") (reached "b") (reached "c")))
                    '(("a") ("b" . t))))
     ;; Two of the same text: the first not reached is.
@@ -2275,7 +2334,7 @@ Also one that comes after a reading, which is over as soon as it begins."
                                                 "tells the others.  You may tell: " opened ", id "
                                                 (funcall id))))
             (should (equal (nth 3 told) "Goal 1 is reached: a.txt is there")))
-          (should (cdar ponteggio-sessione-goals))
+          (should (cdar (ponteggio-known 'goals)))
           ;; The one it opened it may tell.
           (should (equal (funcall (nth 4 (seq-find (lambda (tool) (equal (nth 1 tool) "tell"))
                                                    ponteggio-harness-tools-gestures))

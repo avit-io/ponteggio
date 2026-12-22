@@ -159,6 +159,15 @@ Lo stato dopo un evento è una funzione pura, che tiene anche ciò che è
 ponteggio-state-after : (State . open) × Event → (State . open)
 #+end_example
 
+Accanto c'è ciò che di un garzone *si sa*, e che lo stato non usa: l'ultima
+cosa che gli hai detto, l'ultimo strumento del turno, come comincia la sua
+risposta, il piano, gli obiettivi, la modalità. È un'altra funzione pura, sugli
+stessi eventi. Un turno nuovo dimentica quello di prima.
+
+#+begin_example
+ponteggio-known-after : Known × Event → Known
+#+end_example
+
 ** L'istantanea
 
 #+begin_example
@@ -199,11 +208,13 @@ posto da cui lavori: vedi tutto, e agisci su ciò che hai sotto il cursore.
  Garzone     Agente   Canale      Stato       In breve
 api  ~/src/api/  ! 1
  claude      claude   testo       ! aspetta   Bash: rm -rf build/
- fattura     claude   terminale   * lavora    2 aiutanti
+ fattura     claude   terminale   * lavora    2 aiutanti · Edit: lib/pdf.el
 web  ~/src/web/
- login       worker   testo       fermo       2 obiettivi su 3
+ login       worker   testo       fermo       obiettivi 1/2 · Il login ora va anche su mobile.
    detto       sistema il login su mobile
-   obiettivi   [x] test verdi  [x] niente avvisi  [ ] README
+   risposta    Il login ora va anche su mobile.
+   obiettivi   [x] test verdi
+               [ ] README
 #+end_example
 
 - *Una sezione per cantiere*, col nome, la cartella, e quanti lì ti
@@ -213,10 +224,13 @@ web  ~/src/web/
   cantiere, che è già il titolo. Agente e canale si leggono dal garzone, non
   dal nome: rinominato, restano.
 - *In breve* dice la cosa che conta di più: che cosa chiede, se aspetta;
-  altrimenti gli aiutanti via; altrimenti a che punto sono gli obiettivi.
-- *Il dettaglio* sta sotto la riga, e all'inizio è chiuso: ciò che gli hai
-  detto, la richiesta intera, gli aiutanti, gli obiettivi, la modalità. Dice
-  solo ciò che c'è.
+  l'ultimo strumento che ha usato, se lavora; come comincia la sua risposta, se
+  è fermo. Prima, se ci sono, gli aiutanti via e a che punto sono gli
+  obiettivi. Un file del cantiere si legge da lì.
+- *Il dettaglio* sta sotto la riga, e all'inizio è chiuso: la richiesta
+  intera, ciò che gli hai detto, che cosa fa, come ha risposto, gli aiutanti,
+  gli obiettivi, il piano, la modalità. Dice solo ciò che c'è, e di una cosa
+  lunga le prime righe: il resto è nel suo buffer.
 
 Si apre dove sei: sul garzone che hai davanti, o sul cantiere in cui è ciò
 che guardi; se sono due, uno nell'altro, quello più interno. Finché si vede, segue ciò che succede: uno stato che cambia, un
@@ -435,13 +449,15 @@ sezione: una legge nominata qui è un test, o [[file:passi.org][passi]] dice che
 
 ** Lo stato
 
-| Legge                                                          | Che cosa dice                                                               |
-|----------------------------------------------------------------+-----------------------------------------------------------------------------|
-| =ponteggio-sessione-waits-when-something-is-asked=             | aspetta quando qualcosa è chiesto e senza risposta, e solo allora           |
-| =ponteggio-sessione-is-not-idle-while-a-helper-works=          | non è fermo finché un aiutante non è tornato                                |
-| =ponteggio-sessione-is-in-a-turn-from-what-you-say-to-its-end= | un turno va da ciò che dici alla sua fine, uno alla volta                   |
-| =state-ready-begins-again=                                     | dopo =ready= è fermo, e niente è aperto                                     |
-| =state-gone-closes-everything=                                 | dopo =end= niente è aperto, e ciò che arriva tardi non lo riporta al lavoro |
+| Legge                                                          | Che cosa dice                                                                     |
+|----------------------------------------------------------------+-----------------------------------------------------------------------------------|
+| =ponteggio-sessione-waits-when-something-is-asked=             | aspetta quando qualcosa è chiesto e senza risposta, e solo allora                 |
+| =ponteggio-sessione-is-not-idle-while-a-helper-works=          | non è fermo finché un aiutante non è tornato                                      |
+| =ponteggio-sessione-is-in-a-turn-from-what-you-say-to-its-end= | un turno va da ciò che dici alla sua fine, uno alla volta                         |
+| =state-ready-begins-again=                                     | dopo =ready= è fermo, e niente è aperto                                           |
+| =known-reply-is-its-pieces=                                    | di una risposta a pezzi si sa ciò che si sa dell'intera, e niente di quella prima |
+| =known-is-of-this-turn=                                        | quando gli parli, di prima restano solo gli obiettivi e la modalità               |
+| =state-gone-closes-everything=                                 | dopo =end= niente è aperto, e ciò che arriva tardi non lo riporta al lavoro       |
 
 ** Le fonti
 
@@ -454,18 +470,19 @@ sezione: una legge nominata qui è un test, o [[file:passi.org][passi]] dice che
 
 ** La riga e l'elenco
 
-| Legge                           | Che cosa dice                                                                      |
-|---------------------------------+------------------------------------------------------------------------------------|
-| =line-counts-who-waits=         | la riga conta quanti nell'elenco aspettano                                         |
-| =next-goes-to-all-who-wait=     | andare al prossimo, ancora e ancora, passa da tutti                                |
-| =list-has-each-garzone-once=    | una voce per garzone, e nessun terminale                                           |
-| =list-keeps-a-space-together=   | una sezione per cantiere, coi suoi, anche se due hanno lo stesso nome              |
-| =list-order-is-its-own=         | l'ordine non dipende da che cosa guardi                                            |
-| =list-only-who-waits-asks=      | una richiesta si legge solo di chi aspetta                                         |
-| =list-row-is-a-line=            | una voce è una riga, qualunque cosa sia chiesta                                    |
-| =list-row-says-who-it-is=       | nome, agente e canale di una riga sono quelli del garzone, comunque l'hai chiamato |
-| =list-section-counts-who-waits= | ogni titolo conta chi aspetta lì, e insieme fanno la riga                          |
-| =list-detail-says-what-is-open= | il dettaglio dice ciò che è aperto, tutto, e niente di vuoto                       |
+| Legge                           | Che cosa dice                                                                               |
+|---------------------------------+---------------------------------------------------------------------------------------------|
+| =line-counts-who-waits=         | la riga conta quanti nell'elenco aspettano                                                  |
+| =next-goes-to-all-who-wait=     | andare al prossimo, ancora e ancora, passa da tutti                                         |
+| =list-has-each-garzone-once=    | una voce per garzone, e nessun terminale                                                    |
+| =list-keeps-a-space-together=   | una sezione per cantiere, coi suoi, anche se due hanno lo stesso nome                       |
+| =list-order-is-its-own=         | l'ordine non dipende da che cosa guardi                                                     |
+| =list-only-who-waits-asks=      | una richiesta si legge solo di chi aspetta                                                  |
+| =list-brief-says-what-counts=   | «in breve» è la richiesta di chi aspetta, ciò che fa chi lavora, la risposta di chi è fermo |
+| =list-row-is-a-line=            | una voce è una riga, e così ogni riga del dettaglio, qualunque cosa sia chiesta             |
+| =list-row-says-who-it-is=       | nome, agente e canale di una riga sono quelli del garzone, comunque l'hai chiamato          |
+| =list-section-counts-who-waits= | ogni titolo conta chi aspetta lì, e insieme fanno la riga                                   |
+| =list-detail-says-what-is-open= | il dettaglio dice ciò che è aperto, tutto, e niente di vuoto                                |
 
 ** Il buffer dell'elenco
 
@@ -549,7 +566,7 @@ pochi, e ognuno è uno:
 
 Chi vuole sapere quando uno stato cambia si aggiunge a
 =ponteggio-state-functions=: il messaggio nell'echo area e l'elenco fanno
-così. L'elenco, finché esiste, sente anche quando un buffer si apre, si
+così. Chi guarda anche ciò che se ne sa, a =ponteggio-known-functions=. L'elenco, finché esiste, sente anche quando un buffer si apre, si
 chiude o cambia nome; senza elenco Ponteggio non ascolta i buffer.
 
 * I limiti

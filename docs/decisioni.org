@@ -98,6 +98,22 @@ di un repository in Magit, e da lì si agisce.
 - /Non si ordina per colonna./ Le sezioni hanno un ordine loro, lo stesso di
   =C-c p n=, e chi aspetta si legge nel titolo.
 
+** Ciò che si sa di un garzone è una funzione (2026-12-22)
+
+L'elenco diceva =Bash= e non che cosa. Obiettivi e modalità stavano in due
+variabili del canale testo, e nel terminale ciò che gli hook dicono (che
+cosa hai scritto, lo strumento e il suo argomento, la risposta) si buttava.
+Ora si raccoglie in un punto solo, dagli eventi, per ogni canale.
+
+- /Accanto allo stato, non dentro/: lo stato decide chi ti aspetta, e deve
+  restare piccolo.
+- /Della risposta si tiene la prima riga./ Arriva a pezzi, decine al secondo:
+  l'elenco si riscrive finché la prima riga non è intera, e poi no.
+- /Nel terminale lo strumento si sa quando ha finito/, non quando comincia:
+  sentire anche l'inizio vorrebbe un processo in più per ogni strumento.
+- /Da chiuso non si nasconde, non si scrive./ Niente testo invisibile, e il
+  cursore non può finirci dentro.
+
 ** I tasti dell'elenco (2026-12-22)
 
 Dove Emacs ha una convenzione, è quella. I nomi sono inglesi, come i

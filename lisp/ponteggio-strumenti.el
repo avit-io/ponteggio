@@ -89,7 +89,7 @@ nobody was asked.  A project that is there is said by its name."
   "What the agent of the session in BUFFER is let do: its agent and its mode.
 A list: two agents are let do the same when their lists are equal."
   (list (nth 2 (buffer-local-value 'ponteggio-buffer-what buffer))
-        (buffer-local-value 'ponteggio-sessione-current-mode buffer)))
+        (ponteggio-known 'mode buffer)))
 
 (defun ponteggio-strumenti-open-agent (from where message)
   "Open an agent in WHERE and tell it MESSAGE, for the session in FROM.

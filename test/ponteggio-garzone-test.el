@@ -76,10 +76,12 @@ EVENT is a pair: what is told in a terminal, and in text."
 ;;;; What happens to them
 
 (defconst ponteggio-garzone-test--events
-  '(((start) . (reply "x")) ((prompt) . (said "x")) ((tool) . (result t "x"))
-    ((permission "Bash") . (ask 1 "Bash" nil)) ((notice "permission_prompt") . (ask 2 "Edit" nil))
-    ((stop) . (done t)) ((end) . (end)) ((end) . (end)) ((tool) . (answered 1 t)) ((tool) . (goal "x"))
-    ((tool) . (helper 1 "x")) ((stop) . (note "x")))
+  '(((start) . (reply "x")) ((prompt "x") . (said "x"))
+    ((tool "Edit" ((file_path . "/w/api/a.el"))) . (use "Edit" "{\"file_path\":\"/w/web/a.el\"}"))
+    ((permission "Bash" ((command . "ls"))) . (ask 1 "Bash" nil))
+    ((notice "permission_prompt") . (ask 2 "Edit" nil))
+    ((stop "Done.") . (done t)) ((end) . (end)) ((end) . (end)) ((tool "" nil) . (answered 1 t))
+    ((tool "Bash" nil) . (goal "x")) ((tool "" nil) . (helper 1 "x")) ((stop "") . (note "x")))
   "What a garzone can tell: in a terminal, and in text.  That it ends counts twice.")
 
 (defun ponteggio-garzone-test--gen-steps ()
@@ -130,6 +132,7 @@ A step has the place of the garzone it happens to, among those opened."
     (list (ponteggio-garzone-test--who id)
           (buffer-local-value 'ponteggio-buffer-state buffer)
           (buffer-local-value 'ponteggio-buffer-pending buffer)
+          (buffer-local-value 'ponteggio-buffer-known buffer)
           (with-current-buffer buffer (buffer-string)))))
 
 (defun ponteggio-garzone-test--after (steps then)

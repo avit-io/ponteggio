@@ -12,6 +12,9 @@
 ;; know about how a garzone goes from working to waiting.  It is of two values together, the state
 ;; and what is open: the turn, the requests with no answer, the helpers that are not back.
 ;;
+;; What is known of it after an event is a function too, `ponteggio-known-after': what you said,
+;; what it does, how it answers.  The state does not need it, and who looks at it does.
+;;
 ;; On the buffer there is one gesture, and no other changes the state of a garzone: it tells,
 ;; `ponteggio-state-tell'.
 
@@ -95,27 +98,80 @@ ready again, or a turn begins."
       ((and `(done ,_) (guard (not (assq 'helper left)))) (cons (ponteggio-state-idle) left))
       (_ (cons (ponteggio-state-working) left)))))
 
+;;;; What is known after an event
+
+(defun ponteggio-goals-after (goals event)
+  "GOALS after EVENT: each (TEXT . REACHED), in the order they were set.
+A goal joins them; that it is reached marks the first one of that text not
+reached yet."
+  (pcase event
+    (`(goal ,text) (append goals (list (cons text nil))))
+    (`(reached ,text)
+     (let ((at (seq-position goals (cons text nil))))
+       (if at
+           (append (seq-take goals at) (list (cons text t)) (seq-drop goals (1+ at)))
+         goals)))
+    (_ goals)))
+
+(defun ponteggio-reply-after (reply piece)
+  "The first line of a reply after PIECE of it, REPLY being what there was.
+Once there is a line that says something, and is whole, the rest adds nothing."
+  (let* ((text (concat reply piece))
+         (whole (substring text 0 (or (string-match-p "\n[^\n]*\\'" text) 0)))
+         (first (ponteggio-first-line whole)))
+    (if (string-empty-p first) text (concat first "\n"))))
+
+(defun ponteggio-known-after (known event)
+  "What is known of a garzone after EVENT, KNOWN being what was: an alist.
+`said' is what you said last: with it a turn begins, and what was of the one
+before is forgotten.  `did' is the last tool it used in the turn, with what it
+gave it, (TOOL . WHAT).  `reply' is how its last reply begins, and `piece' is
+there while that can go on.  `plan' is what it means to do, each a pair
+\(STATUS . WHAT); `goals' are yours, each (TEXT . REACHED); `mode' is the one it
+is in.  What there is not has no key."
+  (pcase-let* ((with (lambda (known key value)
+                       (append (seq-remove (lambda (one) (eq (car one) key)) known)
+                               (and value (list (cons key value))))))
+               (without (lambda (known &rest keys)
+                          (seq-remove (lambda (one) (memq (car one) keys)) known)))
+               (still (if (eq (car event) 'reply) known (funcall without known 'piece))))
+    (pcase event
+      (`(ready . ,_) (funcall without still 'did 'plan))
+      (`(said ,text)
+       (funcall with (funcall without still 'did 'plan 'reply) 'said
+                (and (not (string-blank-p text)) text)))
+      (`(reply ,text)
+       (funcall with
+                (funcall with still 'reply
+                         (ponteggio-reply-after (and (alist-get 'piece known) (alist-get 'reply known))
+                                                text))
+                'piece t))
+      (`(use ,tool ,input) (funcall with still 'did (cons tool (ponteggio-tool-what input))))
+      ((or `(done ,_) `(end)) (funcall without still 'did))
+      (`(plan ,entries) (funcall with still 'plan entries))
+      (`(mode ,id) (funcall with still 'mode id))
+      ((or `(goal ,_) `(reached ,_))
+       (funcall with still 'goals (ponteggio-goals-after (alist-get 'goals known) event)))
+      (_ still))))
+
 ;;;; On the buffer
 
-(defvar-local ponteggio-buffer-pending nil
-  "What is open for the garzone in the buffer: its turn, its requests, its helpers.
-As `ponteggio-state-after' has it.")
-
-(put 'ponteggio-buffer-pending 'permanent-local t)
-
-(defun ponteggio-state-tell (buffer events &optional words)
+(defun ponteggio-state-tell (buffer events)
   "Move the garzone in BUFFER by EVENTS, each a `ponteggio-told'.
 They are one thing that happened: who listens hears of the state after them all,
-once.  WORDS, if given, says a request in words, for who is told that it waits."
+once; and who looks at what is known of it, if that has changed."
   (with-current-buffer buffer
-    (pcase-let ((`(,state . ,pending)
+    (pcase-let ((before (list ponteggio-buffer-pending ponteggio-buffer-known))
+                (`(,state . ,pending)
                  (seq-reduce #'ponteggio-state-after events
                              (cons (or ponteggio-buffer-state (ponteggio-state-idle))
                                    ponteggio-buffer-pending))))
       (setq-local ponteggio-buffer-pending pending)
-      (setq-local ponteggio-buffer-asks
-                  (when-let* ((words words) (asked (assq 'ask pending))) (funcall words asked)))
-      (ponteggio-state-set buffer state))))
+      (setq-local ponteggio-buffer-known
+                  (seq-reduce #'ponteggio-known-after events ponteggio-buffer-known))
+      (ponteggio-state-set buffer state)
+      (unless (equal before (list ponteggio-buffer-pending ponteggio-buffer-known))
+        (run-hook-with-args 'ponteggio-known-functions buffer)))))
 
 (defun ponteggio-state-begin (buffer)
   "Make the garzone in BUFFER as it is when a run begins: idle, with nothing open.

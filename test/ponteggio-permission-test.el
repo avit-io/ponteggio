@@ -310,7 +310,7 @@ whether it is still there."
   "A buffer NAME that is GARZONE."
   (pcase-let ((`(,kind ,agent ,mode . ,_) garzone))
     (with-current-buffer (generate-new-buffer name)
-      (setq-local ponteggio-sessione-current-mode mode)
+      (setq-local ponteggio-buffer-known (list (cons 'mode mode)))
       (ponteggio-pontata-mark (if (eq kind 'text)
                                   (ponteggio-garzone-new agent "/w/" '(text "s"))
                                 (ponteggio-garzone-new agent "/w/" '(terminal))))
