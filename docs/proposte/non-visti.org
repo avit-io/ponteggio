@@ -1,7 +1,7 @@
 #+title: Proposta: chi ha finito, e non l'hai visto
 #+subtitle: Un pallino, come per la posta non letta
 
-Da approvare prima del codice.
+Approvata. I passi, più sotto, dicono che cosa c'è già.
 
 * Il problema
 
@@ -84,10 +84,9 @@ visto non è un evento del garzone, è una cosa tua: sta accanto.
 #+begin_example
 Finished = (never) | (unseen time) | (seen time)
 
-ponteggio-finished-after : Finished × State × State × time × in-view → Finished
-                           ; lo stato prima, quello dopo, quando, e se si vede
-ponteggio-finished-seen  : Finished → Finished
-                           ; (unseen t) → (seen t); gli altri restano
+ponteggio-finished-after : Finished × State × State × time → Finished
+                           ; lo stato prima, quello dopo, e quando
+ponteggio-finished-look  : ciò che una finestra mostra è visto: (unseen t) → (seen t)
 #+end_example
 
 L'istantanea lo porta per ogni garzone, e la riga, =C-c p n= e l'elenco lo
@@ -123,6 +122,6 @@ E tre che ci sono cambiano:
 
 * I passi
 
-1. *Il segno*: il valore, quando nasce e quando sparisce, la riga e l'elenco.
-2. *=C-c p n=*: prima i =!=, poi i =•=.
+1. *Il segno*: il valore, quando nasce e quando sparisce, la riga e l'elenco. Fatto.
+2. *=C-c p n=*: prima i =!=, poi i =•=. Fatto.
 3. *L'ora* nell'elenco.

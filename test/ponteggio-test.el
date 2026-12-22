@@ -77,8 +77,9 @@ The windows are put back as they were, and the buffers are killed."
 
 (defun ponteggio-test--waiting ()
   "The names of the garzoni that wait, from the one after the one one is on."
-  (seq-map (lambda (id) (buffer-name (ponteggio-garzone-of-id id)))
-           (ponteggio-snapshot-waiting (ponteggio-snapshot-read))))
+  (seq-filter (lambda (name) (eq (car (buffer-local-value 'ponteggio-buffer-state (get-buffer name))) 'waiting))
+              (seq-map (lambda (id) (buffer-name (ponteggio-garzone-of-id id)))
+                       (ponteggio-snapshot-calling (ponteggio-snapshot-read)))))
 
 (defun ponteggio-test--line ()
   "The line, now."

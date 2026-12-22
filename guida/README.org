@@ -44,12 +44,12 @@ una finestra e il garzone è ancora lì: =C-x b=, o =C-c p b=, e lo rivedi.
 
 * Le parole
 
-| agente   | un programma che sa lavorare da sé: Claude Code, Qwen Code      |
-| garzone  | un agente al lavoro, aperto da te, nel suo buffer               |
-| cantiere | la cartella in cui un garzone lavora                            |
-| canale   | come gli parli: nel suo /terminale/, o in /testo/ in un buffer di Emacs |
-| stato    | come sta un garzone: fermo, lavora (=*=), ti aspetta (=!=), uscito (=~=) |
-| terminale | una shell nel cantiere: non è un garzone, e non ha stato       |
+| agente    | un programma che sa lavorare da sé: Claude Code, Qwen Code               |
+| garzone   | un agente al lavoro, aperto da te, nel suo buffer                        |
+| cantiere  | la cartella in cui un garzone lavora                                     |
+| canale    | come gli parli: nel suo /terminale/, o in /testo/ in un buffer di Emacs  |
+| stato     | come sta un garzone: fermo, lavora (=*=), ti aspetta (=!=), uscito (=~=) |
+| terminale | una shell nel cantiere: non è un garzone, e non ha stato                 |
 
 Il [[https://github.com/avit-io/ponteggio/blob/main/docs/design.org][disegno]] ha il glossario intero.
 
@@ -79,11 +79,12 @@ C-x p p   api          il progetto api, come sempre in Emacs
 C-c p t                il suo terminale, dove sei
 C-c p s                la riga su cui sei, mandata al terminale
 C-c p g                un garzone dove sei, nel canale terminale
-C-c p n                il prossimo garzone che ti aspetta, in qualunque cantiere
+C-c p n                il prossimo garzone che ti aspetta, o che ha finito
 C-x t b  …  C-x t 0    un garzone a tutto schermo, e indietro
 #+end_example
 
-Nella riga in basso, quanti garzoni ti aspettano: =! 2=. =C-c p l= dice
+Nella riga in basso, quanti garzoni ti aspettano, =! 2=, e quanti hanno finito e
+non li hai visti, =• 1=. =C-c p l= dice
 come stanno tutti, in un elenco.
 
 * Una giornata
