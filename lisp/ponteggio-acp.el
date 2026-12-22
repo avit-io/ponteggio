@@ -225,7 +225,7 @@ A request that is not for leave is answered that it is not known here."
     (fset goals (lambda ()
                   "The goals the user set for this session, a line each."
                   (ponteggio-sessione-goals-text
-                   (buffer-local-value 'ponteggio-sessione-goals buffer))))
+                   (ponteggio-known 'goals buffer))))
     (fset reached (lambda (number)
                     "Say that the goal NUMBER is reached.
 
@@ -372,7 +372,7 @@ What it tells of a session taken up again, the old turns, is not read twice."
   "Ask the agent of the session in BUFFER to be in its mode ID; then THEN.
 If it puts itself in another, THEN is not called."
   (let ((token (buffer-local-value 'ponteggio-garzone-token buffer))
-        (before (buffer-local-value 'ponteggio-sessione-current-mode buffer)))
+        (before (ponteggio-known 'mode buffer)))
     (acp-send-request
      :client (or (with-current-buffer buffer (ponteggio-acp--client))
                  (user-error "The session has not begun yet"))
@@ -385,7 +385,7 @@ If it puts itself in another, THEN is not called."
        (when (ponteggio-garzone-of-token token)
          ;; An agent may take another mode than ID, as Claude's adapter takes acceptEdits
          ;; for auto on a model without it: it says so before it answers.
-         (pcase (buffer-local-value 'ponteggio-sessione-current-mode buffer)
+         (pcase (ponteggio-known 'mode buffer)
            ((pred (equal id)) (funcall then))
            ((pred (equal before)) (ponteggio-sessione-event buffer (ponteggio-told-mode id))
             (funcall then))

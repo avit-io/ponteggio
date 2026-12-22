@@ -90,20 +90,27 @@ garzoni, e che cosa chiede chi ti aspetta.
 #+begin_example
  Garzone       Agente   Canale      Stato       In breve
 api  ~/src/api/  ! 1
- claude        claude   testo       ! aspetta   Bash
- fattura       claude   terminale   * lavora
+ claude        claude   testo       ! aspetta   Bash: rm -rf build/
+ fattura       claude   terminale   * lavora    2 aiutanti · Edit: lib/pdf.el
 web  ~/src/web/
- qwen          qwen     terminale   ~ uscito
+ login         claude   terminale   fermo       Il login ora va anche su mobile.
+   detto      sistema il login su mobile
+   risposta   Il login ora va anche su mobile.
 #+end_example
 
 Si apre dove sei: sul garzone che hai davanti, o sul cantiere del file che
 guardi. Il nome che dà Ponteggio (=claude: api=) si legge senza il
 cantiere; quello che dai tu (=C-x x r=) com'è.
 
-=RET= va al garzone, o alla cartella se sei sul titolo; =TAB= chiude una
-sezione e la riapre, e il titolo dice lo stesso quanti ti aspettano lì; =n=
-e =p= vanno alla riga dopo e a quella prima, =g= rilegge, =q= chiude. Se si
-vede, si aggiorna da solo, e ciò che hai chiuso resta chiuso. Né la riga
+/In breve/ dice che cosa chiede chi ti aspetta, l'ultimo strumento di chi
+lavora, come comincia la risposta di chi è fermo. =TAB= su un garzone apre il
+dettaglio: la richiesta intera, ciò che gli hai detto, gli aiutanti, gli
+obiettivi, il piano, la modalità; =TAB= ancora lo chiude. Sul titolo chiude la
+sezione, e il titolo dice lo stesso quanti ti aspettano lì.
+
+=RET= va al garzone, o alla cartella se sei sul titolo; =n= e =p= vanno alla
+riga dopo e a quella prima, =g= rilegge, =q= chiude. Se si vede, si aggiorna
+da solo, e ciò che hai aperto o chiuso resta com'è. Né la riga
 né l'elenco aprono finestre o tab: la riga è testo, dove la tua
 configurazione la mostra (in Intonaco, in alto); l'elenco è un buffer,
 che compare dove Emacs mette i buffer.

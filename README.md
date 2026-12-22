@@ -88,7 +88,7 @@ terminale, dove gli altri tasti vanno a chi ci lavora.
 | `C-c p G` | `ponteggio-garzone-again` | rilancia il garzone uscito; in testo riprende la conversazione |
 | `C-c p n` | `ponteggio-next`    | va al prossimo garzone che ti aspetta, in qualunque cantiere          |
 | `C-c p s` | `ponteggio-show`    | va a un garzone, di qualunque cantiere; chiede come `C-x b`           |
-| `C-c p e` | `ponteggio-list`    | i garzoni, per cantiere: chi aspetta e che cosa chiede; `RET` ci va, `TAB` chiude una sezione |
+| `C-c p e` | `ponteggio-list`    | i garzoni, per cantiere: che cosa chiede, che cosa fa, che cosa ha risposto; `RET` ci va, `TAB` apre il dettaglio |
 | `C-c p t` | `ponteggio-terminal` | va al terminale del progetto, e lo apre dove sei se non c'è; col prefisso, un altro |
 | `C-c p l` | `ponteggio-send` | manda la riga, o la regione, al terminale del progetto; col prefisso chiede a quale (diventerà: chiede sempre, e propone l'ultimo) |
 
@@ -97,8 +97,8 @@ mostra o in quella in cui sei, anche ciò che si apre, come un file con `find-fi
 `display-buffer-alist` dice altrimenti, come per ogni buffer.
 
 La riga dice quanti garzoni ti aspettano (`! 2`), e niente se non ti aspetta nessuno; `C-c p e`
-apre l'elenco, `*Ponteggio*`: tutti, per cantiere, ognuno con agente, canale, stato, e che cosa
-chiede se ti aspetta.
+apre l'elenco, `*Ponteggio*`: tutti, per cantiere, ognuno con agente, canale, stato, e in
+breve che cosa chiede, fa, o ha risposto; `TAB` ne apre il dettaglio.
 Come sta ogni garzone lo dice lui, nella sua mode line: `Agent` e il segno, `*` lavora, `!` ti
 aspetta, `~` è uscito, niente se è fermo.
 

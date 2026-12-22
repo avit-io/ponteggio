@@ -130,19 +130,6 @@ the last piece begins a line of its own."
     (`(reply ,_) (concat "\n" (ponteggio-sessione--shown event)))
     (_ (ponteggio-sessione--shown event))))
 
-(defun ponteggio-sessione-goals (goals event)
-  "GOALS after EVENT: each (TEXT . REACHED), in the order they were set.
-A goal joins them; that it is reached marks the first one of that text not
-reached yet."
-  (pcase event
-    (`(goal ,text) (append goals (list (cons text nil))))
-    (`(reached ,text)
-     (let ((at (seq-position goals (cons text nil))))
-       (if at
-           (append (seq-take goals at) (list (cons text t)) (seq-drop goals (1+ at)))
-         goals)))
-    (_ goals)))
-
 (defun ponteggio-sessione-goals-line (goals)
   "What the header of a session says of its GOALS, or nil if it has none."
   (and goals
@@ -173,14 +160,8 @@ Nil for what is no session, or whose agent does not say."
 (defvar-local ponteggio-sessione-modes nil
   "The modes the agent gives this session, as it gives them: each has its id.")
 
-(defvar-local ponteggio-sessione-current-mode nil
-  "The id of the mode the agent of this session is in, as it says; nil if unsaid.")
-
 (defvar-local ponteggio-sessione-last nil
   "The event shown last in this session, which the next one is shown after.")
-
-(defvar-local ponteggio-sessione-goals nil
-  "The goals of this session, each (TEXT . REACHED).")
 
 (defun ponteggio-sessione-text (event before)
   "The text EVENT adds to its session, after BEFORE: what is shown of it.
@@ -211,13 +192,12 @@ Point, and any window that shows the end, follow what is added."
 
 (defun ponteggio-sessione-event (buffer event)
   "Take EVENT, a `ponteggio-told', for the session in BUFFER.
-This is where the buffer of a session changes, and only here: its state and what
-has begun in it, the id and the modes the agent gives it, its goals, which its
-header says, and its text, to which what the event shows is added."
+This is where the buffer of a session changes, and only here: its state, and
+what is known of it; the id and the modes the agent gives it; its header, which
+says its goals; and its text, to which what the event shows is added."
   (when (buffer-live-p buffer)
     (with-current-buffer buffer
-      (ponteggio-state-tell buffer (list event)
-                            (lambda (ask) (string-trim (ponteggio-sessione--shown ask))))
+      (ponteggio-state-tell buffer (list event))
       (pcase event
         (`(ready ,id ,modes)
          (pcase-let ((`(garzone ,who ,agent ,space ,_) ponteggio-buffer-what))
@@ -232,10 +212,8 @@ header says, and its text, to which what the event shows is added."
                                         (lambda ()
                                           (when first
                                             (with-current-buffer buffer
-                                              (ponteggio-sessione-say first)))))))
-        (`(mode ,id) (setq-local ponteggio-sessione-current-mode id)))
-      (setq-local ponteggio-sessione-goals (ponteggio-sessione-goals ponteggio-sessione-goals event))
-      (setq-local header-line-format (ponteggio-sessione-goals-line ponteggio-sessione-goals))
+                                              (ponteggio-sessione-say first))))))))
+      (setq-local header-line-format (ponteggio-sessione-goals-line (ponteggio-known 'goals)))
       (ponteggio-sessione--keeping-the-end
        buffer
        (lambda ()
@@ -424,7 +402,7 @@ NUMBER is what the agent gives, a string or a number, and it may be anything:
 (err TEXT) if it names no goal."
   (let ((n (if (stringp number) (string-to-number number) number)))
     (pcase (and (natnump n) (> n 0)
-                (nth (1- n) (buffer-local-value 'ponteggio-sessione-goals buffer)))
+                (nth (1- n) (ponteggio-known 'goals buffer)))
       ('nil (sinopia-err (format "No goal %s: the tool goals gives those there are" number)))
       (`(,text . ,_)
        (ponteggio-sessione-event buffer (ponteggio-told-reached text))
@@ -456,7 +434,7 @@ that changes the world, in others for nothing."
   "Have the agent of the session in BUFFER in its mode ID, and then call THEN.
 A nil ID is the mode it is in.  If the agent cannot be in ID, or puts itself
 in another, THEN is not called, and a note says why."
-  (if (or (null id) (equal id (buffer-local-value 'ponteggio-sessione-current-mode buffer)))
+  (if (or (null id) (equal id (ponteggio-known 'mode buffer)))
       (funcall then)
     (ponteggio-canale-mode
      (ponteggio-sessione-channel (buffer-local-value 'ponteggio-buffer-what buffer))

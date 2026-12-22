@@ -375,7 +375,7 @@ named, in the mode it begins in: it asks the user itself what it must."
                         (ponteggio-harness--schema nil nil)
                         (ponteggio-harness--gesture
                          (lambda (_) (sinopia-ok (ponteggio-sessione-goals-text
-                                                  ponteggio-sessione-goals)))))
+                                                  (ponteggio-known 'goals))))))
         (ponteggio-tool "goal_reached" "Say that a goal of the user is reached, when it is."
                         (ponteggio-harness--schema
                          '((number . "The number of the goal, as goals gives it.")) '("number"))

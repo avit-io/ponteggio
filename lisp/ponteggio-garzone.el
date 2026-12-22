@@ -75,16 +75,18 @@ window, where the buffer is shown if it is."
 
 ;;;; Events
 
-;; What a garzone tells.  Start and end are of the session; prompt is a message of yours, or a
-;; turn it begins by itself; tool is a tool that has finished, well or badly; permission is
-;; that it needs leave to use TOOL; notice is a notification of KIND; stop is the end of a turn.
+;; What a garzone tells.  Start and end are of the session; prompt is a message of yours, TEXT,
+;; or a turn it begins by itself; tool is a tool that has finished, well or badly, and INPUT is
+;; what it was given, an object as an alist; permission is that it needs leave to use TOOL with
+;; INPUT; notice is a notification of KIND; stop is the end of a turn, and TEXT what it answered.
+;; What an agent does not say is the empty string, or nil for INPUT.
 (sinopia-defdata ponteggio-event
   (start)
-  (prompt)
-  (tool)
-  (permission tool)
+  (prompt text)
+  (tool tool input)
+  (permission tool input)
   (notice kind)
-  (stop)
+  (stop text)
   (end))
 
 (defconst ponteggio-garzone-hooks
@@ -110,14 +112,17 @@ window, where the buffer is shown if it is."
   (let* ((object (json-parse-string string :object-type 'alist :null-object nil))
          (text (lambda (key)
                  (let ((value (alist-get key object)))
-                   (if (stringp value) value (signal 'wrong-type-argument (list key value)))))))
+                   (if (stringp value) value (signal 'wrong-type-argument (list key value))))))
+         ;; These say more of the event, and it is one without them.
+         (said (lambda (key) (let ((value (alist-get key object))) (if (stringp value) value ""))))
+         (input (let ((value (alist-get 'tool_input object))) (and (listp value) value))))
     (pcase-exhaustive (cdr (assoc (funcall text 'hook_event_name) ponteggio-garzone-hooks))
       ('start (ponteggio-event-start))
-      ('prompt (ponteggio-event-prompt))
-      ('tool (ponteggio-event-tool))
-      ('permission (ponteggio-event-permission (funcall text 'tool_name)))
+      ('prompt (ponteggio-event-prompt (funcall said 'prompt)))
+      ('tool (ponteggio-event-tool (funcall said 'tool_name) input))
+      ('permission (ponteggio-event-permission (funcall text 'tool_name) input))
       ('notice (ponteggio-event-notice (funcall text 'notification_type)))
-      ('stop (ponteggio-event-stop))
+      ('stop (ponteggio-event-stop (funcall said 'last_assistant_message)))
       ('end (ponteggio-event-end)))))
 
 (defun ponteggio-event--render (event)
@@ -125,8 +130,11 @@ window, where the buffer is shown if it is."
   (let ((named (lambda (kind) (car (rassq kind ponteggio-garzone-hooks)))))
     (json-serialize
      (pcase-exhaustive event
-       (`(permission ,tool)
-        `((hook_event_name . ,(funcall named 'permission)) (tool_name . ,tool)))
+       (`(,(and kind (or 'tool 'permission)) ,tool ,input)
+        `((hook_event_name . ,(funcall named kind)) (tool_name . ,tool) (tool_input . ,input)))
+       (`(prompt ,text) `((hook_event_name . ,(funcall named 'prompt)) (prompt . ,text)))
+       (`(stop ,text)
+        `((hook_event_name . ,(funcall named 'stop)) (last_assistant_message . ,text)))
        (`(notice ,kind)
         `((hook_event_name . ,(funcall named 'notice)) (notification_type . ,kind)))
        (`(,kind) `((hook_event_name . ,(funcall named kind))))))))
@@ -137,11 +145,18 @@ window, where the buffer is shown if it is."
    :parse #'ponteggio-event--parse
    :render #'ponteggio-event--render
    :gen (sinopia-gen-one-of
-         (list (sinopia-gen-element (list (ponteggio-event-start) (ponteggio-event-prompt)
-                                          (ponteggio-event-tool) (ponteggio-event-stop)
-                                          (ponteggio-event-end)))
-               (sinopia-gen-map #'ponteggio-event-permission
-                                (sinopia-gen-element '("Bash" "Edit" "Write" "mcp__files__read")))
+         (list (sinopia-gen-element (list (ponteggio-event-start) (ponteggio-event-end)))
+               (sinopia-gen-map #'ponteggio-event-prompt (sinopia-gen-string "ab \nè"))
+               (sinopia-gen-map #'ponteggio-event-stop (sinopia-gen-string "ab \nè"))
+               (sinopia-gen-map
+                (pcase-lambda (`(,make ,tool ,input)) (funcall make tool input))
+                (sinopia-gen-tuple
+                 (list (sinopia-gen-element (list #'ponteggio-event-permission #'ponteggio-event-tool))
+                       (sinopia-gen-element '("Bash" "Edit" "Write" "mcp__files__read"))
+                       (sinopia-gen-element
+                        '(nil ((command . "rm -rf \"build\"\nls") (timeout . 5))
+                              ((file_path . "/w/api/a.el") (content . "é\n"))
+                              ((edits . [((old . "a") (new . "b"))])))))))
                (sinopia-gen-map #'ponteggio-event-notice
                                 (sinopia-gen-element (append ponteggio-garzone-asking
                                                              '("idle_prompt" "auth_success")))))))
@@ -156,16 +171,23 @@ is not read, and neither is one that lacks the field that says it.")
 An agent in its terminal does not say when you answer: so whatever comes after
 a request closes it.  But a notification does not: if it asks, it is one more
 request, and the first that was asked is the one that is said; if it does not,
-it is nothing."
+it is nothing.  A request has what the tool is given where ACP has it."
   (let ((closed (ponteggio-told-answered 'hook t)))
     (pcase-exhaustive event
       (`(start) (list (ponteggio-told-ready nil nil)))
-      (`(prompt) (list closed (ponteggio-told-said "")))
-      (`(tool) (list closed (ponteggio-told-result t "")))
-      (`(permission ,tool) (list closed (ponteggio-told-ask 'hook tool nil)))
+      (`(prompt ,text) (list closed (ponteggio-told-said text)))
+      (`(tool ,tool ,input)
+       (append (list closed)
+               (and (not (string-empty-p tool))
+                    (list (ponteggio-told-use tool (json-serialize input))))
+               (list (ponteggio-told-result t ""))))
+      (`(permission ,tool ,input)
+       (list closed (ponteggio-told-ask 'hook tool `((toolCall (rawInput . ,input))))))
       (`(notice ,kind)
        (and (member kind ponteggio-garzone-asking) (list (ponteggio-told-ask 'hook nil nil))))
-      (`(stop) (list (ponteggio-told-done t)))
+      (`(stop ,text)
+       (append (and (not (string-blank-p text)) (list (ponteggio-told-reply text)))
+               (list (ponteggio-told-done t))))
       (`(end) (list (ponteggio-told-end))))))
 
 ;;;; The way in
