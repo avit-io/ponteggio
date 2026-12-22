@@ -65,6 +65,29 @@
   (waiting tool)
   (gone))
 
+;; When it stopped working, and whether you know.  Never: it works, or has not begun.  Unseen: it
+;; stopped at TIME, and no window has shown it since.  It is beside the state, and not in it: the
+;; state is what the agent tells, and this is what you have looked at.
+(sinopia-defdata ponteggio-finished
+  (never)
+  (unseen time)
+  (seen time))
+
+(defun ponteggio-finished-after (finished before after time)
+  "FINISHED after the state went from BEFORE to AFTER, at TIME.
+Who worked and works no more has finished, whether it is idle or gone, and it is
+to be seen.  Who works, or has just begun, or begins again, has finished
+nothing.  A nil BEFORE is that of one that has just begun."
+  (let ((works (lambda (state) (memq (car state) '(working waiting)))))
+    (cond ((funcall works after) (ponteggio-finished-never))
+          ((funcall works before) (ponteggio-finished-unseen time))
+          ((and (memq (car before) '(nil gone)) (eq (car after) 'idle)) (ponteggio-finished-never))
+          (t finished))))
+
+(defface ponteggio-unseen '((t :inherit bold))
+  "The face of the mark of an agent that has finished, and that you have not seen."
+  :group 'ponteggio)
+
 (defface ponteggio-waiting '((t :inherit warning))
   "The face of the mark of an agent that waits for you."
   :group 'ponteggio)
@@ -163,6 +186,11 @@ As `ponteggio-state-after' has it.")
   "What is known of the garzone in the buffer: what you said to it, what it does...
 As `ponteggio-known-after' has it.")
 
+(defvar-local ponteggio-buffer-finished nil
+  "When the garzone here finished, and if you know: a `ponteggio-finished'.
+Nil is as never.  It changes with its state, and when a window shows it.")
+
+(put 'ponteggio-buffer-finished 'permanent-local t)
 (put 'ponteggio-buffer-pending 'permanent-local t)
 (put 'ponteggio-buffer-known 'permanent-local t)
 
@@ -187,6 +215,9 @@ turned on by who opens the buffer, with `ponteggio-pontata-mark'."
 (defun ponteggio-pontata-mark (what)
   "Make the current buffer an agent's: it is WHAT, a `ponteggio-what', and says so."
   (setq-local ponteggio-buffer-what what)
+  ;; Emacs says when a window comes to show it, also with its tab.  Only of this buffer is it
+  ;; asked: for who opens a file nothing is different.
+  (add-hook 'window-buffer-change-functions #'ponteggio-finished-look-soon nil t)
   (ponteggio-agent-mode 1))
 
 (defun ponteggio-state-redraw (_buffer _before _after)
@@ -212,8 +243,8 @@ begun.  Called in that buffer.")
 
 (defvar ponteggio-known-functions nil
   "Who listens when what is open for a garzone, or known of it, changes.
-Each is called with its buffer, in that buffer, and after those of
-`ponteggio-state-functions'.")
+And when you have seen that it has finished.  Each is called with its buffer, in
+that buffer, and after those of `ponteggio-state-functions'.")
 
 (defun ponteggio-state-set (buffer state)
   "Make STATE the state of the agent in BUFFER, and tell it, if it changed.
@@ -222,7 +253,39 @@ This is the one place where the state of an agent changes."
     (let ((before ponteggio-buffer-state))
       (setq-local ponteggio-buffer-state state)
       (unless (equal before state)
-        (run-hook-with-args 'ponteggio-state-functions buffer before state)))))
+        (setq-local ponteggio-buffer-finished
+                    (ponteggio-finished-after ponteggio-buffer-finished before state (float-time)))
+        (run-hook-with-args 'ponteggio-state-functions buffer before state)
+        (ponteggio-finished-look)))))
+
+(defun ponteggio-finished-look (&rest _)
+  "Take the garzoni that have finished, and that a window shows, as seen.
+While one is in the minibuffer what a window shows can be a preview, of a buffer
+one passes over: one looks when that is over."
+  (if (active-minibuffer-window)
+      (add-hook 'minibuffer-exit-hook #'ponteggio-finished--look-after)
+    (seq-do (lambda (buffer)
+              (pcase (buffer-local-value 'ponteggio-buffer-finished buffer)
+                ((and `(unseen ,time) (guard (get-buffer-window buffer 'visible)))
+                 (with-current-buffer buffer
+                   (setq-local ponteggio-buffer-finished (ponteggio-finished-seen time))
+                   (run-hook-with-args 'ponteggio-known-functions buffer))
+                 (force-mode-line-update t))))
+            (buffer-list))))
+
+(defun ponteggio-finished-look-soon (&rest _)
+  "Look at what windows show, as soon as Emacs has done what it is doing.
+For `window-buffer-change-functions'.  They are called as Emacs draws: the line,
+changed then, would be drawn as it was until the next key."
+  (run-at-time 0 nil #'ponteggio-finished-look))
+
+;; It stays when the mode of the buffer changes, as what the buffer is does.
+(put 'ponteggio-finished-look-soon 'permanent-local-hook t)
+
+(defun ponteggio-finished--look-after ()
+  "Look at what windows show, once the command that asked is done."
+  (remove-hook 'minibuffer-exit-hook #'ponteggio-finished--look-after)
+  (ponteggio-finished-look-soon))
 
 (defun ponteggio-first-line (text)
   "The first line of TEXT that says something, or the empty string.
@@ -317,10 +380,11 @@ nil for a buffer that is no agent: a file is Emacs's, and has none."
                (:constructor ponteggio-snapshot--make)
                (:copier nil))
   "What a command may know of the garzoni and of the windows, as a value.
-ALL are those who work, each (WHAT NAME STATE OPEN KNOWN), in the one order
-there is: by space and then by name.  WHAT is who it is, a `ponteggio-what';
+ALL are those who work, each (WHAT NAME STATE OPEN KNOWN FINISHED), in the one
+order there is: by space and then by name.  WHAT is who it is, a `ponteggio-what';
 OPEN is what is open, as `ponteggio-state-after' has it, and KNOWN is as
-`ponteggio-known-after' has it.  A terminal is there too, with no state.
+`ponteggio-known-after' has it; FINISHED is a `ponteggio-finished', or nil.  A
+terminal is there too, with no state.
 SELECTED is the id of the one one is on, or nil.  `ponteggio-snapshot' makes it."
   (all nil :read-only t)
   (selected nil :read-only t))
@@ -348,7 +412,8 @@ have one name; and then by its own name."
                       (list what (buffer-name buffer)
                             (buffer-local-value 'ponteggio-buffer-state buffer)
                             (buffer-local-value 'ponteggio-buffer-pending buffer)
-                            (buffer-local-value 'ponteggio-buffer-known buffer))))
+                            (buffer-local-value 'ponteggio-buffer-known buffer)
+                            (buffer-local-value 'ponteggio-buffer-finished buffer))))
                   (buffer-list))
    :selected (ponteggio-garzone-id (window-buffer (selected-window)))))
 
@@ -367,14 +432,28 @@ going to the first, again and again, goes to them all."
     (seq-keep (pcase-lambda (`((garzone ,id . ,_) ,_ ,state . ,_)) (and (eq (car state) 'waiting) id))
               around)))
 
+(defun ponteggio-snapshot--sign (garzone)
+  "What GARZONE, as a snapshot has it, has for you: `waiting', `unseen', or nil."
+  (pcase garzone
+    (`(,_ ,_ (waiting ,_) . ,_) 'waiting)
+    (`(,_ ,_ ,_ ,_ ,_ (unseen ,_)) 'unseen)))
+
 (defun ponteggio-snapshot--count (garzoni)
-  "How many of GARZONI, as a snapshot has them, wait for you: \"! 2\", or nothing."
-  (pcase (seq-count (pcase-lambda (`(,_ ,_ ,state . ,_)) (eq (car state) 'waiting)) garzoni)
-    (0 "")
-    (count (propertize (format "! %d" count) 'face 'ponteggio-waiting))))
+  "How many of GARZONI, as a snapshot has them, have something for you.
+As in \"! 1 • 2\": one waits, and two have finished and were not seen.  What is of
+none is not said."
+  (let ((signs (seq-map #'ponteggio-snapshot--sign garzoni)))
+    (string-join
+     (seq-keep (pcase-lambda (`(,sign ,mark ,face))
+                 (let ((count (seq-count (lambda (one) (eq one sign)) signs)))
+                   (and (> count 0) (propertize (format "%s %d" mark count) 'face face))))
+               '((waiting "!" ponteggio-waiting) (unseen "•" ponteggio-unseen)))
+     " ")))
 
 (defun ponteggio-snapshot-line (snapshot)
-  "How many garzoni of SNAPSHOT wait for you, as in \"! 2\"; empty if none does.
+  "How many garzoni of SNAPSHOT have something for you, as in \"! 1 • 2\".
+The first wait for you, the others have finished and you have not seen it.
+Empty if none does.
 It is as short with twenty garzoni as with one, since what shares the line with
 it, as the tabs, needs the room.  How each is, the list says."
   (ponteggio-snapshot--count (ponteggio-snapshot-all snapshot)))
@@ -392,7 +471,7 @@ section has said: it is left out.  A name you gave is as you gave it."
 
 (defun ponteggio-snapshot--did (garzone)
   "The last tool GARZONE, as a snapshot has it, has used in its turn: in words."
-  (pcase-let ((`(,garzone ,_ ,_ ,_ ,known) garzone))
+  (pcase-let ((`(,garzone ,_ ,_ ,_ ,known . ,_) garzone))
     (pcase (alist-get 'did known)
       ('nil "")
       (`(,tool . ,what) (ponteggio-tool-words tool what (ponteggio-folder garzone))))))
@@ -401,7 +480,7 @@ section has said: it is left out.  A name you gave is as you gave it."
   "What counts most of GARZONE, as a snapshot has it, in a line.
 What it asks, if it waits.  Otherwise its helpers at work, how far its goals
 are, and then what it does, if it works, or what it has answered, if not."
-  (pcase-let ((`(,what ,_ ,state ,open ,known) garzone))
+  (pcase-let ((`(,what ,_ ,state ,open ,known . ,_) garzone))
     (if (eq (car state) 'waiting)
         (ponteggio-brief (ponteggio-asked-words open state (ponteggio-folder what)))
       (let ((helpers (seq-count (lambda (one) (eq (car one) 'helper)) open))
@@ -428,7 +507,7 @@ are, and then what it does, if it works, or what it has answered, if not."
 (defun ponteggio-snapshot--detail (garzone)
   "What is open of GARZONE, as a snapshot has it, and what is known: the detail.
 Each thing is (LABEL . LINES).  Only what there is, and no line that is blank."
-  (pcase-let* ((`(,what ,_ ,state ,open ,known) garzone)
+  (pcase-let* ((`(,what ,_ ,state ,open ,known . ,_) garzone)
                (folder (ponteggio-folder what))
                (of (lambda (tag) (seq-filter (lambda (one) (eq (car one) tag)) open)))
                (lines (lambda (texts)
@@ -473,10 +552,12 @@ DETAIL has more."
                     (`(terminal) "terminale")
                     (`(text ,_) "testo"))
                   (if worktree "worktree" "")
-                  (pcase state
-                    (`(working) "* lavora")
-                    (`(waiting ,_) (propertize "! aspetta" 'face 'ponteggio-waiting))
-                    (`(gone) "~ uscito")
+                  (pcase (cons (ponteggio-snapshot--sign garzone) state)
+                    ('(unseen gone) (propertize "• uscito" 'face 'ponteggio-unseen))
+                    ('(unseen idle) (propertize "• fermo" 'face 'ponteggio-unseen))
+                    (`(,_ working) "* lavora")
+                    (`(,_ waiting ,_) (propertize "! aspetta" 'face 'ponteggio-waiting))
+                    (`(,_ gone) "~ uscito")
                     (_ "fermo"))
                   (ponteggio-snapshot--brief garzone))
           (ponteggio-snapshot--detail garzone))))
@@ -484,7 +565,8 @@ DETAIL has more."
 (defun ponteggio-snapshot-sections (snapshot)
   "What the list says of SNAPSHOT: a section for each space, (SPACE TITLE ROWS).
 In the one order.  TITLE is the name of the space, where it is, and how many
-wait there; ROWS are its garzoni, as `ponteggio-snapshot--row' says them."
+there have something for you; ROWS are its garzoni, each as
+`ponteggio-snapshot--row' says it."
   (seq-map (pcase-lambda (`(,space . ,garzoni))
              (list space
                    (string-join
@@ -838,7 +920,8 @@ terminal, where the other keys go to who works there.")
 ;;;###autoload
 (define-minor-mode ponteggio-mode
   "Show in the mode line how many garzoni wait for you, as in \"! 2\".
-Nothing is shown when none does.  The line is in `global-mode-string'.
+And how many have finished and you have not seen, as in \"• 1\".  Nothing is
+shown when there is none.  The line is in `global-mode-string'.
 The keys are those of `ponteggio-mode-map'."
   :global t
   :group 'ponteggio

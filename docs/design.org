@@ -129,6 +129,26 @@ State = (idle) | (working) | (waiting request) | (gone)
 | =waiting= | aspetta  | =!=    | senza di te non va avanti             |
 | =gone=    | uscito   | =~=    | il processo non c'è più, il buffer sì |
 
+** Chi ha finito
+
+Accanto allo stato, e non dentro: lo stato è ciò che l'agente racconta, questo
+è ciò che tu hai guardato.
+
+#+begin_example
+Finished = (never) | (unseen time) | (seen time)
+
+ponteggio-finished-after : Finished × State × State × time → Finished
+#+end_example
+
+Chi lavorava o aspettava, e ora è fermo o uscito, ha finito, e non l'hai visto:
+è =•=. Che sia una domanda, un risultato o un errore non si prova a capirlo:
+l'agente dice solo che il turno è finito. Chi lavora, chi è appena aperto e chi
+riparte non ha finito niente.
+
+Appena una finestra lo mostra, è visto: subito, se finisce mentre lo vedi, o
+quando ci vai o torni al suo tab. Mentre scegli un buffer nel minibuffer ciò che
+si vede può essere un'anteprima, e si guarda dopo: conta quello che scegli.
+
 ** Gli eventi
 
 Una lingua sola, qualunque sia l'agente e qualunque sia la fonte.
@@ -181,12 +201,13 @@ ponteggio-known-after : Known × Event → Known
 
 #+begin_example
 Snapshot = all, selected
-           ; all: per ognuno chi è (Garzone), nome, stato, e ciò che è aperto
+           ; all: per ognuno chi è (Garzone), nome, stato, ciò che è aperto,
+           ;      ciò che si sa, e se ha finito
            ; selected: l'id di quello su cui sei
 
 ponteggio-snapshot-read    : → Snapshot             ; il solo punto dove si leggono i garzoni
 ponteggio-snapshot-waiting : Snapshot → List id     ; chi aspetta, da dopo quello su cui sei e in giro
-ponteggio-snapshot-line    : Snapshot → String      ; "! 2", o niente
+ponteggio-snapshot-line    : Snapshot → String      ; "! 1 • 2", o niente
 ponteggio-snapshot-sections : Snapshot → List section
            ; section: il cantiere, il titolo, e le righe; row: l'id, le celle, il dettaglio
 #+end_example
@@ -201,12 +222,14 @@ che cosa guardi: è quello dell'elenco e quello di =ponteggio-next=.
 
 ** La riga
 
-=! 2=: due garzoni ti aspettano. Niente, se non ti aspetta nessuno. È corta
+=! 1 • 2=: uno ti aspetta, due hanno finito e non li hai visti. Ciò che è di
+nessuno non si scrive. È corta
 quanti che siano i garzoni, perché divide il posto con altro. Sta in
 =global-mode-string=; dove si vede lo decide la tua configurazione.
 
 Come sta ogni garzone lo dice anche lui, nella sua mode line: =Agent= e il
-segno. Quando uno comincia ad aspettare, Emacs lo dice nell'echo area.
+segno. Quando uno comincia ad aspettare, Emacs lo dice nell'echo area; quando
+uno finisce no, perché non è urgente.
 
 ** L'elenco
 
@@ -215,8 +238,9 @@ posto da cui lavori: vedi tutto, e agisci su ciò che hai sotto il cursore.
 
 #+begin_example
  Garzone     Agente   Canale      Dove       Stato       In breve
-api  ~/src/api/  ! 1
+api  ~/src/api/  ! 1 • 1
  claude      claude   testo                  ! aspetta   Bash: rm -rf build/
+ descrizione claude   testo                  • fermo     Sì, posso modificare i file del repo.
  fattura     claude   terminale   worktree   * lavora    2 aiutanti · Edit: lib/pdf.el
 web  ~/src/web/
  login       worker   testo                  fermo       obiettivi 1/2 · Il login ora va anche su mobile.
@@ -227,7 +251,7 @@ web  ~/src/web/
 #+end_example
 
 - *Una sezione per cantiere*, col nome, la cartella, e quanti lì ti
-  aspettano. Chiusa, lo dice ancora.
+  aspettano o hanno finito senza che li vedessi. Chiusa, lo dice ancora.
 - *Una riga per garzone*, e ogni fatto una volta sola. Il nome è quello che
   gli hai dato; da quello che dà Ponteggio (=claude: api=) si toglie il
   cantiere, che è già il titolo. Agente e canale si leggono dal garzone, non
@@ -501,6 +525,14 @@ sezione: una legge nominata qui è un test, o [[file:passi.org][passi]] dice che
 | =known-is-of-this-turn=                                        | quando gli parli, di prima restano solo gli obiettivi e la modalità               |
 | =state-gone-closes-everything=                                 | dopo =end= niente è aperto, e ciò che arriva tardi non lo riporta al lavoro       |
 
+** Chi ha finito
+
+| Legge                         | Che cosa dice                                                                                     |
+|-------------------------------+---------------------------------------------------------------------------------------------------|
+| =finished-is-what-you-missed= | ha =•= chi ha smesso di lavorare senza che si vedesse, e da allora non si è visto; e nessun altro |
+| =finished-goes-when-seen=     | vederlo toglie il suo =•=, e non cambia nient'altro, né di lui né degli altri                     |
+| =finished-is-not-a-preview=   | passarci sopra mentre scegli un buffer non toglie niente; sceglierlo sì                           |
+
 ** Le fonti
 
 | Legge                                         | Che cosa dice                                                       |
@@ -512,19 +544,19 @@ sezione: una legge nominata qui è un test, o [[file:passi.org][passi]] dice che
 
 ** La riga e l'elenco
 
-| Legge                           | Che cosa dice                                                                               |
-|---------------------------------+---------------------------------------------------------------------------------------------|
-| =line-counts-who-waits=         | la riga conta quanti nell'elenco aspettano                                                  |
-| =next-goes-to-all-who-wait=     | andare al prossimo, ancora e ancora, passa da tutti                                         |
-| =list-has-each-garzone-once=    | una voce per garzone, e nessun terminale                                                    |
-| =list-keeps-a-space-together=   | una sezione per cantiere, coi suoi, anche se due hanno lo stesso nome                       |
-| =list-order-is-its-own=         | l'ordine non dipende da che cosa guardi                                                     |
-| =list-only-who-waits-asks=      | una richiesta si legge solo di chi aspetta                                                  |
-| =list-brief-says-what-counts=   | «in breve» è la richiesta di chi aspetta, ciò che fa chi lavora, la risposta di chi è fermo |
-| =list-row-is-a-line=            | una voce è una riga, e così ogni riga del dettaglio, qualunque cosa sia chiesta             |
-| =list-row-says-who-it-is=       | nome, agente e canale di una riga sono quelli del garzone, comunque l'hai chiamato          |
-| =list-section-counts-who-waits= | ogni titolo conta chi aspetta lì, e insieme fanno la riga                                   |
-| =list-detail-says-what-is-open= | il dettaglio dice ciò che è aperto, tutto, e niente di vuoto                                |
+| Legge                           | Che cosa dice                                                                                           |
+|---------------------------------+---------------------------------------------------------------------------------------------------------|
+| =line-counts-who-waits=         | la riga conta quanti nell'elenco aspettano, e quanti hanno finito e non li hai visti; nessuno due volte |
+| =next-goes-to-all-who-wait=     | andare al prossimo, ancora e ancora, passa da tutti                                                     |
+| =list-has-each-garzone-once=    | una voce per garzone, e nessun terminale                                                                |
+| =list-keeps-a-space-together=   | una sezione per cantiere, coi suoi, anche se due hanno lo stesso nome                                   |
+| =list-order-is-its-own=         | l'ordine non dipende da che cosa guardi                                                                 |
+| =list-only-who-waits-asks=      | una richiesta si legge solo di chi aspetta                                                              |
+| =list-brief-says-what-counts=   | «in breve» è la richiesta di chi aspetta, ciò che fa chi lavora, la risposta di chi è fermo             |
+| =list-row-is-a-line=            | una voce è una riga, e così ogni riga del dettaglio, qualunque cosa sia chiesta                         |
+| =list-row-says-who-it-is=       | nome, agente e canale di una riga sono quelli del garzone, comunque l'hai chiamato                      |
+| =list-section-counts-who-waits= | ogni titolo conta i suoi, chi aspetta e chi ha finito, e insieme fanno la riga                          |
+| =list-detail-says-what-is-open= | il dettaglio dice ciò che è aperto, tutto, e niente di vuoto                                            |
 
 ** Il buffer dell'elenco
 

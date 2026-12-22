@@ -78,7 +78,8 @@ non ci mette mano.
 
 * Chi aspetta, e dove
 
-La riga dice quanti garzoni ti aspettano, in qualunque cantiere: =! 2=.
+La riga dice quanti garzoni ti aspettano, in qualunque cantiere: =! 2=. E
+quanti hanno finito e non li hai visti: =• 1=.
 
 | =C-c p n= | va al prossimo garzone che ti aspetta, in qualunque cantiere |
 | =C-c p b= | va a un garzone; chiede come =C-x b=                         |

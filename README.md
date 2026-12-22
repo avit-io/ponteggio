@@ -97,7 +97,8 @@ Ponteggio decide quale buffer, mai dove: tutto compare come con `C-x b`, nella f
 mostra o in quella in cui sei, anche ciò che si apre, come un file con `find-file`.
 `display-buffer-alist` dice altrimenti, come per ogni buffer.
 
-La riga dice quanti garzoni ti aspettano (`! 2`), e niente se non ti aspetta nessuno; `C-c p l`
+La riga dice quanti garzoni ti aspettano (`! 2`) e quanti hanno finito senza che tu li abbia
+visti (`• 1`, finché non li guardi), e niente se non c'è nessuno; `C-c p l`
 apre l'elenco, `*Ponteggio*`: tutti, per cantiere, ognuno con agente, canale, stato, e in
 breve che cosa chiede, fa, o ha risposto; `TAB` ne apre il dettaglio.
 Come sta ogni garzone lo dice lui, nella sua mode line: `Agent` e il segno, `*` lavora, `!` ti

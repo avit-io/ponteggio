@@ -7,12 +7,12 @@ lavorarci tutto il giorno, detto per chi viene da tmux.
 
 * Tre cose diverse
 
-| in Emacs    | che cos'è                                     | in tmux             |
-|-------------+-----------------------------------------------+---------------------|
-| /buffer/    | il contenuto: un file, un terminale, un garzone | il programma       |
-| /finestra/  | un riquadro dello schermo che mostra un buffer | il pane             |
-| /tab/       | uno schermo intero di finestre, con un nome    | la window           |
-| il daemon   | l'Emacs che resta acceso                      | la sessione         |
+| in Emacs   | che cos'è                                       | in tmux      |
+|------------+-------------------------------------------------+--------------|
+| /buffer/   | il contenuto: un file, un terminale, un garzone | il programma |
+| /finestra/ | un riquadro dello schermo che mostra un buffer  | il pane      |
+| /tab/      | uno schermo intero di finestre, con un nome     | la window    |
+| il daemon  | l'Emacs che resta acceso                        | la sessione  |
 
 La differenza che conta: in tmux un pane /è/ il suo programma, e
 chiudere il pane chiude il programma. In Emacs la finestra è solo uno
@@ -30,22 +30,22 @@ allarga come vuoi: non perdi nulla di Ponteggio.
 
 * I buffer
 
-| =C-x b=         | va a un buffer: propone per primo quello di prima          |
-| =C-x <left>=    | il buffer precedente in questa finestra; =C-x <right>= il successivo |
-| =C-x k=         | chiude il buffer (un terminale: chiede, se il programma vive) |
-| =C-x C-b=       | la lista dei buffer                                        |
-| =C-x p b=       | va a un buffer del progetto in cui sei                      |
+| =C-x b=      | va a un buffer: propone per primo quello di prima                    |
+| =C-x <left>= | il buffer precedente in questa finestra; =C-x <right>= il successivo |
+| =C-x k=      | chiude il buffer (un terminale: chiede, se il programma vive)        |
+| =C-x C-b=    | la lista dei buffer                                                  |
+| =C-x p b=    | va a un buffer del progetto in cui sei                               |
 
 Se un buffer «è sparito» dallo schermo, è qui: =C-x b= e il suo nome.
 
 * Le finestre
 
-| =C-x 3=      | divide a destra                                       |
-| =C-x 2=      | divide sotto                                          |
-| =C-x o=      | va alla finestra successiva                           |
-| =C-x 0=      | chiude questa finestra                                |
-| =C-x 1=      | chiude tutte le altre: questa resta sola              |
-| =C-x +=      | rende le finestre larghe uguali                       |
+| =C-x 3=         | divide a destra                                          |
+| =C-x 2=         | divide sotto                                             |
+| =C-x o=         | va alla finestra successiva                              |
+| =C-x 0=         | chiude questa finestra                                   |
+| =C-x 1=         | chiude tutte le altre: questa resta sola                 |
+| =C-x +=         | rende le finestre larghe uguali                          |
 | =C-x }= =C-x {= | allarga, stringe questa finestra (=C-u 10 C-x }=: di 10) |
 
 =C-x 1= non è lo zoom di tmux: le altre finestre non si nascondono, si
@@ -54,12 +54,12 @@ Emacs, è un tab: qui sotto.
 
 * I tab
 
-| =C-x t 2=     | un tab nuovo                                              |
-| =C-x t b=     | un buffer in un tab nuovo, da solo                        |
-| =C-x t o=     | va al tab successivo; =C-x t O= al precedente             |
-| =C-x t RET=   | va a un tab per nome                                      |
-| =C-x t 0=     | chiude il tab: solo lo schermo, i buffer restano          |
-| =C-x t r=     | lo rinomina                                               |
+| =C-x t 2=   | un tab nuovo                                     |
+| =C-x t b=   | un buffer in un tab nuovo, da solo               |
+| =C-x t o=   | va al tab successivo; =C-x t O= al precedente    |
+| =C-x t RET= | va a un tab per nome                             |
+| =C-x t 0=   | chiude il tab: solo lo schermo, i buffer restano |
+| =C-x t r=   | lo rinomina                                      |
 
 Ogni tab si ricorda le sue finestre: passi a un altro e torni, e lo
 ritrovi com'era. È l'unica memoria della disposizione che Emacs ha, ed è
@@ -104,13 +104,14 @@ basso:
 
 * La riga
 
-Con =ponteggio-mode= la riga in basso dice quanti garzoni ti aspettano:
+Con =ponteggio-mode= la riga in basso dice quanti garzoni ti aspettano, e
+quanti hanno finito senza che tu li abbia visti:
 
 #+begin_example
-! 2
+! 1 • 2
 #+end_example
 
-Se non ti aspetta nessuno non dice niente. L'elenco, =C-c p l=, dice
+Se non c'è nessuno non dice niente. L'elenco, =C-c p l=, dice
 come stanno tutti (capitolo 5, «Il colpo d'occhio»).
 
 La riga è testo: Ponteggio la scrive dove i modi minori mettono ciò che
