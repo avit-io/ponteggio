@@ -35,11 +35,11 @@
     "ocra_2": {
       "flake": false,
       "locked": {
-        "lastModified": 1797242991,
-        "narHash": "sha256-YqsAidVdOoGthKPE4hANOWAiEv/SzJEbOGREb86A4i4=",
+        "lastModified": 1797934119,
+        "narHash": "sha256-1AW3otIb52mJWVLldhJ59oeJGyJQW7Hg0TngPHewU+c=",
         "owner": "avit-io",
         "repo": "ocra",
-        "rev": "c433c50988a4a0698eac695b561523e6d7828308",
+        "rev": "096a086446c6516fdae88102454076d6141aaadc",
         "type": "github"
       },
       "original": {
@@ -65,11 +65,11 @@
         "ocra": "ocra_2"
       },
       "locked": {
-        "lastModified": 1797930239,
-        "narHash": "sha256-slSLLPCfCDqwLGa+YhOYDrNKAm5zg/8/bpMD8BA8Nyk=",
+        "lastModified": 1797956977,
+        "narHash": "sha256-m86EnCNxpUBQdlSkOpB3OxYBntt59t0yAJ4xqKn8BYw=",
         "owner": "avit-io",
         "repo": "sinopia",
-        "rev": "c1339c961f5a8192888e84c7a183e02832be9cdc",
+        "rev": "a23f41602f0e1e18db5ed4e8a627394479541821",
         "type": "github"
       },
       "original": {

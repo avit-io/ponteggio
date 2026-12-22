@@ -1,2 +1,3 @@
 # Written by nix run .#skills, from flake.nix and flake.lock: do not edit.
 law-first
+refactoring
