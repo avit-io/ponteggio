@@ -831,6 +831,14 @@ The answer is nil, without calling THUNK, if there is no emacsclient to reach it
   \"tool_input\": {\"command\": \"echo 'it is \\\"quoted\\\"' && true\"}}")
                         0))
          (should (equal ponteggio-buffer-state '(waiting "Bash")))
+         ;; What a tool is to write can be large, more than an argument of a command can be.
+         (should (equal (funcall tell (ponteggio-garzone--environment "token-1" default-directory)
+                                 (json-serialize `((hook_event_name . "PermissionRequest")
+                                                   (tool_name . "Write")
+                                                   (tool_input (content . ,(make-string 1000000 ?a))))))
+                        0))
+         (should (equal ponteggio-buffer-state '(waiting "Write")))
+         (ponteggio-state-set (current-buffer) '(waiting "Bash"))
          ;; Outside a garzone the hook does nothing, and ends well; and so if nobody answers.
          (should (equal (funcall tell process-environment "{\"hook_event_name\": \"Stop\"}") 0))
          (should (equal (funcall tell (cons "EMACS_SOCKET_NAME=/nowhere/at/all"

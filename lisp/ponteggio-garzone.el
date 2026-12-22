@@ -197,14 +197,15 @@ hear."
 
 (defconst ponteggio-garzone-hook-command
   (concat "[ -z \"$PONTEGGIO_TOKEN\" ] || "
-          "\"${PONTEGGIO_EMACSCLIENT:-emacsclient}\" --eval "
-          "\"(ponteggio-garzone-event \\\"$PONTEGGIO_TOKEN\\\" \\\"$(base64 | tr -d '\\n')\\\")\" "
-          "> /dev/null 2>&1 || true")
+          "{ printf '(ponteggio-garzone-event \"%s\" \"' \"$PONTEGGIO_TOKEN\"; "
+          "base64 | tr -d '\\n'; printf '\")'; } | "
+          "\"${PONTEGGIO_EMACSCLIENT:-emacsclient}\" --eval > /dev/null 2>&1 || true")
   "The command of every hook: it hands the event to Emacs, and says nothing.
 The event comes on the standard input and goes in base64, where no character
-needs care in a string of Lisp.  Outside a garzone it does nothing; and whatever
-happens it ends well and prints nothing, so that it decides nothing for
-Claude Code.")
+needs care in a string of Lisp.  It goes to emacsclient on its standard input
+too: an event has in it what a tool is to write, and an argument has a limit.
+Outside a garzone it does nothing; and whatever happens it ends well and prints
+nothing, so that it decides nothing for Claude Code.")
 
 (defconst ponteggio-garzone--hook
   `((type . "command") (command . ,ponteggio-garzone-hook-command) (timeout . 5))
