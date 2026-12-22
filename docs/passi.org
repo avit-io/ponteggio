@@ -12,8 +12,14 @@ Un passo è una PR. Prima la legge, che è rossa; poi il codice, che la fa
 verde. I test di prima restano verdi: se uno cambia ciò che dice, la PR
 spiega perché.
 
-- *6. Un garzone col suo canale.* Un costruttore invece di due. L'id, che
-  oggi sta accanto sul buffer, entra nel valore.
+- *6. Un garzone col suo canale.* Un costruttore invece di due. L'id e il
+  cantiere, che oggi stanno accanto sul buffer, entrano nel valore, e
+  l'istantanea lo dà intero.
+- *10. Le sezioni dell'elenco.* Un cantiere per sezione, le colonne nuove,
+  aprirsi dove sei.
+- *11. Il dettaglio.* Ciò che è aperto, sotto la riga. Nel terminale si legge
+  dagli hook anche ciò che hai detto, che oggi si perde.
+- *12. Agire dall'elenco.* =r=, =s=, =G=, =k=, =+=.
 - *8. Il terminale.* Esce da =ponteggio-agents= e dai garzoni.
 - *9. La guida e il README.* Le parole del glossario, dove mancano.
 
@@ -25,10 +31,19 @@ Le funzioni nuove, [[file:proposte/worktree.org][worktree]] compreso, vengono do
 legge. /Rossa/: scritta e provata, il codice non la soddisfa. /Manca/: da
 scrivere.
 
-| Legge nel disegno                    | Oggi   | Con che nome, o che cosa manca                                | Passo |
-|--------------------------------------+--------+---------------------------------------------------------------+-------|
-| =emacs-is-emacs-for-a-file=          | esempi | =ponteggio-is-emacs-for-a-file=                               |     9 |
-| =emacs-windows-are-yours=            | esempi | =ponteggio-windows-are-yours=                                 |     9 |
+| Legge nel disegno                 | Oggi   | Con che nome, o che cosa manca                | Passo |
+|-----------------------------------+--------+-----------------------------------------------+-------|
+| =list-row-says-who-it-is=         | manca  | l'agente e il canale nel valore, e le colonne |    10 |
+| =list-section-counts-who-waits=   | manca  | le sezioni                                    |    10 |
+| =list-keeps-what-is-closed=       | manca  | le sezioni                                    |    10 |
+| =list-opens-where-one-is=         | manca  | oggi il cursore resta dov'era                 |    10 |
+| =list-detail-says-what-is-open=   | manca  | il dettaglio                                  |    11 |
+| =act-is-on-the-garzone-one-is-on= | manca  | i gesti                                       |    12 |
+| =act-does-what-its-buffer-does=   | manca  | i gesti                                       |    12 |
+| =act-answers-what-was-read=       | manca  | =r=                                           |    12 |
+| =act-only-what-the-channel-can=   | manca  | i gesti                                       |    12 |
+| =emacs-is-emacs-for-a-file=       | esempi | =ponteggio-is-emacs-for-a-file=               |     9 |
+| =emacs-windows-are-yours=         | esempi | =ponteggio-windows-are-yours=                 |     9 |
 
 * Le parole che escono
 

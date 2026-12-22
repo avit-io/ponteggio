@@ -56,7 +56,9 @@ nella guida. Il codice è in inglese: più sotto, come si chiama lì.
 | *obiettivo*     | ciò che vuoi da un garzone, e che lui dice raggiunto                                                 |
 | *istantanea*    | ciò che un comando sa dei garzoni e delle finestre, come valore                                      |
 | *riga*          | il colpo d'occhio sempre visibile: quanti ti aspettano                                               |
-| *elenco*        | il colpo d'occhio intero, quando lo chiedi: un garzone per riga                                      |
+| *elenco*        | il posto da cui lavori: tutti i garzoni, come stanno, e i gesti su quello che hai sotto il cursore   |
+| *sezione*       | un pezzo dell'elenco che si apre e si chiude: un cantiere coi suoi garzoni                           |
+| *dettaglio*     | ciò che di un garzone è aperto, sotto la sua riga: la richiesta intera, gli aiutanti, gli obiettivi  |
 | *terminale*     | una shell, o un altro programma, in una cartella. Non è un garzone: non ha stato, né riga, né elenco |
 
 Il garzone è quello di bottega: lavora lui, e il gusto resta del maestro.
@@ -71,6 +73,8 @@ altri sono parole inglesi:
 | evento   | =event=, =told=       | elenco     | =list=     |
 | attesa   | =waiting=             | aiutante   | =helper=   |
 | avvio    | =token=, il suo segno | obiettivo  | =goal=     |
+| canale   | =channel=             | sezione    | =section=  |
+| agente   | =agent=               | dettaglio  | =detail=   |
 
 Qualche nome più vecchio è italiano (=ponteggio-sessione=, il canale testo;
 =ponteggio-canale-=, i gesti di una fonte; =ponteggio-strumenti=): resta
@@ -159,13 +163,18 @@ ponteggio-state-after : (State . open) × Event → (State . open)
 
 #+begin_example
 Snapshot = all, selected
-           ; all: per ognuno id, nome, cantiere, stato; selected: l'id di quello su cui sei
+           ; all: per ognuno chi è (Garzone), nome, stato, e ciò che è aperto
+           ; selected: l'id di quello su cui sei
 
 ponteggio-snapshot-read    : → Snapshot             ; il solo punto dove si leggono i garzoni
 ponteggio-snapshot-waiting : Snapshot → List id     ; chi aspetta, da dopo quello su cui sei e in giro
 ponteggio-snapshot-line    : Snapshot → String      ; "! 2", o niente
-ponteggio-snapshot-entries : Snapshot → List row    ; id, cantiere, nome, stato, che cosa chiede
+ponteggio-snapshot-sections : Snapshot → List section
+           ; section: il cantiere, il titolo, e le righe; row: l'id, le celle, il dettaglio
 #+end_example
+
+L'elenco è le sezioni, scritte. Ciò che dice si decide tutto lì, su valori:
+il buffer aggiunge solo il cursore, e che cosa hai chiuso.
 
 L'ordine dei garzoni è uno, per cantiere e poi per nome, e non dipende da
 che cosa guardi: è quello dell'elenco e quello di =ponteggio-next=.
@@ -183,18 +192,59 @@ segno. Quando uno comincia ad aspettare, Emacs lo dice nell'echo area.
 
 ** L'elenco
 
-=C-c p e= apre =*Ponteggio*=, una riga per garzone:
+=C-c p e= apre =*Ponteggio*=. Come lo stato di un repository in Magit, è il
+posto da cui lavori: vedi tutto, e agisci su ciò che hai sotto il cursore.
 
 #+begin_example
- Cantiere  Garzone       Stato       Chiede
- api       claude: api   ! aspetta   Bash
- api       fattura       * lavora
- web       claude: web   ~ uscito
+ Garzone     Agente   Canale      Stato       In breve
+api  ~/src/api/  ! 1
+ claude      claude   testo       ! aspetta   Bash: rm -rf build/
+ fattura     claude   terminale   * lavora    2 aiutanti
+web  ~/src/web/
+ login       worker   testo       fermo       2 obiettivi su 3
+   detto       sistema il login su mobile
+   obiettivi   [x] test verdi  [x] niente avvisi  [ ] README
 #+end_example
 
-=RET= va al garzone, =g= rilegge, =q= chiude. Finché si vede, segue ciò che
-succede: uno stato che cambia, un garzone aperto, chiuso, rinominato o
-rilanciato. Il cursore resta sul garzone su cui era.
+- *Una sezione per cantiere*, col nome, la cartella, e quanti lì ti
+  aspettano. Chiusa, lo dice ancora.
+- *Una riga per garzone*, e ogni fatto una volta sola. Il nome è quello che
+  gli hai dato; da quello che dà Ponteggio (=claude: api=) si toglie il
+  cantiere, che è già il titolo. Agente e canale si leggono dal garzone, non
+  dal nome: rinominato, restano.
+- *In breve* dice la cosa che conta di più: che cosa chiede, se aspetta;
+  altrimenti gli aiutanti via; altrimenti a che punto sono gli obiettivi.
+- *Il dettaglio* sta sotto la riga, e all'inizio è chiuso: ciò che gli hai
+  detto, la richiesta intera, gli aiutanti, gli obiettivi, la modalità. Dice
+  solo ciò che c'è.
+
+Si apre dove sei: sul garzone che hai davanti, o sul cantiere del tuo
+progetto. Finché si vede, segue ciò che succede: uno stato che cambia, un
+garzone aperto, chiuso, rinominato o rilanciato. Il cursore resta sul
+garzone su cui era, e ciò che hai chiuso resta chiuso.
+
+I tasti sono quelli di un elenco di Emacs. Un gesto vale per ciò che hai
+sotto il cursore:
+
+| Tasto   | Su un garzone                      | Su un cantiere           |
+|---------+------------------------------------+--------------------------|
+| =RET=   | ci vai                             | apri la cartella         |
+| =TAB=   | apre e chiude il dettaglio         | apre e chiude la sezione |
+| =r=     | rispondi a ciò che chiede          |                          |
+| =s=     | gli dici una riga                  |                          |
+| =G=     | lo rilanci, se è uscito            |                          |
+| =k=     | lo chiudi, come =C-x k=            |                          |
+| =+=     | apri un altro garzone nel cantiere | apri un garzone lì       |
+| =n= =p= | la riga dopo, la riga prima        | lo stesso                |
+| =g= =q= | rilegge, chiude                    | lo stesso                |
+
+- *Rispondere vuole un gesto in più.* =r= mostra la domanda intera, e poi
+  chiede sì, sempre o no. In un elenco =n= va alla riga dopo: se volesse
+  dire no, negheresti un permesso muovendoti.
+- *Un gesto fa ciò che fa nel buffer del garzone*, né più né meno: è lo
+  stesso comando, detto da qui.
+- *Ciò che un canale non sa fare, da qui non si fa.* Nel terminale i
+  permessi li tiene l'agente: =r= ti porta da lui.
 
 ** I comandi
 
@@ -403,23 +453,37 @@ sezione: una legge nominata qui è un test, o [[file:passi.org][passi]] dice che
 
 ** La riga e l'elenco
 
-| Legge                         | Che cosa dice                                       |
-|-------------------------------+-----------------------------------------------------|
-| =line-counts-who-waits=       | la riga conta quanti nell'elenco aspettano          |
-| =next-goes-to-all-who-wait=   | andare al prossimo, ancora e ancora, passa da tutti |
-| =list-has-each-garzone-once=  | una voce per garzone, e nessun terminale            |
-| =list-keeps-a-space-together= | i garzoni di un cantiere stanno vicini              |
-| =list-order-is-its-own=       | l'ordine non dipende da che cosa guardi             |
-| =list-only-who-waits-asks=    | «Chiede» è vuoto per chi non aspetta                |
-| =list-row-is-a-line=          | una voce è una riga, qualunque cosa sia chiesta     |
+| Legge                           | Che cosa dice                                                                      |
+|---------------------------------+------------------------------------------------------------------------------------|
+| =line-counts-who-waits=         | la riga conta quanti nell'elenco aspettano                                         |
+| =next-goes-to-all-who-wait=     | andare al prossimo, ancora e ancora, passa da tutti                                |
+| =list-has-each-garzone-once=    | una voce per garzone, e nessun terminale                                           |
+| =list-keeps-a-space-together=   | i garzoni di un cantiere stanno vicini                                             |
+| =list-order-is-its-own=         | l'ordine non dipende da che cosa guardi                                            |
+| =list-only-who-waits-asks=      | «Chiede» è vuoto per chi non aspetta                                               |
+| =list-row-is-a-line=            | una voce è una riga, qualunque cosa sia chiesta                                    |
+| =list-row-says-who-it-is=       | nome, agente e canale di una riga sono quelli del garzone, comunque l'hai chiamato |
+| =list-section-counts-who-waits= | ogni titolo conta chi aspetta lì, e insieme fanno la riga                          |
+| =list-detail-says-what-is-open= | il dettaglio dice ciò che è aperto, tutto, e niente di vuoto                       |
 
 ** Il buffer dell'elenco
 
-| Legge                              | Che cosa dice                                                      |
-|------------------------------------+--------------------------------------------------------------------|
-| =list-shows-the-snapshot=          | dopo qualunque sequenza di gesti, mostra ciò che l'istantanea dice |
-| =list-ret-makes-no-buffer=         | =RET= va a un garzone o lo rifiuta, e non crea mai un buffer       |
-| =list-keeps-the-garzone-one-is-on= | aggiornarsi non sposta il cursore su un altro garzone              |
+| Legge                              | Che cosa dice                                                                       |
+|------------------------------------+-------------------------------------------------------------------------------------|
+| =list-shows-the-snapshot=          | dopo qualunque sequenza di gesti, mostra ciò che l'istantanea dice                  |
+| =list-ret-makes-no-buffer=         | =RET= va a un garzone o lo rifiuta, e non crea mai un buffer                        |
+| =list-keeps-the-garzone-one-is-on= | aggiornarsi non sposta il cursore su un altro garzone                               |
+| =list-keeps-what-is-closed=        | aggiornarsi non apre e non chiude niente                                            |
+| =list-opens-where-one-is=          | =C-c p e= mette il cursore sul garzone che hai davanti, o sul cantiere del progetto |
+
+** Agire dall'elenco
+
+| Legge                             | Che cosa dice                                                                 |
+|-----------------------------------+-------------------------------------------------------------------------------|
+| =act-is-on-the-garzone-one-is-on= | un gesto cambia il garzone sotto il cursore, anche rinominato, e nessun altro |
+| =act-does-what-its-buffer-does=   | detto dall'elenco o nel buffer del garzone, un gesto lascia le stesse cose    |
+| =act-answers-what-was-read=       | la risposta va alla domanda che hai letto, o a nessuna                        |
+| =act-only-what-the-channel-can=   | ciò che un canale non sa fare non cambia niente                               |
 
 ** Il canale testo
 
