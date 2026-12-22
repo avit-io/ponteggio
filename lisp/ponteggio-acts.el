@@ -8,7 +8,7 @@
 ;; checks, the same effect, and the list stays where it is.
 ;;
 ;; r answers what it asks, s says a line to it, G starts it again, k closes it, + opens another
-;; in the space.  An answer is not a key of the list, where n is the next line: r shows the whole
+;; in the space, and w one on a worktree of its own.  An answer is not a key of the list, where n is the next line: r shows the whole
 ;; question, with the patch if it is to change a file, and there y, a and n are what they are in a garzone's.
 ;; What a channel does not do, is not done: in a terminal the agent asks by itself, and r goes there.
 
@@ -20,6 +20,7 @@
 (require 'ponteggio-garzone)
 (require 'ponteggio-sessione)
 (require 'ponteggio-acp)
+(require 'ponteggio-worktree)
 
 ;;;; The question
 
@@ -167,38 +168,46 @@ If it cannot hear now it is said before one writes."
   (interactive nil ponteggio-list-mode)
   (kill-buffer (ponteggio-list-garzone)))
 
+(defun ponteggio-list--read-agent ()
+  "The agent one asks for with a prefix argument; nil with none, for the usual one."
+  (and current-prefix-arg
+       (intern (completing-read "Agent: " (seq-map #'car ponteggio-agents) nil t))))
+
+(defun ponteggio-list--space ()
+  "The space one is in on the list; if nobody is there yet, one says where."
+  (or (get-text-property (pos-bol) 'ponteggio-space)
+      (ponteggio-list--space-of (ponteggio-list--at))
+      (read-directory-name "Garzone in: ")))
+
 (defun ponteggio-list-open (&optional agent)
   "Open another garzone in the space one is in on the list, and go to it.
 It asks how to speak to it, if its agent can be spoken to in both ways.  AGENT
 is a name of `ponteggio-agents'; interactively, with a prefix argument, it asks
 which."
-  (interactive
-   (list (and current-prefix-arg
-              (intern (completing-read "Agent: " (seq-map #'car ponteggio-agents) nil t))))
-   ponteggio-list-mode)
-  (let* ((what (ponteggio-list--at))
-         (space (or (get-text-property (pos-bol) 'ponteggio-space) (ponteggio-list--space-of what)
-                    ;; Nobody is there yet: one says where.
-                    (read-directory-name "Garzone in: ")))
-         (agent (or agent ponteggio-garzone-agent)))
-    (pcase (alist-get agent ponteggio-agents)
-      ('nil (user-error "No agent named %s in `ponteggio-agents'" agent))
-      (`(agent ,_ ,launch ,_ ,text)
-       (funcall (cond ((not text) #'ponteggio-garzone)
-                      ((not launch) #'ponteggio-sessione)
-                      (t (pcase (read-multiple-choice
-                                 (format "A %s in %s" agent (ponteggio-space-name space))
-                                 '((?t "terminal" "The agent in its terminal")
-                                   (?x "text" "The agent in a buffer of Emacs")))
-                           (`(?t . ,_) #'ponteggio-garzone)
-                           (_ #'ponteggio-sessione))))
-                space agent)))))
+  (interactive (list (ponteggio-list--read-agent)) ponteggio-list-mode)
+  (let ((space (ponteggio-list--space))
+        (agent (or agent ponteggio-garzone-agent)))
+    (funcall (pcase (ponteggio-ask-channel agent (ponteggio-space-name space))
+               (`(terminal) #'ponteggio-garzone)
+               (_ #'ponteggio-sessione))
+             space agent)))
+
+(defun ponteggio-list-worktree (&optional agent)
+  "Open a garzone on a worktree of its own, for the space one is in on the list.
+It asks the name of the work, as `ponteggio-worktree' does.  AGENT is as in
+`ponteggio-list-open'."
+  (interactive (list (ponteggio-list--read-agent)) ponteggio-list-mode)
+  (let ((space (ponteggio-list--space)))
+    (ponteggio-worktree space
+                        (ponteggio-worktree--read-name space (or agent ponteggio-garzone-agent))
+                        agent)))
 
 (keymap-set ponteggio-list-mode-map "r" #'ponteggio-list-answer)
 (keymap-set ponteggio-list-mode-map "s" #'ponteggio-list-say)
 (keymap-set ponteggio-list-mode-map "G" #'ponteggio-list-again)
 (keymap-set ponteggio-list-mode-map "k" #'ponteggio-list-close)
 (keymap-set ponteggio-list-mode-map "+" #'ponteggio-list-open)
+(keymap-set ponteggio-list-mode-map "w" #'ponteggio-list-worktree)
 
 (provide 'ponteggio-acts)
 ;;; ponteggio-acts.el ends here

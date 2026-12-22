@@ -457,19 +457,22 @@ Each thing is (LABEL . LINES).  Only what there is, and no line that is blank."
                                           (_ "[ ] "))
                                         what))
                               (alist-get 'plan known)))
-       (list "modalità" (alist-get 'mode known)))))))
+       (list "modalità" (alist-get 'mode known))
+       (list "worktree" (and (nth 5 what) (abbreviate-file-name (nth 5 what)))))))))
 
 (defun ponteggio-snapshot--row (garzone)
   "The row of GARZONE, as a snapshot has it: (ID CELLS DETAIL).
-CELLS are its name, its agent, its channel, its state in words, and what counts
-most now.  A row is a line, whatever is asked; DETAIL has more."
-  (pcase-let ((`(,(and what `(garzone ,id ,agent ,_ ,channel ,_)) ,name ,state . ,_) garzone))
+CELLS are its name, its agent, its channel, whether it is on a worktree, its
+state in words, and what counts most now.  A row is a line, whatever is asked;
+DETAIL has more."
+  (pcase-let ((`(,(and what `(garzone ,id ,agent ,_ ,channel ,worktree)) ,name ,state . ,_) garzone))
     (list id
           (vector (ponteggio-brief (ponteggio-snapshot--name what name))
                   (symbol-name agent)
                   (pcase-exhaustive channel
                     (`(terminal) "terminale")
                     (`(text ,_) "testo"))
+                  (if worktree "worktree" "")
                   (pcase state
                     (`(working) "* lavora")
                     (`(waiting ,_) (propertize "! aspetta" 'face 'ponteggio-waiting))
@@ -762,7 +765,7 @@ g reads them again, q closes the list."
 \\<ponteggio-list-mode-map>\\[ponteggio-list-go] goes to one, \\[ponteggio-list-toggle] opens its detail or closes it,
 and so a space, \\[revert-buffer] reads them again, \\[quit-window] closes the list."
   (setq-local tabulated-list-format
-              [("Garzone" 22 nil) ("Agente" 10 nil) ("Canale" 10 nil) ("Stato" 10 nil)
+              [("Garzone" 22 nil) ("Agente" 10 nil) ("Canale" 10 nil) ("Dove" 9 nil) ("Stato" 10 nil)
                ("In breve" 0 nil)])
   (setq-local tabulated-list-padding 1)
   (setq-local revert-buffer-function #'ponteggio-list--revert)

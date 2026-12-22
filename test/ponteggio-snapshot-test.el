@@ -117,7 +117,7 @@ Ponteggio gives, some are made to be taken for one, and some are one's own."
     'line-counts-who-waits
     "The line counts how many of the list wait, and says nothing if none does."
     (lambda (parts list)
-      (let ((count (seq-count (pcase-lambda (`(,_ ,row)) (equal (aref row 3) "! aspetta"))
+      (let ((count (seq-count (pcase-lambda (`(,_ ,row)) (equal (aref row 4) "! aspetta"))
                               (ponteggio-snapshot-test--rows list))))
         (equal (ponteggio-snapshot-line (ponteggio-snapshot-test--of parts))
                (if (zerop count) "" (format "! %d" count))))))
@@ -161,7 +161,12 @@ Of a name that Ponteggio gave, and only of that, the space is left out: its titl
                 (equal (aref row 1) agent)
                 (equal (aref row 2) (pcase-exhaustive (ponteggio-snapshot-test--part parts id 'channel)
                                       ('(terminal) "terminale")
-                                      (`(text ,_) "testo"))))))
+                                      (`(text ,_) "testo")))
+                (equal (aref row 3)
+                       (if (equal (ponteggio-snapshot-test--part parts id 'folder)
+                                  "/w/api.ponteggio/pdf/")
+                           "worktree"
+                         "")))))
        (ponteggio-snapshot-test--rows list))))
    (ponteggio-snapshot-test--law
     'list-section-counts-who-waits
@@ -176,7 +181,7 @@ It says the space too, by its name and where it is, on a line."
                    (ponteggio-snapshot-line (ponteggio-snapshot-test--of parts))))
            (seq-every-p
             (pcase-lambda (`(,space ,title ,rows))
-              (let ((count (seq-count (pcase-lambda (`(,_ ,row)) (equal (aref row 3) "! aspetta")) rows)))
+              (let ((count (seq-count (pcase-lambda (`(,_ ,row)) (equal (aref row 4) "! aspetta")) rows)))
                 (equal title (concat (ponteggio-space-name space) "  " space
                                      (if (zerop count) "" (format "  ! %d" count))))))
             list))))
@@ -217,9 +222,9 @@ It says the space too, by its name and where it is, on a line."
     "What is asked is said only of who waits."
     (lambda (_parts list)
       (seq-every-p (pcase-lambda (`(,_ ,row))
-                     (or (equal (aref row 3) "! aspetta")
+                     (or (equal (aref row 4) "! aspetta")
                          ;; What the requests of these cases say, and nothing else does.
-                         (not (string-match-p "Bash\\|rm -rf\\|run git" (aref row 4)))))
+                         (not (string-match-p "Bash\\|rm -rf\\|run git" (aref row 5)))))
                    (ponteggio-snapshot-test--rows list))))
    (ponteggio-snapshot-test--law
     'list-row-is-a-line
@@ -241,7 +246,7 @@ It says the space too, by its name and where it is, on a line."
                       (ask (assq 'ask (funcall part 'open)))
                       (helpers (seq-count (lambda (one) (eq (car one) 'helper)) (funcall part 'open))))
            (and (pcase tag
-                  ('waiting (equal (aref row 4) (pcase ask
+                  ('waiting (equal (aref row 5) (pcase ask
                                                   (`(ask 1 . ,_) "Bash: rm -rf build/")
                                                   (`(ask 2 . ,_) "run git commit -m \"one")
                                                   (_ ""))))
@@ -252,22 +257,22 @@ It says the space too, by its name and where it is, on a line."
                                                   (if (equal (funcall part 'folder) "/w/api/src/")
                                                       "Edit: a.el"
                                                     "Edit: /w/api/src/a.el"))
-                                                (aref row 4)))
+                                                (aref row 5)))
                               (`("Write" . ,_)
                                (string-suffix-p (if (equal (funcall part 'folder) "/w/api.ponteggio/pdf/")
                                                     "Write: b.el"
                                                   "Write: /w/api.ponteggio/pdf/b.el")
-                                                (aref row 4)))
-                              (`("Grep" . ,_) (string-suffix-p "Grep: one" (aref row 4)))
+                                                (aref row 5)))
+                              (`("Grep" . ,_) (string-suffix-p "Grep: one" (aref row 5)))
                               ('nil (or (null (alist-get 'said known))
-                                        (string-suffix-p "> fix the login" (aref row 4))))))
+                                        (string-suffix-p "> fix the login" (aref row 5))))))
                   (_ (string-suffix-p (pcase (alist-get 'reply known)
                                         ('nil "")
                                         (reply (car (last (split-string (string-trim reply) "\n")))))
-                                      (aref row 4))))
+                                      (aref row 5))))
                 (or (eq tag 'waiting)
-                    (equal (and (string-match "\\([0-9]+\\) aiutant[ei]" (aref row 4))
-                                (string-to-number (match-string 1 (aref row 4))))
+                    (equal (and (string-match "\\([0-9]+\\) aiutant[ei]" (aref row 5))
+                                (string-to-number (match-string 1 (aref row 5))))
                            (and (> helpers 0) helpers))))))
        (ponteggio-snapshot-test--rows list))))
    (ponteggio-snapshot-test--law
@@ -296,6 +301,9 @@ It says the space too, by its name and where it is, on a line."
                 (funcall said "detto" (alist-get 'said known))
                 (funcall said "risposta" (alist-get 'reply known))
                 (funcall said "modalità" (alist-get 'mode known))
+                (equal (alist-get "worktree" detail nil nil #'equal)
+                       (seq-filter (lambda (folder) (string-search ".ponteggio" folder))
+                                   (list (ponteggio-snapshot-test--part parts id 'folder))))
                 (seq-every-p (pcase-lambda (`(,text . ,_)) (funcall said "obiettivi" text))
                              (alist-get 'goals known))
                 (seq-every-p (pcase-lambda (`(,_ . ,what)) (funcall said "piano" what))

@@ -63,7 +63,9 @@ nella guida. Il codice è in inglese: più sotto, come si chiama lì.
 | *worktree*      | un'altra cartella dello stesso repository git, in cui un garzone può lavorare senza toccare la tua   |
 | *terminale*     | una shell, o un altro programma, in una cartella. Non è un garzone: non ha stato, né riga, né elenco |
 
-Il garzone è quello di bottega: lavora lui, e il gusto resta del maestro.
+Il garzone è quello di bottega: lavora lui, e il gusto resta del maestro. A chi
+legge in inglese si presenta come un /lobby boy/, in omaggio a /Grand Budapest
+Hotel/.
 
 Nel codice /garzone/ resta: è il nome della cosa, come Ponteggio. Gli
 altri sono parole inglesi:
@@ -212,12 +214,12 @@ segno. Quando uno comincia ad aspettare, Emacs lo dice nell'echo area.
 posto da cui lavori: vedi tutto, e agisci su ciò che hai sotto il cursore.
 
 #+begin_example
- Garzone     Agente   Canale      Stato       In breve
+ Garzone     Agente   Canale      Dove       Stato       In breve
 api  ~/src/api/  ! 1
- claude      claude   testo       ! aspetta   Bash: rm -rf build/
- fattura     claude   terminale   * lavora    2 aiutanti · Edit: lib/pdf.el
+ claude      claude   testo                  ! aspetta   Bash: rm -rf build/
+ fattura     claude   terminale   worktree   * lavora    2 aiutanti · Edit: lib/pdf.el
 web  ~/src/web/
- login       worker   testo       fermo       obiettivi 1/2 · Il login ora va anche su mobile.
+ login       worker   testo                  fermo       obiettivi 1/2 · Il login ora va anche su mobile.
    detto       sistema il login su mobile
    risposta    Il login ora va anche su mobile.
    obiettivi   [x] test verdi
@@ -229,7 +231,7 @@ web  ~/src/web/
 - *Una riga per garzone*, e ogni fatto una volta sola. Il nome è quello che
   gli hai dato; da quello che dà Ponteggio (=claude: api=) si toglie il
   cantiere, che è già il titolo. Agente e canale si leggono dal garzone, non
-  dal nome: rinominato, restano.
+  dal nome: rinominato, restano. E si legge se lavora su un worktree.
 - *In breve* dice la cosa che conta di più: che cosa chiede, se aspetta;
   l'ultimo strumento che ha usato, se lavora; come comincia la sua risposta, se
   è fermo. Prima, se ci sono, gli aiutanti via e a che punto sono gli
@@ -247,17 +249,18 @@ garzone su cui era, e ciò che hai chiuso resta chiuso.
 I tasti sono quelli di un elenco di Emacs. Un gesto vale per ciò che hai
 sotto il cursore:
 
-| Tasto   | Su un garzone                                              | Su un cantiere           |
-|---------+------------------------------------------------------------+--------------------------|
-| =RET=   | ci vai                                                     | apri la cartella         |
-| =TAB=   | apre e chiude il dettaglio                                 | apre e chiude la sezione |
-| =r=     | rispondi a ciò che chiede                                  |                          |
-| =s=     | gli dici una riga                                          |                          |
-| =G=     | lo rilanci, se è uscito                                    |                          |
-| =k=     | lo chiudi, come =C-x k=                                    |                          |
-| =+=     | apri un altro garzone nel cantiere, e chiede in che canale | apri un garzone lì       |
-| =n= =p= | la riga dopo, la riga prima                                | lo stesso                |
-| =g= =q= | rilegge, chiude                                            | lo stesso                |
+| Tasto   | Su un garzone                                              | Su un cantiere                         |
+|---------+------------------------------------------------------------+----------------------------------------|
+| =RET=   | ci vai                                                     | apri la cartella                       |
+| =TAB=   | apre e chiude il dettaglio                                 | apre e chiude la sezione               |
+| =r=     | rispondi a ciò che chiede                                  |                                        |
+| =s=     | gli dici una riga                                          |                                        |
+| =G=     | lo rilanci, se è uscito                                    |                                        |
+| =k=     | lo chiudi, come =C-x k=                                    |                                        |
+| =w=     | apri un garzone nel cantiere, su un worktree suo           | apri un garzone lì, su un worktree suo |
+| =+=     | apri un altro garzone nel cantiere, e chiede in che canale | apri un garzone lì                     |
+| =n= =p= | la riga dopo, la riga prima                                | lo stesso                              |
+| =g= =q= | rilegge, chiude                                            | lo stesso                              |
 
 - *Rispondere vuole un gesto in più.* =r= mostra la domanda intera in un
   buffer suo: che cosa chiede, la modifica come diff, il resto di ciò che lo
@@ -279,6 +282,7 @@ sotto il cursore:
 | =C-c p S= | un garzone nel canale testo     | =C-c p s= | a un garzone, per nome              |
 | =C-c p G= | rilancia quello uscito          | =C-c p e= | l'elenco                            |
 | =C-c p t= | il terminale del progetto       | =C-c p l= | la riga, o la regione, al terminale |
+| =C-c p w= | un garzone su un worktree suo   |           |                                     |
 
 Andare a un garzone è il gesto di =C-x b=: dove si vede già, o nella
 finestra in cui sei. Vale anche per un garzone appena aperto. Anche
@@ -288,6 +292,19 @@ completamento sono quelli che hai scelto tu per i buffer. Ciò che è
 accessorio (l'elenco, ciò che gli scrivi, le modifiche) va dove Emacs
 mette un aiuto o il messaggio di un commit. =display-buffer-alist= ha
 l'ultima parola: i garzoni e i terminali sono della categoria =ponteggio=.
+
+** Il worktree
+
+Più garzoni in un cantiere lavorano nella stessa cartella, che è la tua. =w=
+ne apre uno in una cartella sua, un /worktree/ di git: gli affidi un lavoro, e
+i tuoi file restano come sono.
+
+- Il nome che gli dai è quello del lavoro: della cartella, accanto al
+  repository (=REPO.ponteggio/NOME=), di un ramo, e del garzone.
+- Parte dall'ultimo commit della tua cartella, qualunque sia il ramo. Ciò che
+  hai cambiato dopo non c'è, e te lo dice.
+- Serve git, e basta: come lo usi è affare tuo. Ponteggio non fa commit, non
+  unisce, non manda niente in giro.
 
 * I canali
 
@@ -526,6 +543,15 @@ sezione: una legge nominata qui è un test, o [[file:passi.org][passi]] dice che
 | =ponteggio-sessione-brief-is-a-line=       | il riassunto di un testo è una riga                                |
 | =ponteggio-sessione-goals-are-yours=       | sono quanti ne dai, e mai più raggiunti di quanti l'agente ne dice |
 
+** Il worktree
+
+| Legge                            | Che cosa dice                                                                    |
+|----------------------------------+----------------------------------------------------------------------------------|
+| =worktree-leaves-yours-alone=    | aprirne uno, o non riuscirci, non cambia la tua cartella, il tuo ramo, l'indice  |
+| =worktree-is-your-last-commit=   | ha i file del tuo ultimo commit, su un ramo col suo nome, e si lavora dov'eri tu |
+| =worktree-is-whole-or-not-there= | se non si può fare, o nessuno ci può lavorare, non resta niente                  |
+| =worktree-name-is-free=          | il nome proposto è dell'agente, e non è di nessun altro                          |
+
 ** I permessi e gli strumenti
 
 | Legge                                | Che cosa dice                                        |
@@ -566,6 +592,7 @@ ponteggio-pontata        garzone e stato, il buffer che li porta; la riga, l'ele
   └ ponteggio-sessione   il canale testo: il buffer e i comandi
       └ ponteggio-acp        la fonte di chi parla ACP
       └ ponteggio-harness    la fonte di un modello
+ponteggio-worktree       un garzone su un worktree suo: git
 ponteggio-acts           i tuoi gesti dall'elenco, e la domanda
 ponteggio-strumenti      i tuoi gesti, dati a un garzone
 #+end_example

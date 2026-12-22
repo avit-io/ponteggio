@@ -9,10 +9,11 @@ Dopo il prefisso che hai scelto (qui =C-c p=), in =ponteggio-command-map=:
 | =l= | =ponteggio-send=           | la riga o la regione al terminale; col prefisso, a quale |
 | =g= | =ponteggio-garzone=        | un garzone nel canale terminale, dove sei; col prefisso, quale agente |
 | =S= | =ponteggio-sessione=       | un garzone nel canale testo, dove sei; col prefisso, quale agente |
+| =w= | =ponteggio-worktree=       | un garzone su un worktree suo, dove sei; col prefisso, quale agente |
 | =G= | =ponteggio-garzone-again=  | rilancia il garzone uscito; in testo riprende la conversazione |
 | =n= | =ponteggio-next=           | il prossimo garzone che ti aspetta, in qualunque cantiere |
 | =s= | =ponteggio-show=           | va a un garzone, di qualunque cantiere; chiede come =C-x b= |
-| =e= | =ponteggio-list=           | l'elenco dei garzoni per cantiere, =*Ponteggio*=: =RET= ci va, =TAB= apre e chiude, =r= risponde, =s= gli dice una riga, =G= rilancia, =k= chiude, =+= ne apre un altro |
+| =e= | =ponteggio-list=           | l'elenco dei garzoni per cantiere, =*Ponteggio*=: =RET= ci va, =TAB= apre e chiude, =r= risponde, =s= gli dice una riga, =G= rilancia, =k= chiude, =+= ne apre un altro, =w= su un worktree suo |
 
 Nessuno di questi dispone le finestre: tutto compare come con =C-x b=,
 dove si vede già o nella finestra in cui sei.

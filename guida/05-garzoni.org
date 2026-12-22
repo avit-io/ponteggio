@@ -22,6 +22,7 @@ per l'uno e per l'altro.
 
 | =C-c p g=     | apre un garzone nel canale terminale, in una cartella, dove sei |
 | =C-c p S=     | apre un garzone nel canale testo, in una cartella, dove sei     |
+| =C-c p w=     | apre un garzone su un worktree suo, dove sei: [[file:03-cantieri.org][i cantieri]]        |
 | =C-u= davanti | chiede anche quale agente                                       |
 | =C-c p G=     | lo rilancia, quando è uscito                                    |
 
@@ -114,6 +115,7 @@ Da lì lavori, senza andare da nessuno:
 | =s= | gli dici una riga                                                                                                                            |
 | =G= | lo rilanci, se è uscito                                                                                                                      |
 | =k= | lo chiudi, come =C-x k=                                                                                                                      |
+| =w= | apri un garzone in quel cantiere, su un worktree suo                                                                                         |
 | =+= | apri un altro garzone in quel cantiere, e ci vai; chiede se nel terminale o in testo, col prefisso anche quale agente                        |
 
 A chi aspetta una risposta nel terminale non si scrive da qui: la riga
