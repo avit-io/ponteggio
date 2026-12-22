@@ -23,8 +23,8 @@ test:
 # No warning is let through.
 compile:
 	$(EMACS) --batch -Q -L lisp -L $(ACP) -L $(MCP) -L $(SINOPIA)/lisp --eval '(setq byte-compile-error-on-warn t)' \
-	  -f batch-byte-compile lisp/*.el
-	rm -f lisp/*.elc
+	  -f batch-byte-compile lisp/*.el; \
+	  status=$$?; rm -f lisp/*.elc; exit $$status
 
 # The site, in _build/ponteggio: the guide (guida/), a page a chapter, with Org's own HTML export
 # (tools/sito.el), in the colours of Ocra, which ocra writes.

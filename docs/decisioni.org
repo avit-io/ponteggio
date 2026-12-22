@@ -60,6 +60,16 @@ chi c'è dall'altra parte di quello in testo (ACP o un modello). La seconda
 ora è la /fonte/, parola che il disegno usava già. Gli hook sono una fonte
 come le altre.
 
+** Uno stato solo, per il terminale e per il testo (2026-12-22)
+
+Erano due funzioni, nate in momenti diversi, e una sapeva cose che l'altra
+no. Un hook ora si legge nella lingua degli eventi, e da lì in poi non c'è
+più niente del terminale.
+
+Da uscito si torna con =ready=, che nel terminale è =/clear=, e con =said=.
+Il secondo è una prudenza: due hook possono arrivare in ordine scambiato, e
+un garzone vivo che resta «uscito» finché non lo rilanci sarebbe peggio.
+
 * L'attenzione
 
 ** La riga dice quanti (2026-12-21)

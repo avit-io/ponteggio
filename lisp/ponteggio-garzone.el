@@ -15,10 +15,8 @@
 ;; every event: it hands the event to this Emacs with emacsclient.
 ;;
 ;; From there it is values.  The JSON is a string that means something: `ponteggio-event-codec'
-;; reads it into an event, a sum.  The state of a garzone is a sum too, `ponteggio-state', and
-;; `ponteggio-garzone-step' is the state after an event: pure, and all there is to know about
-;; how a garzone goes from working to waiting.  `ponteggio-garzone-event' is the only place
-;; where the state of a garzone changes.
+;; reads it into an event, a sum, and `ponteggio-event-told' says it in the language of every
+;; garzone.  From there on nothing is of the terminal: the state is in `ponteggio-events'.
 ;;
 ;; Emacs has to be a server, for emacsclient to reach it: `server-start', or emacs --daemon.
 ;; shortcut: Claude Code tells when it asks leave, not when leave is given: it waits until
@@ -44,6 +42,7 @@
 (require 'sinopia-sum)
 (require 'sinopia-codec)
 (require 'ponteggio-pontata)
+(require 'ponteggio-events)
 
 (declare-function term-mode "term")
 (declare-function term-exec "term")
@@ -150,25 +149,24 @@ window, where the buffer is shown if it is."
 Of the JSON only what says the event is read.  An event it is not listened to
 is not read, and neither is one that lacks the field that says it.")
 
-;;;; The state after an event
+;;;; From a hook to what is told
 
-(defun ponteggio-garzone-step (state event)
-  "The state of a garzone that was in STATE, after EVENT.
-A message of yours or a tool that has finished: it works.  It needs leave: it
-waits, for that tool.  A notification that it cannot go on without you: it
-waits, and if it already did, for what it did.  A turn that ends: it is idle.
-The session that ends: it is gone.  Any other notification changes nothing."
-  (pcase-exhaustive event
-    (`(start) (ponteggio-state-idle))
-    (`(prompt) (ponteggio-state-working))
-    (`(tool) (ponteggio-state-working))
-    (`(permission ,tool) (ponteggio-state-waiting tool))
-    (`(notice ,kind)
-     (if (and (member kind ponteggio-garzone-asking) (not (eq (car state) 'waiting)))
-         (ponteggio-state-waiting nil)
-       state))
-    (`(stop) (ponteggio-state-idle))
-    (`(end) (ponteggio-state-gone))))
+(defun ponteggio-event-told (event)
+  "What EVENT, of a hook, says in the language of every garzone: a list.
+An agent in its terminal does not say when you answer: so whatever comes after
+a request closes it.  But a notification does not: if it asks, it is one more
+request, and the first that was asked is the one that is said; if it does not,
+it is nothing."
+  (let ((closed (ponteggio-told-answered 'hook t)))
+    (pcase-exhaustive event
+      (`(start) (list (ponteggio-told-ready nil nil)))
+      (`(prompt) (list closed (ponteggio-told-said "")))
+      (`(tool) (list closed (ponteggio-told-result t "")))
+      (`(permission ,tool) (list closed (ponteggio-told-ask 'hook tool nil)))
+      (`(notice ,kind)
+       (and (member kind ponteggio-garzone-asking) (list (ponteggio-told-ask 'hook nil nil))))
+      (`(stop) (list (ponteggio-told-done t)))
+      (`(end) (list (ponteggio-told-end))))))
 
 ;;;; The way in
 
@@ -185,21 +183,14 @@ An agent without a codec tells nothing: nobody reads what is handed for it."
     (`(agent ,_ ,_ ,(and codec (guard codec)) ,_) (ponteggio-garzone--read codec payload))
     (_ (sinopia-err "No codec reads what this agent tells"))))
 
-(defun ponteggio-garzone--advance (buffer event)
-  "Move the garzone in BUFFER by EVENT; the buffer tells it."
-  (ponteggio-state-set buffer (ponteggio-garzone-step
-                               (or (buffer-local-value 'ponteggio-buffer-state buffer)
-                                   (ponteggio-state-idle))
-                               event)))
-
 (defun ponteggio-garzone-event (token payload)
   "Take an event from the garzone TOKEN started: PAYLOAD is its JSON, in base64.
-This is where the state of a garzone changes, and only here.  It is what the
-hooks call, with emacsclient.  An event that is not read, or of a run that is
-past, changes nothing.  The answer is nil: a hook has nothing to hear."
+It is what the hooks call, with emacsclient.  An event that is not read, or of a
+run that is past, changes nothing.  The answer is nil: a hook has nothing to
+hear."
   (when-let* ((buffer (ponteggio-garzone-of-token token)))
     (pcase (ponteggio-garzone--told buffer payload)
-      (`(ok ,event) (ponteggio-garzone--advance buffer event))))
+      (`(ok ,event) (ponteggio-state-tell buffer (ponteggio-event-told event)))))
   nil)
 
 ;;;; What the agent is given
@@ -414,7 +405,7 @@ An agent tells that its session ends; one that is killed, or fails, does not."
          (theirs (and process (process-sentinel process)))
          (ended (lambda ()
                   (when (buffer-live-p buffer)
-                    (ponteggio-garzone--advance buffer (ponteggio-event-end))))))
+                    (ponteggio-state-tell buffer (list (ponteggio-told-end)))))))
     (if (not process)
         (funcall ended)
       (set-process-sentinel process (lambda (process change)
@@ -466,7 +457,7 @@ is who the garzone is, when it is started again."
         (ponteggio-pontata-mark what id)))
     ;; Only an agent that tells has a state: a terminal has none, and is no garzone.
     (when codec
-      (ponteggio-state-set buffer (ponteggio-state-idle))
+      (ponteggio-state-begin buffer)
       (ponteggio-garzone--watch buffer))
     buffer))
 

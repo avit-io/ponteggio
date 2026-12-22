@@ -42,7 +42,7 @@ schermo alle spalle.
 (ponteggio-what-garzone 'claude "/work/api/")             ; ⇒ (garzone claude "/work/api/")
 
 ;; Lo stato dopo un evento è una funzione pura.
-(ponteggio-garzone-step '(working) '(permission "Bash"))   ; ⇒ (waiting "Bash")
+(ponteggio-state-after '((working)) '(done t))            ; ⇒ ((idle))
 
 ;; Ciò che un comando sa del frame è un valore, letto in un punto solo.
 (ponteggio-snapshot-line (ponteggio-snapshot-read))         ; ⇒ "! 1"

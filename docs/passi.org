@@ -12,9 +12,6 @@ Un passo è una PR. Prima la legge, che è rossa; poi il codice, che la fa
 verde. I test di prima restano verdi: se uno cambia ciò che dice, la PR
 spiega perché.
 
-- *5. Uno stato solo.* Gli hook si leggono nella lingua degli eventi, e
-  =ponteggio-garzone-step= se ne va. Ciò che un processo finito aveva ancora da
-  raccontare non lo fa tornare al lavoro: oggi sì, e manca la legge.
 - *6. Un garzone col suo canale.* Un costruttore invece di due. L'id, che
   oggi sta accanto sul buffer, entra nel valore.
 - *7. I permessi e gli strumenti.* Le leggi su piani generati. Uno strumento
@@ -32,9 +29,6 @@ scrivere.
 
 | Legge nel disegno                    | Oggi   | Con che nome, o che cosa manca                                | Passo |
 |--------------------------------------+--------+---------------------------------------------------------------+-------|
-| =state-ready-begins-again=           | manca  | oggi =ready= non cambia lo stato                              |     5 |
-| =state-gone-closes-everything=       | manca  |                                                               |     5 |
-| =hook-tells-the-state=               | manca  | ce ne sono quattro, di =ponteggio-garzone-step=               |     5 |
 | =permission-reading-asks-nothing=    | esempi | =ponteggio-harness-asks-before-each-change=                   |     7 |
 | =permission-no-change-without-a-yes= | esempi | =ponteggio-harness-asks-before-each-change=                   |     7 |
 | =permission-always-is-no-wider=      | esempi | =ponteggio-harness-always-is-for-every-write-or-one-program=  |     7 |

@@ -259,11 +259,13 @@ When it has begun, what the agent tells is read, and the session is ready."
                         (let ((mode (alist-get 'currentModeId (alist-get 'modes result))))
                           (when (stringp mode)
                             (ponteggio-acp--tell token (ponteggio-told-mode mode))))
-                        (ponteggio-acp--tell
-                         token (ponteggio-told-ready
-                                 (or id (alist-get 'sessionId result))
-                                 (append (alist-get 'availableModes (alist-get 'modes result))
-                                         nil))))))
+                        ;; What it answered can be read when it has ended already: then it is gone.
+                        (when (process-live-p (map-elt client :process))
+                          (ponteggio-acp--tell
+                           token (ponteggio-told-ready
+                                  (or id (alist-get 'sessionId result))
+                                  (append (alist-get 'availableModes (alist-get 'modes result))
+                                          nil)))))))
     (acp-send-request
      :client client
      :request (acp-make-initialize-request :protocol-version 1
@@ -313,8 +315,7 @@ What it tells of a session taken up again, the old turns, is not read twice."
                                             :environment-variables ponteggio-garzone-environment))))
       (ponteggio-acp--begin client buffer)
       (ponteggio-acp--attach client buffer)
-      (setq-local ponteggio-sessione-pending nil)
-      (ponteggio-state-set buffer (ponteggio-state-idle)))))
+      (ponteggio-state-begin buffer))))
 
 (cl-defmethod ponteggio-canale-say ((_channel (head session)) buffer text)
   "Say TEXT to the agent of the session in BUFFER: a turn begins."
@@ -364,7 +365,7 @@ What it tells of a session taken up again, the old turns, is not read twice."
                  :client client
                  :response (acp-make-session-request-permission-response :request-id id :cancelled t))
                 (ponteggio-sessione-event buffer (ponteggio-told-answered id nil)))
-              (seq-filter (lambda (begun) (eq (car begun) 'ask)) ponteggio-sessione-pending))
+              (seq-filter (lambda (begun) (eq (car begun) 'ask)) ponteggio-buffer-pending))
       (ponteggio-sessione-event buffer (ponteggio-told-note "you stopped the turn")))))
 
 (cl-defmethod ponteggio-canale-mode ((_channel (head session)) buffer id then)

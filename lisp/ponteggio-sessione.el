@@ -12,8 +12,7 @@
 ;; come from is the channel of the session: an agent that speaks ACP, `ponteggio-acp', or a model
 ;; with Ponteggio's harness, `ponteggio-harness'.  What one reads of an event is a string,
 ;; `ponteggio-sessione-show', and the buffer is the events shown one after the other: nothing
-;; else is kept.  The state after an event is `ponteggio-sessione-step', and it is the state of
-;; any agent, so the line and `ponteggio-next' know nothing of sessions.
+;; else is kept.  The state after an event is of any garzone, and is in `ponteggio-events'.
 ;; `ponteggio-sessione-event' is the only place where the buffer of a session changes.
 ;;
 ;; A session says which one it is: the agent gives its id when the session begins, and the
@@ -35,6 +34,7 @@
 (require 'sinopia-sum)
 (require 'sinopia-edit)
 (require 'ponteggio-pontata)
+(require 'ponteggio-events)
 (require 'ponteggio-garzone)
 
 (declare-function project-root "project")
@@ -75,43 +75,7 @@ If it cannot be, THEN is not called, and a note says why."
     (`(agent ,_ ,_ ,_ ,(and channel (pred consp))) channel)
     (_ (user-error "The agent %s has no sessions: a garzone has it" (nth 1 what)))))
 
-;;;; Events
-
-;; What happens in a session.  Ready: the session has begun, ID is the one the agent gives it,
-;; and MODES those it can be put in.  Mode: the agent is in its mode ID.  Said: a message of yours.  Reply: text of the agent, as it comes, a piece at a time.
-;; Use: it uses TOOL, and INPUT is what it gives it, as JSON.  Result: what a tool gave, TEXT,
-;; and whether it went well.  Note: what Ponteggio says of the session: what went wrong
-;; between it and the agent, or that you stopped the turn.  Ask: it asks leave to use TOOL,
-;; and REQUEST is what it asks, the options among them; ID is what the answer says.
-;; Answered: your answer to the request ID, yes or no.  Done: the turn has ended, well or not.
-;; End: the process is no more.  Change: FILE was changed, and PATCH says how, a unified diff.
-;; Plan: what the agent means to do, ENTRIES, each (STATUS . WHAT).  Helper: the agent sent a
-;; helper, ID, to do WHAT, and it works on its own.  Aside: EVENT happened to the helper ID, not
-;; to the agent.  Helped: the helper ID is back, well or not, and TEXT is what it says.  Goal:
-;; you want TEXT of the session.  Reached: the agent says the goal TEXT is reached.
-;;
-;; This is the one language of a session: whichever agent it is, what it says is read into
-;; these, and the rest of Ponteggio knows no other.  Not every agent says all of them: what
-;; one can say is in its session, and `ponteggio-sessione-tells' gives it.
-(sinopia-defdata ponteggio-told
-  (ready id modes)
-  (mode id)
-  (said text)
-  (reply text)
-  (use tool input)
-  (result ok text)
-  (note text)
-  (ask id tool request)
-  (answered id yes)
-  (done ok)
-  (end)
-  (change file patch)
-  (plan entries)
-  (helper id what)
-  (aside id event)
-  (helped id ok text)
-  (goal text)
-  (reached text))
+;;;; What one reads
 
 (defun ponteggio-sessione--shown (event)
   "What one reads of EVENT, a `ponteggio-told', whatever came before it."
@@ -187,51 +151,6 @@ reached yet."
                             (format "%s %s" (if reached "[x]" "[ ]") text))
                           goals " · "))))
 
-(defun ponteggio-sessione-step (state event)
-  "The state of a session that was in STATE, after EVENT.
-A message of yours, and whatever the agent does: it works.  It asks leave: it
-waits, for that tool.  A turn that ends: it is idle.  The process that ends: it
-is gone.  That it is ready, its mode, a note and the goals change nothing.
-This is the state when nothing else is asked: `ponteggio-sessione-after' knows
-what is."
-  (pcase-exhaustive event
-    ((or `(ready . ,_) `(mode ,_) `(note ,_) `(goal ,_) `(reached ,_)) state)
-    ((or `(said ,_) `(reply ,_) `(use ,_ ,_) `(result ,_ ,_) `(answered ,_ ,_)
-         `(change ,_ ,_) `(plan ,_) `(helper ,_ ,_) `(aside ,_ ,_) `(helped ,_ ,_ ,_))
-     (ponteggio-state-working))
-    (`(ask ,_ ,tool ,_) (ponteggio-state-waiting tool))
-    (`(done ,_) (ponteggio-state-idle))
-    (`(end) (ponteggio-state-gone))))
-
-(defun ponteggio-sessione-after (session event)
-  "SESSION after EVENT: both are (STATE . PENDING).
-STATE is the state of the session, and PENDING what has begun and not ended, in
-the order it came: the turn, what you said, the requests for leave, and the
-helpers at work.  What you said, a request or a helper joins them; an answer, or
-a helper back, takes its own away.  The end of the turn takes the turn and the
-requests, and the end of the process takes all.
-While something is asked the session waits, for the first; while a helper
-works, it works, even if the turn has ended; otherwise the state is what
-`ponteggio-sessione-step' says."
-  (pcase-let* ((`(,state . ,pending) session)
-               (gone (lambda (tag id)
-                       (seq-remove (lambda (begun) (equal (seq-take begun 2) (list tag id)))
-                                   pending)))
-               (left (pcase event
-                       ((or `(said . ,_) `(ask . ,_) `(helper . ,_)) (append pending (list event)))
-                       (`(answered ,id ,_) (funcall gone 'ask id))
-                       (`(helped ,id . ,_) (funcall gone 'helper id))
-                       (`(done ,_) (seq-filter (lambda (begun) (eq (car begun) 'helper)) pending))
-                       (`(end) nil)
-                       (_ pending)))
-               (after (ponteggio-sessione-step state event)))
-    (cons (pcase (seq-find (lambda (begun) (eq (car begun) 'ask)) left)
-            (`(ask ,_ ,tool ,_) (ponteggio-state-waiting tool))
-            (_ (if (and (eq (car after) 'idle) (assq 'helper left))
-                   (ponteggio-state-working)
-                 after)))
-          left)))
-
 (defun ponteggio-sessione-option (request yes)
   "The option of REQUEST, a request for leave, that says YES or no: its id, or nil.
 YES is `always' for leave the agent keeps: what is always is its to say.
@@ -250,9 +169,6 @@ Nil for what is no session, or whose agent does not say."
     (`(agent ,_ ,_ ,_ ,(and channel (pred consp))) (ponteggio-canale-tells channel))))
 
 ;;;; The way in
-
-(defvar-local ponteggio-sessione-pending nil
-  "What has begun in this session and not ended: the turn, requests and helpers.")
 
 (defvar-local ponteggio-sessione-modes nil
   "The modes the agent gives this session, as it gives them: each has its id.")
@@ -287,18 +203,6 @@ Point, and any window that shows the end, follow what is added."
     (when at-end (goto-char (point-max)))
     (seq-do (lambda (window) (set-window-point window (point-max))) following)))
 
-(defun ponteggio-sessione--advance (event)
-  "Move the session one is on by EVENT: its state and what has begun in it.
-The buffer tells it, and what is asked, in words."
-  (pcase-let* ((before (or ponteggio-buffer-state (ponteggio-state-idle)))
-               (`(,after . ,pending)
-                (ponteggio-sessione-after (cons before ponteggio-sessione-pending) event)))
-    (setq-local ponteggio-sessione-pending pending)
-    (setq-local ponteggio-buffer-asks
-                (and (assq 'ask pending)
-                     (string-trim (ponteggio-sessione--shown (assq 'ask pending)))))
-    (ponteggio-state-set (current-buffer) after)))
-
 (defvar-local ponteggio-sessione-first nil
   "What the session is told as soon as it has begun, once; nil for nothing.")
 
@@ -312,7 +216,8 @@ has begun in it, the id and the modes the agent gives it, its goals, which its
 header says, and its text, to which what the event shows is added."
   (when (buffer-live-p buffer)
     (with-current-buffer buffer
-      (ponteggio-sessione--advance event)
+      (ponteggio-state-tell buffer (list event)
+                            (lambda (ask) (string-trim (ponteggio-sessione--shown ask))))
       (pcase event
         (`(ready ,id ,modes)
          (pcase-let ((`(sessione ,agent ,folder ,_) ponteggio-buffer-what))
@@ -346,7 +251,7 @@ If it has an id it is taken up again, and what was read stays; otherwise it is
 new, and the agent gives it its id.  It is a new run: what an old one still
 tells is not heard."
   (with-current-buffer buffer
-    (when (assq 'said ponteggio-sessione-pending)
+    (when (assq 'said ponteggio-buffer-pending)
       (user-error "The agent is in a turn: C-c C-c stops it"))
     (let ((channel (ponteggio-sessione-channel ponteggio-buffer-what)))
       (setq-local ponteggio-garzone-token (ponteggio-garzone-new-token))
@@ -444,7 +349,7 @@ If it cannot be said, it stays, so that nothing written is lost."
   (interactive (list (read-string "Say: ")) ponteggio-sessione-mode)
   (when (string-blank-p text) (user-error "Nothing to say"))
   ;; A turn at a time: what one said in a turn would end it twice.
-  (when (assq 'said ponteggio-sessione-pending)
+  (when (assq 'said ponteggio-buffer-pending)
     (user-error "The agent is in a turn: wait for it, or C-c C-c stops it"))
   (ponteggio-canale-say (ponteggio-sessione-channel ponteggio-buffer-what) (current-buffer) text))
 
@@ -452,7 +357,7 @@ If it cannot be said, it stays, so that nothing written is lost."
   "Answer the first thing the agent of the session one is on asks: YES, or no.
 YES is `always' for leave the agent keeps, if it gives that."
   (ponteggio-canale-answer (ponteggio-sessione-channel ponteggio-buffer-what) (current-buffer)
-                           (or (assq 'ask ponteggio-sessione-pending)
+                           (or (assq 'ask ponteggio-buffer-pending)
                                (user-error "Nothing is asked here"))
                            yes))
 
