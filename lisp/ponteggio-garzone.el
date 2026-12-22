@@ -297,9 +297,8 @@ A name of `ponteggio-agents'."
 
 (defun ponteggio-garzone--agent (what)
   "The agent of WHAT, or nil if `ponteggio-agents' has none of its name.
-WHAT is a garzone or a session; a buffer like any other has no agent."
-  (pcase what
-    ((or `(garzone ,name ,_) `(sessione ,name ,_ ,_)) (alist-get name ponteggio-agents))))
+A buffer like any other is no garzone, and has no agent."
+  (pcase what (`(garzone ,_ ,name . ,_) (alist-get name ponteggio-agents))))
 
 (defun ponteggio-garzone--client ()
   "The emacsclient of this Emacs: the one beside it, or the one that is found."
@@ -412,15 +411,14 @@ An agent tells that its session ends; one that is killed, or fails, does not."
                                       (funcall theirs process change)
                                       (unless (process-live-p process) (funcall ended)))))))
 
-(defun ponteggio-garzone-open (name what &optional show id)
+(defun ponteggio-garzone-open (name what &optional show)
   "Open WHAT, a garzone, in a terminal named NAME, and give its buffer.
 The buffer says what it is, as `ponteggio-snapshot-read' reads it.  This is
 where an agent is started.  It finds in its environment what its hooks need,
 and the buffer has the token they say.  For an agent that tells, Emacs has to
 be a server.  SHOW, if given, is called with the buffer before the terminal
-starts, to show it: the terminal is born as large as the window it is in.  ID
-is who the garzone is, when it is started again."
-  (pcase-let* ((`(garzone ,agent ,directory) what)
+starts, to show it: the terminal is born as large as the window it is in."
+  (pcase-let* ((`(garzone ,_ ,agent ,space ,_) what)
                (`(agent ,command ,launch ,codec ,_)
                 (or (ponteggio-garzone--agent what)
                     (user-error "No agent named %s in `ponteggio-agents'" agent)))
@@ -434,10 +432,10 @@ is who the garzone is, when it is started again."
                  (t (funcall launch command))))
                (token (ponteggio-garzone-new-token))
                (environment (append environment
-                                    (ponteggio-garzone--environment token directory)))
+                                    (ponteggio-garzone--environment token space)))
                (buffer (generate-new-buffer name)))
     (with-current-buffer buffer
-      (setq-local default-directory (file-name-as-directory directory)))
+      (setq-local default-directory space))
     (when show
       (funcall show buffer))
     ;; Where it is shown, or here: a terminal takes its size from the selected window, once,
@@ -454,7 +452,7 @@ is who the garzone is, when it is started again."
         ;; The text is of the program: Emacs marks a no-break space as in a file one edits.
         (setq-local nobreak-char-display nil)
         (setq-local ponteggio-garzone-token token)
-        (ponteggio-pontata-mark what id)))
+        (ponteggio-pontata-mark what)))
     ;; Only an agent that tells has a state: a terminal has none, and is no garzone.
     (when codec
       (ponteggio-state-begin buffer)
@@ -475,7 +473,8 @@ with a prefix argument it asks which agent too."
   (let* ((directory (expand-file-name directory))
          (agent (or agent ponteggio-garzone-agent))
          (name (format "%s: %s" agent (file-name-nondirectory (directory-file-name directory)))))
-    (ponteggio-garzone-open name (ponteggio-what-garzone agent directory) #'ponteggio-go)))
+    (ponteggio-garzone-open name (ponteggio-garzone-new agent directory (ponteggio-channel-terminal))
+                            #'ponteggio-go)))
 
 (defun ponteggio-terminal--here ()
   "The directory whose terminal one means: the project one is in, or where one is."
@@ -483,10 +482,10 @@ with a prefix argument it asks which agent too."
 
 (defun ponteggio-terminal--of (directory)
   "The buffer of the terminal of DIRECTORY that runs, or nil if there is none."
-  (let ((what (ponteggio-what-garzone 'shell
-                                      (file-name-as-directory (expand-file-name directory)))))
+  (let ((space (file-name-as-directory (expand-file-name directory))))
     (seq-find (lambda (buffer)
-                (and (equal (buffer-local-value 'ponteggio-buffer-what buffer) what)
+                (and (equal (cddr (buffer-local-value 'ponteggio-buffer-what buffer))
+                            (list 'shell space (ponteggio-channel-terminal)))
                      (get-buffer-process buffer)))
               (buffer-list))))
 
@@ -506,7 +505,8 @@ or where one is, and ANOTHER the prefix argument."
 (defun ponteggio-garzone--running ()
   "The buffers of the garzoni whose program runs."
   (seq-filter (lambda (buffer)
-                (and (eq (car (buffer-local-value 'ponteggio-buffer-what buffer)) 'garzone)
+                (and (equal (nth 4 (buffer-local-value 'ponteggio-buffer-what buffer))
+                            (ponteggio-channel-terminal))
                      (get-buffer-process buffer)))
               (buffer-list)))
 
@@ -546,12 +546,12 @@ session: the agent takes it up again, in the buffer it was in."
   (when (get-buffer-process (current-buffer))
     (user-error "The agent still runs here"))
   (pcase ponteggio-buffer-what
-    (`(sessione . ,_) (ponteggio-sessione-run (current-buffer)))
+    ((pred ponteggio-text-p) (ponteggio-sessione-run (current-buffer)))
     ((and `(garzone . ,_) what)
      (let ((old (current-buffer))
            (name (buffer-name)))
        ;; In the window of the old one, as it was.
-       (with-current-buffer (ponteggio-garzone-open name what #'switch-to-buffer ponteggio-garzone-id)
+       (with-current-buffer (ponteggio-garzone-open name what #'switch-to-buffer)
          (kill-buffer old)
          (rename-buffer name))))
     (_ (user-error "No agent to start again here"))))

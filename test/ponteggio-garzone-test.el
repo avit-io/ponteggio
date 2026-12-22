@@ -23,7 +23,7 @@
   "Begin in BUFFER: ready at once, with the conversation it had, or a new one."
   (with-current-buffer buffer
     (ponteggio-state-begin buffer)
-    (ponteggio-sessione-event buffer (ponteggio-told-ready (or (nth 3 ponteggio-buffer-what) "s-1")
+    (ponteggio-sessione-event buffer (ponteggio-told-ready (or (ponteggio-conversation (current-buffer)) "s-1")
                                                            nil))))
 
 (defun ponteggio-garzone-test--in-a-yard (thunk)
@@ -45,16 +45,14 @@
 
 (defun ponteggio-garzone-test--get (id)
   "The buffer of the garzone ID, or nil."
-  (seq-find (lambda (buffer) (equal (buffer-local-value 'ponteggio-garzone-id buffer) id))
+  (seq-find (lambda (buffer) (equal (ponteggio-garzone-id buffer) id))
             (ponteggio-garzone-test--all)))
 
 (defun ponteggio-garzone-test--open (channel folder)
   "Open a garzone in CHANNEL and FOLDER, and give its id."
-  (buffer-local-value
-   'ponteggio-garzone-id
-   (pcase-exhaustive channel
-     ('terminale (ponteggio-garzone-open "quiet" (ponteggio-what-garzone 'quiet folder)))
-     ('testo (ponteggio-sessione-open "quiet" (ponteggio-what-sessione 'quiet folder nil))))))
+  (ponteggio-garzone-id (pcase-exhaustive channel
+     ('terminale (ponteggio-garzone-open "quiet" (ponteggio-garzone-new 'quiet folder '(terminal))))
+     ('testo (ponteggio-sessione-open "quiet" (ponteggio-garzone-new 'quiet folder '(text nil)))))))
 
 (defun ponteggio-garzone-test--tell (token channel event)
   "Tell EVENT as the source of CHANNEL does for what TOKEN began.
@@ -66,9 +64,9 @@ EVENT is a pair: what is told in a terminal, and in text."
 
 (defun ponteggio-garzone-test--channel (buffer)
   "The channel of the garzone in BUFFER."
-  (pcase-exhaustive (car (buffer-local-value 'ponteggio-buffer-what buffer))
-    ('garzone 'terminale)
-    ('sessione 'testo)))
+  (pcase-exhaustive (buffer-local-value 'ponteggio-buffer-what buffer)
+    (`(garzone ,_ ,_ ,_ (terminal)) 'terminale)
+    (`(garzone ,_ ,_ ,_ (text ,_)) 'testo)))
 
 (defun ponteggio-garzone-test--told (buffer event)
   "Have the garzone in BUFFER tell EVENT, as it runs now."
@@ -124,9 +122,7 @@ A step has the place of the garzone it happens to, among those opened."
 (defun ponteggio-garzone-test--who (id)
   "Who the garzone ID is: its name and what it is; nil if it is closed."
   (when-let* ((buffer (ponteggio-garzone-test--get id)))
-    (list (buffer-name buffer)
-          (buffer-local-value 'ponteggio-buffer-what buffer)
-          (ponteggio-space-of buffer))))
+    (list (buffer-name buffer) (buffer-local-value 'ponteggio-buffer-what buffer))))
 
 (defun ponteggio-garzone-test--see (id)
   "All one can see of the garzone ID: who it is, how it is, and what one reads."
@@ -163,6 +159,28 @@ HOLDS takes their ids, one of them that is open, and what GENS generate."
 (defconst ponteggio-garzone-test-laws
   (list
    (sinopia-law
+    'garzone-is-who-was-opened
+    "Whatever happens, its id, agent, space and channel are those it was opened with.
+Each has an id of its own, and only the agent gives the conversation."
+    (list (ponteggio-garzone-test--gen-steps))
+    (lambda (steps)
+      (ponteggio-garzone-test--after
+       steps
+       (lambda (ids)
+         (let ((opened (seq-filter (lambda (step) (eq (car step) 'open)) steps)))
+           (and (equal (length (seq-uniq ids)) (length opened))
+                (null (seq-difference (seq-map #'ponteggio-garzone-id (ponteggio-garzone-test--all))
+                                      ids))
+                (seq-every-p #'identity
+                             (seq-mapn (pcase-lambda (id `(open ,_ ,channel ,folder))
+                                         (or (null (ponteggio-garzone-test--get id))
+                                             (equal (nth 1 (ponteggio-garzone-test--who id))
+                                                    (list 'garzone id 'quiet folder
+                                                          (pcase-exhaustive channel
+                                                            ('terminale '(terminal))
+                                                            ('testo '(text "s-1")))))))
+                                       ids opened))))))))
+   (sinopia-law
     'garzone-rename-changes-only-the-name
     "Renaming a garzone changes its name and nothing else; before or after an event is the same."
     (list (ponteggio-garzone-test--gen-steps) (sinopia-gen-nat) (ponteggio-garzone-test--gen-event))
@@ -173,6 +191,7 @@ HOLDS takes their ids, one of them that is open, and what GENS generate."
              (tell (lambda (id)
                      (ponteggio-garzone-test--told (ponteggio-garzone-test--get id) event)))
              ;; What one sees of all after DO on one of them, and of that one alone.
+             ;; An id is new each time: it is said by its place.
              (after (lambda (&rest do)
                       (ponteggio-garzone-test--after
                        steps
@@ -180,8 +199,10 @@ HOLDS takes their ids, one of them that is open, and what GENS generate."
                          (when-let* ((open (seq-filter #'ponteggio-garzone-test--get ids))
                                      (id (nth (% n (length open)) open)))
                            (seq-do (lambda (one) (funcall one id)) do)
-                           (list (seq-map #'ponteggio-garzone-test--see (remove id ids))
-                                 (ponteggio-garzone-test--see id)))))))
+                           (cl-sublis (seq-map-indexed #'cons ids)
+                                      (list (seq-map #'ponteggio-garzone-test--see (remove id ids))
+                                            (ponteggio-garzone-test--see id))
+                                      :test #'equal))))))
              (unnamed (pcase-lambda (`(,others ((,_ . ,who) . ,how))) (list others who how))))
         (and (equal (funcall after rename tell) (funcall after tell rename))
              (equal (funcall unnamed (funcall after rename)) (funcall unnamed (funcall after)))))))
@@ -236,13 +257,13 @@ HOLDS takes their ids, one of them that is open, and what GENS generate."
                                (seq-map (lambda (id)
                                           (pcase (ponteggio-garzone-test--see id)
                                             ('nil 'closed)
-                                            (`((,_ (,what . ,_) . ,_) (,state . ,_) . ,_) (list what state))))
+                                            (`((,_ (garzone ,_ ,_ ,_ (,channel . ,_))) (,state . ,_) . ,_) (list channel state))))
                                         ids))))))
                 (number-sequence 1 100))))
     (seq-do (lambda (case) (should (>= (seq-count (lambda (one) (equal one case)) seen) 5)))
             '(rename again close closed
-              (garzone waiting) (garzone gone) (garzone working)
-              (sessione waiting) (sessione gone) (sessione working)))))
+              (terminal waiting) (terminal gone) (terminal working)
+              (text waiting) (text gone) (text working)))))
 
 (ert-deftest ponteggio-acp-hears-no-old-run ()
   "What an agent that speaks ACP told, or failed to, before it was started again is not heard.
@@ -260,7 +281,7 @@ The laws above have a source made here; this is that of ACP, with its library ke
                               (and function (eq name key) (apply function arguments)))
                             heard)))
             (see (lambda () (ponteggio-garzone-test--see
-                             (buffer-local-value 'ponteggio-garzone-id buffer))))
+                             (ponteggio-garzone-id buffer))))
             (piece '((method . "session/update")
                      (params (update (sessionUpdate . "agent_message_chunk")
                                      (content (type . "text") (text . "late")))))))

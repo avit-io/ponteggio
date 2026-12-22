@@ -57,7 +57,7 @@ The windows are put back as they were, and the buffers are killed."
 (defun ponteggio-test--agent (name &optional state)
   "Make the buffer NAME an agent of the space one is in, with STATE."
   (with-current-buffer name
-    (ponteggio-pontata-mark (ponteggio-what-garzone 'shell default-directory))
+    (ponteggio-pontata-mark (ponteggio-garzone-new 'shell default-directory '(terminal)))
     (setq-local ponteggio-buffer-state state)))
 
 (defun ponteggio-test--names ()
@@ -67,8 +67,9 @@ The windows are put back as they were, and the buffers are killed."
 (defun ponteggio-test--on ()
   "The name of the garzone, or the terminal, one is on; nil on another buffer."
   (let ((snapshot (ponteggio-snapshot-read)))
-    (cadr (assoc (ponteggio-snapshot-selected snapshot)
-                 (ponteggio-snapshot-all snapshot)))))
+    (seq-some (pcase-lambda (`((garzone ,id . ,_) ,name ,_))
+                (and (equal id (ponteggio-snapshot-selected snapshot)) name))
+              (ponteggio-snapshot-all snapshot))))
 
 (defun ponteggio-test--waiting ()
   "The names of the garzoni that wait, from the one after the one one is on."
@@ -80,11 +81,12 @@ The windows are put back as they were, and the buffers are killed."
   (ponteggio-snapshot-line (ponteggio-snapshot-read)))
 
 (defconst ponteggio-test--busy
-  (ponteggio-snapshot :all '(("4" "e" "/work/web/src/" (waiting nil))
-                                 ("1" "b" "/work/api/" (working))
-                                 ("5" "shell" "/work/api/" nil)
-                                 ("3" "d" "/work/web/" (gone))
-                                 ("2" "c" "/work/api/" (waiting "Bash"))))
+  (ponteggio-snapshot
+   :all '(((garzone "4" claude "/work/web/src/" (terminal)) "e" (waiting nil))
+          ((garzone "1" claude "/work/api/" (terminal)) "b" (working))
+          ((garzone "5" shell "/work/api/" (terminal)) "shell" nil)
+          ((garzone "3" qwen "/work/web/" (text "s-1")) "d" (gone))
+          ((garzone "2" claude "/work/api/" (text "s-2")) "c" (waiting "Bash"))))
   "Four garzoni in three spaces and a terminal: one works, two wait, one is gone.")
 
 (ert-deftest ponteggio-line-says-how-many-wait ()
@@ -245,7 +247,7 @@ Once for each change, with the state before and after, in the buffer of the agen
                      (setq heard (append heard (list (list (buffer-name buffer) (buffer-name)
                                                            before after)))))))
       (let ((ponteggio-state-functions (list listen)))
-        (ponteggio-pontata-mark (ponteggio-what-garzone 'shell default-directory))
+        (ponteggio-pontata-mark (ponteggio-garzone-new 'shell default-directory '(terminal)))
         (should (equal ponteggio-agent-mode t))
         (ponteggio-state-set (current-buffer) (ponteggio-state-idle))
         (ponteggio-state-set (current-buffer) (ponteggio-state-working))
@@ -299,7 +301,7 @@ Once for each change, with the state before and after, in the buffer of the agen
   (let ((say (lambda () (eval (cadr ponteggio--line) t))))
     (should (equal (funcall say) ""))
     (with-temp-buffer
-      (ponteggio-pontata-mark (ponteggio-what-garzone 'claude "/w/"))
+      (ponteggio-pontata-mark (ponteggio-garzone-new 'claude "/w/" '(terminal)))
       (ponteggio-state-set (current-buffer) '(waiting "Bash"))
       (should (equal (funcall say) "! 1 ")))))
 
@@ -417,9 +419,9 @@ It is written here again, and not taken from the code, to be compared with it."
                                               tells))))))
                               ponteggio-agents)
                  t))
-  (should (equal (car (ponteggio-garzone--agent (ponteggio-what-garzone ponteggio-garzone-agent "/w/")))
+  (should (equal (car (ponteggio-garzone--agent (ponteggio-garzone-new ponteggio-garzone-agent "/w/" '(terminal))))
                  'agent))
-  (should (equal (ponteggio-garzone--agent (ponteggio-what-garzone 'nobody "/w/")) nil))
+  (should (equal (ponteggio-garzone--agent (ponteggio-garzone-new 'nobody "/w/" '(terminal))) nil))
   (should (equal (ponteggio-garzone--agent nil) nil))
   ;; The agent that is not there: a shell, started as it is, that tells nothing.
   (should (equal (alist-get 'shell ponteggio-agents)
@@ -459,8 +461,8 @@ It is written here again, and not taken from the code, to be compared with it."
            (should (equal (ponteggio-test--windows) (list name "p-a")))
            (delete-other-windows)
            (should (equal (ponteggio-test--names) (list name)))
-           (should (equal (buffer-local-value 'ponteggio-buffer-what (get-buffer name))
-                          (ponteggio-what-garzone 'shell directory)))
+           (should (equal (cddr (buffer-local-value 'ponteggio-buffer-what (get-buffer name)))
+                          (list 'shell directory '(terminal))))
            (should (equal (buffer-local-value 'ponteggio-buffer-state (get-buffer name)) nil))
            (should (equal (buffer-local-value 'ponteggio-agent-mode (get-buffer name)) t))
            (should (equal (and (process-live-p (get-buffer-process name)) t) t))
@@ -504,7 +506,7 @@ It is written here again, and not taken from the code, to be compared with it."
           ;; No terminal: nothing is sent, and it is said.
           (should-error (ponteggio-send "echo no") :type 'user-error)
           (let ((terminal (ponteggio-garzone-open
-                           "send-tile" (ponteggio-what-garzone 'shell directory))))
+                           "send-tile" (ponteggio-garzone-new 'shell directory '(terminal)))))
             ;; Lines, to the terminal of where one is.
             (ponteggio-send "echo one > out-1\necho two > out-2\n")
             (should (equal (funcall written "out-1") t))
@@ -565,7 +567,7 @@ Its size is taken once, as it starts: what the window does before is lost."
          (ponteggio-agents
           (list (cons 'shell (ponteggio-agent '("sh" "-c" "echo 'it is \"here\"' > out; read line")
                                               #'ponteggio-agent-plain-launch nil))))
-         (buffer (ponteggio-garzone-open "vterm-tile" (ponteggio-what-garzone 'shell directory))))
+         (buffer (ponteggio-garzone-open "vterm-tile" (ponteggio-garzone-new 'shell directory '(terminal)))))
     (unwind-protect
         (progn
           (should (equal (buffer-local-value 'major-mode buffer) 'vterm-mode))
@@ -591,7 +593,7 @@ Its size is taken once, as it starts: what the window does before is lost."
          (ponteggio-agents
           (list (cons 'shell (ponteggio-agent '("sh" "-c" "echo 'it is \"here\"' > out; read line")
                                               #'ponteggio-agent-plain-launch nil))))
-         (buffer (ponteggio-garzone-open "eat-tile" (ponteggio-what-garzone 'shell directory))))
+         (buffer (ponteggio-garzone-open "eat-tile" (ponteggio-garzone-new 'shell directory '(terminal)))))
     (unwind-protect
         (progn
           (should (equal (buffer-local-value 'major-mode buffer) 'eat-mode))
@@ -633,7 +635,7 @@ Its size is taken once, as it starts: what the window does before is lost."
          (ponteggio-agents
           (list (cons 'mute (ponteggio-agent '("sleep" "60") #'ponteggio-agent-plain-launch
                                              ponteggio-event-codec))))
-         (buffer (ponteggio-garzone-open "killed" (ponteggio-what-garzone 'mute directory))))
+         (buffer (ponteggio-garzone-open "killed" (ponteggio-garzone-new 'mute directory '(terminal)))))
     (unwind-protect
         (progn
           (ponteggio-state-set buffer (ponteggio-state-working))
@@ -654,7 +656,7 @@ Its size is taken once, as it starts: what the window does before is lost."
 (ert-deftest ponteggio-garzone-event-is-where-the-state-changes ()
   (with-temp-buffer
     (setq-local ponteggio-garzone-token "token-1")
-    (setq-local ponteggio-buffer-what (ponteggio-what-garzone 'claude "/w/"))
+    (setq-local ponteggio-buffer-what (ponteggio-garzone-new 'claude "/w/" '(terminal)))
     (let ((tell (lambda (token event)
                   (should (equal (ponteggio-garzone-event token (ponteggio-test--payload event))
                                  nil))
@@ -669,14 +671,14 @@ Its size is taken once, as it starts: what the window does before is lost."
       (should (equal (funcall tell "token-1" '(stop)) '(idle)))
       ;; What a buffer is and how it is doing are of the buffer, whatever its mode becomes.
       (text-mode)
-      (should (equal (list ponteggio-buffer-what ponteggio-buffer-state)
-                     '((garzone claude "/w/") (idle))))
+      (should (equal (list (cddr ponteggio-buffer-what) ponteggio-buffer-state)
+                     '((claude "/w/" (terminal)) (idle))))
       (should (equal (funcall tell "token-1" '(prompt)) '(working)))
       ;; A garzone of an agent that is not known, or that tells nothing: nobody reads what
       ;; is handed for it.
-      (setq-local ponteggio-buffer-what (ponteggio-what-garzone 'nobody "/w/"))
+      (setq-local ponteggio-buffer-what (ponteggio-garzone-new 'nobody "/w/" '(terminal)))
       (should (equal (funcall tell "token-1" '(stop)) '(working)))
-      (setq-local ponteggio-buffer-what (ponteggio-what-garzone 'shell "/w/"))
+      (setq-local ponteggio-buffer-what (ponteggio-garzone-new 'shell "/w/" '(terminal)))
       (should (equal (funcall tell "token-1" '(stop)) '(working))))))
 
 ;;;; The spia: the state in the line, and the next that waits
@@ -725,7 +727,7 @@ one is.  No tab, no project."
          (in (lambda (directory name)
                (with-current-buffer (get-buffer-create name)
                  (setq-local default-directory directory)
-                 (ponteggio-pontata-mark (ponteggio-what-garzone 'shell directory))
+                 (ponteggio-pontata-mark (ponteggio-garzone-new 'shell directory '(terminal)))
                  (setq-local ponteggio-buffer-state (ponteggio-state-idle))
                  (current-buffer)))))
     (make-directory src t)
@@ -787,7 +789,7 @@ The answer is nil, without calling THUNK, if there is no emacsclient to reach it
    (lambda ()
      (with-temp-buffer
        (setq-local ponteggio-garzone-token "token-1")
-       (setq-local ponteggio-buffer-what (ponteggio-what-garzone 'claude "/w/"))
+       (setq-local ponteggio-buffer-what (ponteggio-garzone-new 'claude "/w/" '(terminal)))
        (let ((tell (lambda (environment json)
                      ;; The event is in a file, not written to the hook: outside a garzone the hook
                      ;; ends without reading, and Emacs, writing to one that has ended, calls
@@ -845,8 +847,8 @@ tried together."
                (ponteggio-garzone directory)
                ;; What is read of a garzone just opened is what it was opened with.
                (should (equal (ponteggio-test--names) (list name)))
-               (should (equal (buffer-local-value 'ponteggio-buffer-what (get-buffer name))
-                              (ponteggio-what-garzone ponteggio-garzone-agent directory)))
+               (should (equal (cddr (buffer-local-value 'ponteggio-buffer-what (get-buffer name)))
+                              (list ponteggio-garzone-agent directory '(terminal))))
                (should (equal (funcall state) '(idle)))
                ;; A message: it works, then it asks leave, and waits.
                (funcall answer)
@@ -869,8 +871,8 @@ tried together."
                               t))
                (with-current-buffer name (ponteggio-garzone-again))
                (should (equal (ponteggio-test--names) (list name)))
-               (should (equal (buffer-local-value 'ponteggio-buffer-what (get-buffer name))
-                              (ponteggio-what-garzone ponteggio-garzone-agent directory)))
+               (should (equal (cddr (buffer-local-value 'ponteggio-buffer-what (get-buffer name)))
+                              (list ponteggio-garzone-agent directory '(terminal))))
                (should (equal (funcall state) '(idle)))
                (funcall answer)
                (should (equal (ponteggio-test--until
@@ -924,13 +926,13 @@ as envrc gives one."
             (setq-local default-directory here)
             (fundamental-mode)
             (should (equal (car process-environment) (concat "PONTEGGIO_TEST_DIR=" here)))
-            (ponteggio-garzone-open "probe-g" (ponteggio-what-garzone 'probe there)))
+            (ponteggio-garzone-open "probe-g" (ponteggio-garzone-new 'probe there '(terminal))))
           (let ((garzone (funcall env)))
             (should (member (concat "PONTEGGIO_TEST_DIR=" there) garzone))
             (should (seq-find (lambda (line) (string-prefix-p "PONTEGGIO_TOKEN=" line)) garzone))
             (should (member "PONTEGGIO_EXTRA=1" garzone)))
           (with-current-buffer from
-            (ponteggio-sessione-open "probe-s" (ponteggio-what-sessione 'probe there nil)))
+            (ponteggio-sessione-open "probe-s" (ponteggio-garzone-new 'probe there '(text nil))))
           (let ((session (funcall env)))
             (should (member (concat "PONTEGGIO_TEST_DIR=" there) session))
             (should (member "PONTEGGIO_EXTRA=1" session))))
@@ -946,7 +948,7 @@ as envrc gives one."
 
 (ert-deftest ponteggio-garzone-wants-emacs-to-be-a-server ()
   (let ((server-process nil))
-    (should-error (ponteggio-garzone-open "nobody" (ponteggio-what-garzone 'claude "/tmp/"))
+    (should-error (ponteggio-garzone-open "nobody" (ponteggio-garzone-new 'claude "/tmp/" '(terminal)))
                   :type 'user-error)))
 
 ;;;; The session: values
@@ -1061,13 +1063,13 @@ as envrc gives one."
 
 (ert-deftest ponteggio-sessione-tells-what-its-agent-can ()
   "What the agent of a session can tell: Claude Code no plan, Qwen Code no helpers."
-  (let ((tells (lambda (agent) (ponteggio-sessione-tells (ponteggio-what-sessione agent "/p/" nil)))))
+  (let ((tells (lambda (agent) (ponteggio-sessione-tells (ponteggio-garzone-new agent "/p/" '(text nil))))))
     (should (equal (list (and (memq 'change (funcall tells 'claude)) t)
                          (memq 'plan (funcall tells 'claude))
                          (and (memq 'plan (funcall tells 'qwen)) t)
                          (memq 'helper (funcall tells 'qwen)))
                    '(t nil t nil)))
-    (should (equal (ponteggio-sessione-tells (ponteggio-what-garzone 'claude "/p/")) nil))
+    (should (equal (ponteggio-sessione-tells (ponteggio-garzone-new 'claude "/p/" '(terminal))) nil))
     (should (equal (funcall tells 'shell) nil))))
 
 (ert-deftest ponteggio-sessione-works-while-a-helper-does ()
@@ -1340,7 +1342,7 @@ agent asks it."
          (ponteggio-garzone-agent 'stand-in)
          (name (format "stand-in: %s" (file-name-nondirectory (directory-file-name directory))))
          (state (lambda () (buffer-local-value 'ponteggio-buffer-state (get-buffer name))))
-         (id (lambda () (nth 3 (buffer-local-value 'ponteggio-buffer-what (get-buffer name)))))
+         (id (lambda () (ponteggio-conversation (get-buffer name))))
          (text (lambda () (with-current-buffer name (buffer-string))))
          (is (lambda (wanted) (ponteggio-test--until (lambda () (equal (funcall state) wanted)))))
          (ready (lambda () (ponteggio-test--until
@@ -1359,7 +1361,7 @@ agent asks it."
            ;; What is read of a session just opened is what it was opened with, and it has
            ;; no id: the agent gives it one when the session begins.
            (pcase-let ((`(,opened) (ponteggio-test--names))
-                       (`(sessione ,agent ,folder ,nothing)
+                       (`(garzone ,_ ,agent ,folder (text ,nothing))
                         (buffer-local-value 'ponteggio-buffer-what (get-buffer name))))
              (should (equal (list opened agent folder nothing) (list name 'stand-in directory nil)))
              (should (equal (funcall state) '(idle)))
@@ -1532,9 +1534,9 @@ What holds for every channel is said by the session, and does not reach it."
 
 (ert-deftest ponteggio-sessione-wants-an-agent-that-has-sessions ()
   (let ((ponteggio-agents (list (cons 'mute (ponteggio-agent '("true") #'list ponteggio-event-codec)))))
-    (should-error (ponteggio-sessione-open "nobody" (ponteggio-what-sessione 'mute "/tmp/" nil))
+    (should-error (ponteggio-sessione-open "nobody" (ponteggio-garzone-new 'mute "/tmp/" '(text nil)))
                   :type 'user-error)
-    (should-error (ponteggio-sessione-open "nobody" (ponteggio-what-sessione 'nobody "/tmp/" nil))
+    (should-error (ponteggio-sessione-open "nobody" (ponteggio-garzone-new 'nobody "/tmp/" '(text nil)))
                   :type 'user-error)
     (should (equal (get-buffer "nobody") nil))))
 
@@ -1647,12 +1649,12 @@ never a terminal, which would run what it is sent."
          (opened nil)
          (mode (lambda (buffer) (buffer-local-value 'ponteggio-sessione-current-mode
                                                     (get-buffer buffer))))
-         (id (lambda (buffer) (buffer-local-value 'ponteggio-garzone-id (get-buffer buffer))))
+         (id (lambda (buffer) (ponteggio-garzone-id (get-buffer buffer))))
          (text (lambda (buffer) (with-current-buffer buffer (buffer-string)))))
     ;; Who calls the tools: a session of the stand-in, in its mode default.
     (with-current-buffer parent
       (ponteggio-sessione-mode)
-      (setq-local ponteggio-buffer-what (ponteggio-what-sessione 'stand-in root "s-0"))
+      (setq-local ponteggio-buffer-what (ponteggio-garzone-new 'stand-in root '(text "s-0")))
       (setq-local ponteggio-acp-key "ponteggio-test-tools")
       (setq-local ponteggio-sessione-current-mode "default"))
     (should
@@ -1759,7 +1761,7 @@ never a terminal, which would run what it is sent."
     (should (equal (ponteggio-sessione-goals-line nil) nil)))
   (with-temp-buffer
     (ponteggio-sessione-mode)
-    (setq-local ponteggio-buffer-what (ponteggio-what-sessione 'claude "/w/" nil))
+    (setq-local ponteggio-buffer-what (ponteggio-garzone-new 'claude "/w/" '(text nil)))
     (setq-local ponteggio-acp-key "ponteggio-test-goals")
     (should-error (ponteggio-sessione-goal " ") :type 'user-error)
     (ponteggio-sessione-goal "the tests pass")
@@ -2222,7 +2224,7 @@ Also one that comes after a reading, which is over as soon as it begins."
                                  (cons 'worker (funcall model (car worker) ponteggio-harness-operaio))))
          (buffer (ponteggio-sessione-start folder 'boss))
          (opened (format "worker: %s" (file-name-nondirectory (directory-file-name folder))))
-         (id (lambda () (buffer-local-value 'ponteggio-garzone-id (get-buffer opened))))
+         (id (lambda () (ponteggio-garzone-id (get-buffer opened))))
          (idle (lambda (buffer)
                  (ponteggio-test--until
                   (lambda () (equal (buffer-local-value 'ponteggio-buffer-state buffer)
