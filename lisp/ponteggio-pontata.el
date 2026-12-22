@@ -460,7 +460,15 @@ For `ponteggio-state-functions' and `buffer-list-update-hook'."
   "s" #'ponteggio-show
   "e" #'ponteggio-list)
 
-(defconst ponteggio--line '(:eval (ponteggio-snapshot-line (ponteggio-snapshot-read)))
+(defun ponteggio--line ()
+  "The line, and a space after it if it says something.
+What is in `global-mode-string' is written one after the other, and each leaves
+the room for the next, as the clock of Emacs does."
+  (pcase (ponteggio-snapshot-line (ponteggio-snapshot-read))
+    ("" "")
+    (line (concat line " "))))
+
+(defconst ponteggio--line '(:eval (ponteggio--line))
   "What `ponteggio-mode' adds to the mode line.")
 
 (defvar-keymap ponteggio-mode-map
