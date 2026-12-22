@@ -133,7 +133,7 @@ If OPEN fails, or is quit, the worktree goes."
 ;;;; The command
 
 (defun ponteggio-ask-channel (agent where)
-  "Ask how to speak to AGENT, that is to be opened: the channel, a `ponteggio-channel'.
+  "Ask how to speak to AGENT, to be opened: the channel, a `ponteggio-channel'.
 WHERE says where, in words.  If it can be spoken to in one way only, it is that."
   (pcase (alist-get agent ponteggio-agents)
     ('nil (user-error "No agent named %s in `ponteggio-agents'" agent))
@@ -155,7 +155,7 @@ WHERE says where, in words.  If it can be spoken to in one way only, it is that.
        (string-trim (read-string (format-prompt "Name of the work" free) nil nil free))))))
 
 (defun ponteggio-worktree--space-here ()
-  "The space one means here: in a worktree, that of who works there; or the project."
+  "The space one means here: that of who works in this worktree, or the project."
   (or (seq-some (pcase-lambda (`((garzone ,_ ,_ ,space ,_ ,worktree) . ,_))
                   (and worktree (string-prefix-p worktree (expand-file-name default-directory)) space))
                 (ponteggio-snapshot-all (ponteggio-snapshot-read)))
@@ -164,9 +164,9 @@ WHERE says where, in words.  If it can be spoken to in one way only, it is that.
 ;;;###autoload
 (defun ponteggio-worktree (directory name &optional agent)
   "Open a garzone for DIRECTORY on a worktree of its own, NAME, and go to it.
-Its files are those of the last commit, and yours are not touched.  NAME is that
-of the work: of the directory, of its branch and of the garzone.  AGENT is a name
-of `ponteggio-agents', and `ponteggio-garzone-agent' when it is not said.
+Its files are those of the last commit, and yours are not touched.  NAME is
+that of the work: of the directory, of its branch and of the garzone.  AGENT is
+a name of `ponteggio-agents', and `ponteggio-garzone-agent' when it is not said.
 Interactively it asks where, and proposes the project one is in, and then the
 name; with a prefix argument it asks which agent too."
   (interactive
