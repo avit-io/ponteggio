@@ -148,19 +148,32 @@ Nobody is counted twice, and it says nothing of what is of none."
               rows)))))
    (ponteggio-snapshot-test--law
     'next-goes-to-all-who-wait
-    "Going to the next that waits, again and again, goes to each once, and then around."
+    "Going to the next, again and again, goes to each that waits and to each that was not seen.
+To one that was not seen only from the last that waits, or if none does; and one
+that was seen is gone to no more."
     (lambda (parts _list)
       (pcase-let* ((`(,all ,selected) parts)
-                   (next (lambda (at) (car (ponteggio-snapshot-waiting
-                                            (ponteggio-snapshot-test--of (list all at))))))
-                   (waiting (seq-map #'cadar (seq-filter (lambda (one) (eq (car (nth 2 one)) 'waiting))
-                                                         all)))
-                   (visited (seq-reduce (lambda (seen _) (append seen (list (funcall next (or (car (last seen))
-                                                                                              selected)))))
-                                        waiting nil)))
-        (and (equal (seq-sort #'string< visited) (seq-sort #'string< waiting))
-             (or (null waiting)
-                 (equal (funcall next (car (last visited))) (car visited)))))))
+                   (with (lambda (sign)
+                           (seq-map #'cadar (seq-filter (lambda (one) (eq (ponteggio-snapshot--sign one) sign))
+                                                        all))))
+                   (waiting (funcall with 'waiting))
+                   (unseen (funcall with 'unseen))
+                   ;; To go to one is to see it.
+                   (see (lambda (all id)
+                          (seq-map (lambda (one)
+                                     (if (equal (cadar one) id) (append (seq-take one 5) '((seen 0))) one))
+                                   all))))
+        ;; At worst one goes around those that wait for each that was not seen.
+        (named-let next ((steps (* (1+ (length waiting)) (1+ (length unseen))))
+                         (all (funcall see all selected)) (at selected) (visited (list selected)))
+          (if (zerop steps)
+              (and (null (seq-difference (append waiting unseen) visited))
+                   (seq-every-p (lambda (id) (= 1 (seq-count (lambda (one) (equal one id)) visited))) unseen))
+            (pcase (car (ponteggio-snapshot-calling (ponteggio-snapshot-test--of (list all at))))
+              ('nil (and (null waiting) (null (seq-difference unseen visited))))
+              (id (and (or (member id waiting)
+                           (and (member id unseen) (or (null waiting) (member at waiting))))
+                       (next (1- steps) (funcall see all id) id (cons id visited))))))))))
    (ponteggio-snapshot-test--law
     'list-has-each-garzone-once
     "A row for each garzone, and none for a terminal."
@@ -355,6 +368,10 @@ It says the space too, by its name and where it is, on a line."
            (cons 'both-signs (lambda (parts)
                                (string-match-p "! .* • " (ponteggio-snapshot-line
                                                            (ponteggio-snapshot-test--of parts)))))
+           (cons 'many-missed (lambda (parts)
+                                (> (seq-count (lambda (one) (eq (ponteggio-snapshot--sign one) 'unseen))
+                                              (car parts))
+                                   1)))
            (cons 'more-lines (lambda (parts)
                                (seq-some (lambda (one) (string-search "\n" (or (cadr one) "")))
                                          (funcall states parts))))

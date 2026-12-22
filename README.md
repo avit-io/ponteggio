@@ -87,7 +87,7 @@ terminale, dove gli altri tasti vanno a chi ci lavora.
 | `C-c p S` | `ponteggio-sessione` | apre dove sei un garzone nel canale testo, in una cartella; col prefisso chiede quale agente |
 | `C-c p w` | `ponteggio-worktree-map` | gli stessi due, su un worktree suo: `C-c p w g` e `C-c p w S`; i tuoi file restano come sono |
 | `C-c p G` | `ponteggio-garzone-again` | rilancia il garzone uscito; in testo riprende la conversazione |
-| `C-c p n` | `ponteggio-next`    | va al prossimo garzone che ti aspetta, in qualunque cantiere          |
+| `C-c p n` | `ponteggio-next`    | va al prossimo garzone che ti aspetta, e poi a chi ha finito e non l'hai visto, in qualunque cantiere |
 | `C-c p b` | `ponteggio-show`    | va a un garzone, di qualunque cantiere; chiede come `C-x b`           |
 | `C-c p l` | `ponteggio-list`    | i garzoni, per cantiere: che cosa chiede, che cosa fa, che cosa ha risposto; `RET` ci va, `TAB` apre il dettaglio, `r` risponde, `s` gli dice una riga, `G` rilancia, `k` chiude, `+` ne apre un altro, `w g` e `w S` su un worktree suo |
 | `C-c p t` | `ponteggio-terminal` | va al terminale del progetto, e lo apre dove sei se non c'è; col prefisso, un altro |

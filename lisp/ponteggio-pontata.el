@@ -25,7 +25,7 @@
 ;; does not choose them.  A file, or any other buffer, is Emacs's: it has no
 ;; space, and Ponteggio does not know it.  How each garzone is, is read from the agents, of
 ;; every space: the line says how many wait for you, the list `*Ponteggio*' says them all, and
-;; `ponteggio-next' goes to who waits.
+;; `ponteggio-next' goes to who waits, and then to who has finished unseen.
 
 ;;; Code:
 
@@ -422,21 +422,31 @@ have one name; and then by its own name."
 A terminal has none, and is not one."
   (seq-filter (pcase-lambda (`(,_ ,_ ,state . ,_)) state) (ponteggio-snapshot-all snapshot)))
 
-(defun ponteggio-snapshot-waiting (snapshot)
-  "The ids of the garzoni of SNAPSHOT that wait for you.
-In the one order, from the one after the one one is on, and around: so that
-going to the first, again and again, goes to them all."
-  (let* ((all (ponteggio-snapshot-all snapshot))
-         (at (seq-position (seq-map #'cadar all) (ponteggio-snapshot-selected snapshot)))
-         (around (if at (append (seq-drop all (1+ at)) (seq-take all (1+ at))) all)))
-    (seq-keep (pcase-lambda (`((garzone ,id . ,_) ,_ ,state . ,_)) (and (eq (car state) 'waiting) id))
-              around)))
-
 (defun ponteggio-snapshot--sign (garzone)
   "What GARZONE, as a snapshot has it, has for you: `waiting', `unseen', or nil."
   (pcase garzone
     (`(,_ ,_ (waiting ,_) . ,_) 'waiting)
     (`(,_ ,_ ,_ ,_ ,_ (unseen ,_)) 'unseen)))
+
+(defun ponteggio-snapshot-calling (snapshot)
+  "The ids of the garzoni of SNAPSHOT that have something for you, the next first.
+Those that wait, and then those that have finished and you have not seen: a
+ring, each in the one order.  On one that waits, the next is the one after it in
+the ring, so that who waits, and is left waiting, does not hide the others.  On
+anything else it is one that waits, the first after where one is."
+  (let* ((from (lambda (at ring)
+                 (if at (append (seq-drop ring (1+ at)) (seq-take ring (1+ at))) ring)))
+         (with (lambda (sign garzoni)
+                 (seq-keep (lambda (one) (and (eq (ponteggio-snapshot--sign one) sign) (cadar one)))
+                           garzoni)))
+         (all (ponteggio-snapshot-all snapshot))
+         (selected (ponteggio-snapshot-selected snapshot))
+         (around (funcall from (seq-position (seq-map #'cadar all) selected) all))
+         (unseen (funcall with 'unseen around))
+         (waiting (funcall with 'waiting all)))
+    (if (member selected waiting)
+        (funcall from (seq-position waiting selected) (append waiting unseen))
+      (append (funcall with 'waiting around) unseen))))
 
 (defun ponteggio-snapshot--count (garzoni)
   "How many of GARZONI, as a snapshot has them, have something for you.
@@ -644,10 +654,11 @@ Interactively it asks which, as \\[switch-to-buffer] does, of the agents alone."
 ;;;###autoload
 (defun ponteggio-next ()
   "Go to the next agent that waits for you, in any space, and say so if none does.
-One goes to it as `ponteggio-go' does."
+After those that wait, to those that have finished and you have not seen.  One
+goes to it as `ponteggio-go' does."
   (interactive)
   (let ((snapshot (ponteggio-snapshot-read)))
-    (pcase (ponteggio-snapshot-waiting snapshot)
+    (pcase (ponteggio-snapshot-calling snapshot)
       ('nil (message "Nobody waits for you"))
       ;; The only one that waits is the one one is on: nothing would move, so it is said.
       ((and `(,id) (guard (equal id (ponteggio-snapshot-selected snapshot))))

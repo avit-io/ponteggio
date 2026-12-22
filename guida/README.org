@@ -79,7 +79,7 @@ C-x p p   api          il progetto api, come sempre in Emacs
 C-c p t                il suo terminale, dove sei
 C-c p s                la riga su cui sei, mandata al terminale
 C-c p g                un garzone dove sei, nel canale terminale
-C-c p n                il prossimo garzone che ti aspetta, in qualunque cantiere
+C-c p n                il prossimo garzone che ti aspetta, o che ha finito
 C-x t b  …  C-x t 0    un garzone a tutto schermo, e indietro
 #+end_example
 

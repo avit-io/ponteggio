@@ -92,6 +92,9 @@ una cosa da leggere. Basta che il suo buffer si veda: ci vai, o torni al tab dov
 sta. Passarci sopra mentre scegli un altro buffer non conta, e chi finisce mentre
 lo vedi non ce l'ha.
 
+=C-c p n= ti porta da loro: prima dai =!=, e dopo l'ultimo dai =•=. Se a un =!= non
+vuoi rispondere ora, premilo ancora: va avanti.
+
 =C-c p l= apre l'elenco, =*Ponteggio*=: una sezione per cantiere, coi suoi
 garzoni, e che cosa chiede chi ti aspetta.
 

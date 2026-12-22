@@ -81,9 +81,9 @@ non ci mette mano.
 La riga dice quanti garzoni ti aspettano, in qualunque cantiere: =! 2=. E
 quanti hanno finito e non li hai visti: =• 1=.
 
-| =C-c p n= | va al prossimo garzone che ti aspetta, in qualunque cantiere |
-| =C-c p b= | va a un garzone; chiede come =C-x b=                         |
-| =C-c p l= | l'elenco dei garzoni, con che cosa chiede chi ti aspetta     |
+| =C-c p n= | va al prossimo garzone che ti aspetta, o che ha finito e non l'hai visto, in qualunque cantiere |
+| =C-c p b= | va a un garzone; chiede come =C-x b=                                                            |
+| =C-c p l= | l'elenco dei garzoni, con che cosa chiede chi ti aspetta                                        |
 
 Ci va come a qualunque buffer, dove sei.
 

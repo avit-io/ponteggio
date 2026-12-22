@@ -206,7 +206,7 @@ Snapshot = all, selected
            ; selected: l'id di quello su cui sei
 
 ponteggio-snapshot-read    : → Snapshot             ; il solo punto dove si leggono i garzoni
-ponteggio-snapshot-waiting : Snapshot → List id     ; chi aspetta, da dopo quello su cui sei e in giro
+ponteggio-snapshot-calling : Snapshot → List id     ; chi ha qualcosa per te, il prossimo per primo
 ponteggio-snapshot-line    : Snapshot → String      ; "! 1 • 2", o niente
 ponteggio-snapshot-sections : Snapshot → List section
            ; section: il cantiere, il titolo, e le righe; row: l'id, le celle, il dettaglio
@@ -216,7 +216,9 @@ L'elenco è le sezioni, scritte. Ciò che dice si decide tutto lì, su valori:
 il buffer aggiunge solo il cursore, e che cosa hai chiuso.
 
 L'ordine dei garzoni è uno, per cantiere e poi per nome, e non dipende da
-che cosa guardi: è quello dell'elenco e quello di =ponteggio-next=.
+che cosa guardi: è quello dell'elenco e quello di =ponteggio-next=. Il prossimo è
+prima chi aspetta, poi chi ha finito e non l'hai visto. È un giro: da uno che
+aspetta, a cui non rispondi, si va avanti, e dopo l'ultimo vengono gli altri.
 
 * Che cosa vedi
 
@@ -302,7 +304,7 @@ sotto il cursore:
 
 ** I comandi
 
-| =C-c p g= | un garzone nel canale terminale          | =C-c p n= | al prossimo che ti aspetta          |
+| =C-c p g= | un garzone nel canale terminale          | =C-c p n= | al prossimo =!=, e poi =•=          |
 | =C-c p S= | un garzone nel canale testo              | =C-c p b= | a un garzone, per nome              |
 | =C-c p G= | rilancia quello uscito                   | =C-c p l= | l'elenco                            |
 | =C-c p t= | il terminale del progetto                | =C-c p s= | la riga, o la regione, al terminale |
@@ -547,19 +549,19 @@ sezione: una legge nominata qui è un test, o [[file:passi.org][passi]] dice che
 
 ** La riga e l'elenco
 
-| Legge                           | Che cosa dice                                                                                           |
-|---------------------------------+---------------------------------------------------------------------------------------------------------|
-| =line-counts-who-waits=         | la riga conta quanti nell'elenco aspettano, e quanti hanno finito e non li hai visti; nessuno due volte |
-| =next-goes-to-all-who-wait=     | andare al prossimo, ancora e ancora, passa da tutti                                                     |
-| =list-has-each-garzone-once=    | una voce per garzone, e nessun terminale                                                                |
-| =list-keeps-a-space-together=   | una sezione per cantiere, coi suoi, anche se due hanno lo stesso nome                                   |
-| =list-order-is-its-own=         | l'ordine non dipende da che cosa guardi                                                                 |
-| =list-only-who-waits-asks=      | una richiesta si legge solo di chi aspetta                                                              |
-| =list-brief-says-what-counts=   | «in breve» è la richiesta di chi aspetta, ciò che fa chi lavora, la risposta di chi è fermo             |
-| =list-row-is-a-line=            | una voce è una riga, e così ogni riga del dettaglio, qualunque cosa sia chiesta                         |
-| =list-row-says-who-it-is=       | nome, agente e canale di una riga sono quelli del garzone, comunque l'hai chiamato                      |
-| =list-section-counts-who-waits= | ogni titolo conta i suoi, chi aspetta e chi ha finito, e insieme fanno la riga                          |
-| =list-detail-says-what-is-open= | il dettaglio dice ciò che è aperto, tutto, e niente di vuoto                                            |
+| Legge                           | Che cosa dice                                                                                                        |
+|---------------------------------+----------------------------------------------------------------------------------------------------------------------|
+| =line-counts-who-waits=         | la riga conta quanti nell'elenco aspettano, e quanti hanno finito e non li hai visti; nessuno due volte              |
+| =next-goes-to-all-who-wait=     | andare al prossimo, ancora e ancora, passa da tutti: chi aspetta, e da lì chi ha finito e non l'hai visto, una volta |
+| =list-has-each-garzone-once=    | una voce per garzone, e nessun terminale                                                                             |
+| =list-keeps-a-space-together=   | una sezione per cantiere, coi suoi, anche se due hanno lo stesso nome                                                |
+| =list-order-is-its-own=         | l'ordine non dipende da che cosa guardi                                                                              |
+| =list-only-who-waits-asks=      | una richiesta si legge solo di chi aspetta                                                                           |
+| =list-brief-says-what-counts=   | «in breve» è la richiesta di chi aspetta, ciò che fa chi lavora, la risposta di chi è fermo                          |
+| =list-row-is-a-line=            | una voce è una riga, e così ogni riga del dettaglio, qualunque cosa sia chiesta                                      |
+| =list-row-says-who-it-is=       | nome, agente e canale di una riga sono quelli del garzone, comunque l'hai chiamato                                   |
+| =list-section-counts-who-waits= | ogni titolo conta i suoi, chi aspetta e chi ha finito, e insieme fanno la riga                                       |
+| =list-detail-says-what-is-open= | il dettaglio dice ciò che è aperto, tutto, e niente di vuoto                                                         |
 
 ** Il buffer dell'elenco
 

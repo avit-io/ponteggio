@@ -123,5 +123,5 @@ E tre che ci sono cambiano:
 * I passi
 
 1. *Il segno*: il valore, quando nasce e quando sparisce, la riga e l'elenco. Fatto.
-2. *=C-c p n=*: prima i =!=, poi i =•=.
+2. *=C-c p n=*: prima i =!=, poi i =•=. Fatto.
 3. *L'ora* nell'elenco.
