@@ -249,7 +249,7 @@ MCP Parameters:
 (defun ponteggio-acp--begin (client buffer)
   "Begin with CLIENT the session that BUFFER is: new, or taken up again by its id.
 When it has begun, what the agent tells is read, and the session is ready."
-  (pcase-let* ((`(sessione ,_ ,folder ,id) (buffer-local-value 'ponteggio-buffer-what buffer))
+  (pcase-let* ((`(garzone ,_ ,_ ,folder (text ,id)) (buffer-local-value 'ponteggio-buffer-what buffer))
                (token (buffer-local-value 'ponteggio-garzone-token buffer))
                (servers (ponteggio-acp--servers buffer))
                (failed (ponteggio-acp--failed token))
@@ -327,7 +327,7 @@ What it tells of a session taken up again, the old turns, is not read twice."
       (acp-send-request
        :client (or (ponteggio-acp--client) (user-error "The session has not begun yet"))
        :request (acp-make-session-prompt-request
-                 :session-id (nth 3 ponteggio-buffer-what)
+                 :session-id (ponteggio-conversation (current-buffer))
                  :prompt (vector `((type . "text") (text . ,text))))
        ;; A turn you stopped has not failed: it has ended as you wanted.
        :on-success (lambda (result)
@@ -359,7 +359,7 @@ What it tells of a session taken up again, the old turns, is not read twice."
       (acp-send-notification
        :client client
        :notification (acp-make-session-cancel-notification
-                      :session-id (nth 3 ponteggio-buffer-what)))
+                      :session-id (ponteggio-conversation (current-buffer))))
       (seq-do (pcase-lambda (`(ask ,id . ,_))
                 (acp-send-response
                  :client client
@@ -377,7 +377,7 @@ If it puts itself in another, THEN is not called."
      :client (or (with-current-buffer buffer (ponteggio-acp--client))
                  (user-error "The session has not begun yet"))
      :request (acp-make-session-set-mode-request
-               :session-id (nth 3 (buffer-local-value 'ponteggio-buffer-what buffer))
+               :session-id (ponteggio-conversation buffer)
                :mode-id id)
      :on-success
      (lambda (_)

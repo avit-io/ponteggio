@@ -64,11 +64,11 @@
         "ocra": "ocra_2"
       },
       "locked": {
-        "lastModified": 1797891095,
-        "narHash": "sha256-c44cKKW7ZaNclm9M/1pfs57E8RaiUxAYPDkCwrXT8yA=",
+        "lastModified": 1797927728,
+        "narHash": "sha256-IlKKDQbSA3pg5bNdZVy1a0eg2JwhEEwXcd1m7pVq+hc=",
         "owner": "avit-io",
         "repo": "sinopia",
-        "rev": "296729e4615cda500d34e39f2c5cc6892a9dfc96",
+        "rev": "9c276f50b236e92313a4a2aecca45db36127b155",
         "type": "github"
       },
       "original": {

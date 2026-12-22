@@ -72,7 +72,7 @@ nobody was asked.  A project that is there is said by its name."
 (defun ponteggio-strumenti-agents ()
   "The buffers of the garzoni that one can write to, terminals out."
   (seq-filter (lambda (buffer)
-                (eq (car-safe (buffer-local-value 'ponteggio-buffer-what buffer)) 'sessione))
+                (ponteggio-text-p (buffer-local-value 'ponteggio-buffer-what buffer)))
               (buffer-list)))
 
 (defun ponteggio-strumenti-ids (buffers)
@@ -81,14 +81,14 @@ nobody was asked.  A project that is there is said by its name."
       (concat "You may tell: "
               (mapconcat (lambda (buffer)
                            (format "%s, id %s" (buffer-name buffer)
-                                   (buffer-local-value 'ponteggio-garzone-id buffer)))
+                                   (ponteggio-garzone-id buffer)))
                          buffers "; "))
     "There is none you may tell."))
 
 (defun ponteggio-strumenti-leave (buffer)
   "What the agent of the session in BUFFER is let do: its agent and its mode.
 A list: two agents are let do the same when their lists are equal."
-  (list (nth 1 (buffer-local-value 'ponteggio-buffer-what buffer))
+  (list (nth 2 (buffer-local-value 'ponteggio-buffer-what buffer))
         (buffer-local-value 'ponteggio-sessione-current-mode buffer)))
 
 (defun ponteggio-strumenti-open-agent (from where message)
@@ -104,7 +104,7 @@ agent of FROM, and it is told only once it is in the mode of FROM."
       (format (concat "%s is open in %s, the agent you are in the mode you are in; it is told "
                       "what you said, and tells the user itself when it waits.  Its id: %s")
               (buffer-name buffer) directory
-              (buffer-local-value 'ponteggio-garzone-id buffer)))))
+              (ponteggio-garzone-id buffer)))))
 
 (defun ponteggio-strumenti-tell (from agent message)
   "Tell AGENT MESSAGE, as one writes to it, for the session in FROM.

@@ -12,9 +12,6 @@ Un passo è una PR. Prima la legge, che è rossa; poi il codice, che la fa
 verde. I test di prima restano verdi: se uno cambia ciò che dice, la PR
 spiega perché.
 
-- *6. Un garzone col suo canale.* Un costruttore invece di due. L'id e il
-  cantiere, che oggi stanno accanto sul buffer, entrano nel valore, e
-  l'istantanea lo dà intero.
 - *10. Le sezioni dell'elenco.* Un cantiere per sezione, le colonne nuove,
   aprirsi dove sei.
 - *11. Il dettaglio.* Ciò che è aperto, sotto la riga. Nel terminale si legge

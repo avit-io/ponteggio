@@ -41,12 +41,19 @@
 
 ;;;; What a buffer is, and its state
 
-;; A garzone is a terminal where an agent works: AGENT is its name, a symbol, and FOLDER where
-;; it works.  A session is an agent without its terminal: ID is the session it is, as the agent
-;; knows it.  It is what is needed to open it again.
+;; How one speaks to a garzone: in the terminal of its agent, or in text, in a buffer of Emacs.
+;; CONVERSATION is what the agent remembers, by the name it gives it; nil until it gives one.
+(sinopia-defdata ponteggio-channel
+  (terminal)
+  (text conversation))
+
+;; Who a garzone is.  ID is a string that no other has: it has it as it opens, and keeps it.
+;; Its name is not here: it is that of the buffer, it can change, and it is for who reads.
+;; AGENT is a name of `ponteggio-agents', SPACE the directory it was opened in, and CHANNEL a
+;; `ponteggio-channel'.  Nothing of it changes, but for the conversation, which is the agent's
+;; to give.  It is what is needed to start it again.
 (sinopia-defdata ponteggio-what
-  (garzone agent folder)
-  (sessione agent folder id))
+  (garzone id agent space channel))
 
 ;; Idle: it has finished, or has not begun.  Working: leave it.  Waiting: it cannot go on
 ;; without you; TOOL is the name of what it asks leave to use, or nil if it asks something
@@ -79,11 +86,6 @@ Who opens the buffer sets it, as `ponteggio-garzone-open' does.")
   "The state of who works in the buffer, a `ponteggio-state'; nil if nobody does.
 It changes where the events of its agent are taken, and only there.")
 
-(defvar-local ponteggio-garzone-id nil
-  "Who the garzone in the buffer is: a string that no other has.
-It has it as it opens, and keeps it: renamed or started again, it is the same
-garzone.  Its name is for who reads.")
-
 (defvar-local ponteggio-garzone-token nil
   "What tells the run of the agent in the buffer from the ones before it: a string.
 Started again it has another: so what a process that is past still tells is
@@ -92,6 +94,25 @@ known, and is not of the one that runs now.")
 (defun ponteggio-garzone-new-token ()
   "A string that was not given before, for a garzone or for a run of it."
   (format "%d-%s-%x" (emacs-pid) (format-time-string "%s%N") (random most-positive-fixnum)))
+
+(defun ponteggio-garzone-new (agent directory channel)
+  "Who a garzone of AGENT in DIRECTORY is, spoken to by CHANNEL: one more.
+A value: `ponteggio-garzone-open' and `ponteggio-sessione-open' open it."
+  (ponteggio-what-garzone (ponteggio-garzone-new-token) agent
+                          (file-name-as-directory (expand-file-name directory)) channel))
+
+(defun ponteggio-garzone-id (buffer)
+  "The id of the garzone in BUFFER, or nil if none is there."
+  (pcase (buffer-local-value 'ponteggio-buffer-what buffer) (`(garzone ,id . ,_) id)))
+
+(defun ponteggio-conversation (buffer)
+  "The conversation of the garzone in BUFFER, as its agent calls it, or nil."
+  (pcase (buffer-local-value 'ponteggio-buffer-what buffer)
+    (`(garzone ,_ ,_ ,_ (text ,conversation)) conversation)))
+
+(defun ponteggio-text-p (what)
+  "Say whether WHAT is a garzone one speaks to in text."
+  (pcase what (`(garzone ,_ ,_ ,_ (text ,_)) t)))
 
 (defun ponteggio-garzone-of-token (token)
   "The buffer of the garzone that TOKEN started, or nil if TOKEN is past.
@@ -104,11 +125,10 @@ Who tells of a garzone knows it by this, not by its buffer."
   "The buffer of the garzone ID, or nil if it is closed.
 Who has to find a garzone again keeps its id: its name can change."
   (and id
-       (seq-find (lambda (buffer) (equal (buffer-local-value 'ponteggio-garzone-id buffer) id))
+       (seq-find (lambda (buffer) (equal (ponteggio-garzone-id buffer) id))
                  (buffer-list))))
 
 ;; What a buffer is does not change with its mode.
-(put 'ponteggio-garzone-id 'permanent-local t)
 (put 'ponteggio-garzone-token 'permanent-local t)
 (put 'ponteggio-buffer-what 'permanent-local t)
 (put 'ponteggio-buffer-state 'permanent-local t)
@@ -140,21 +160,9 @@ turned on by who opens the buffer, with `ponteggio-pontata-mark'."
 
 (put 'ponteggio-agent-mode 'permanent-local t)
 
-(defvar-local ponteggio-buffer-space nil
-  "Where the agent in the buffer works: the directory where it was opened.
-Fixed when it opens.")
-
-(put 'ponteggio-buffer-space 'permanent-local t)
-
-(defun ponteggio-pontata-mark (what &optional id)
-  "Make the current buffer an agent's: it is WHAT, and says so.
-WHAT is a `ponteggio-what'.  It works where WHAT says: its space is fixed
-here, once.  ID is who it is, if it was already someone; or it is a new one."
-  (setq-local ponteggio-garzone-id (or id (ponteggio-garzone-new-token)))
+(defun ponteggio-pontata-mark (what)
+  "Make the current buffer an agent's: it is WHAT, a `ponteggio-what', and says so."
   (setq-local ponteggio-buffer-what what)
-  (setq-local ponteggio-buffer-space
-              (pcase what
-                (`(,_ ,_ ,folder . ,_) (file-name-as-directory (expand-file-name folder)))))
   (ponteggio-agent-mode 1))
 
 (defun ponteggio-state-redraw (_buffer _before _after)
@@ -198,7 +206,7 @@ A fence of Markdown, which agents put around what a tool gave, says nothing."
 (defun ponteggio-space-of (buffer)
   "The space of the agent in BUFFER: the directory where it was opened.
 nil for a buffer that is no agent: a file is Emacs's, and has none."
-  (buffer-local-value 'ponteggio-buffer-space buffer))
+  (pcase (buffer-local-value 'ponteggio-buffer-what buffer) (`(garzone ,_ ,_ ,space ,_) space)))
 
 (defun ponteggio-space-name (space)
   "The name of SPACE, a directory, as the line says it: its last part."
@@ -210,9 +218,10 @@ nil for a buffer that is no agent: a file is Emacs's, and has none."
                (:constructor ponteggio-snapshot--make)
                (:copier nil))
   "What a command may know of the garzoni and of the windows, as a value.
-ALL are those who work, each (ID NAME SPACE STATE), in the one order there is:
-by space and then by name.  A terminal is there too, with no state.  SELECTED
-is the id of the one one is on, or nil.  `ponteggio-snapshot' makes it."
+ALL are those who work, each (WHAT NAME STATE), in the one order there is: by
+space and then by name.  WHAT is who it is, a `ponteggio-what'.  A terminal is
+there too, with no state.  SELECTED is the id of the one one is on, or nil.
+`ponteggio-snapshot' makes it."
   (all nil :read-only t)
   (selected nil :read-only t))
 
@@ -220,8 +229,8 @@ is the id of the one one is on, or nil.  `ponteggio-snapshot' makes it."
   "Say whether ONE of those who work comes before OTHER.
 By the name of the space, as it is read, and by the space, as two can
 have one name; and then by its own name."
-  (let ((key (pcase-lambda (`(,_ ,name ,space ,_))
-               (list (ponteggio-space-name space) (or space "") name))))
+  (let ((key (pcase-lambda (`((garzone ,_ ,_ ,space ,_) ,name ,_))
+               (list (ponteggio-space-name space) space name))))
     (named-let before ((a (funcall key one)) (b (funcall key other)))
       (and a (or (string< (car a) (car b))
                  (and (equal (car a) (car b)) (before (cdr a) (cdr b))))))))
@@ -233,31 +242,28 @@ have one name; and then by its own name."
 
 (defun ponteggio-snapshot-read ()
   "Read the garzoni, and which one is on, into a snapshot."
-  (let ((id (lambda (buffer) (and (buffer-local-value 'ponteggio-buffer-what buffer)
-                                  (buffer-local-value 'ponteggio-garzone-id buffer)))))
-    (ponteggio-snapshot
-     :all (seq-keep (lambda (buffer)
-                        (and (funcall id buffer)
-                             (list (funcall id buffer)
-                                   (buffer-name buffer)
-                                   (ponteggio-space-of buffer)
-                                   (buffer-local-value 'ponteggio-buffer-state buffer))))
-                      (buffer-list))
-     :selected (funcall id (window-buffer (selected-window))))))
+  (ponteggio-snapshot
+   :all (seq-keep (lambda (buffer)
+                    (when-let* ((what (buffer-local-value 'ponteggio-buffer-what buffer)))
+                      (list what (buffer-name buffer)
+                            (buffer-local-value 'ponteggio-buffer-state buffer))))
+                  (buffer-list))
+   :selected (ponteggio-garzone-id (window-buffer (selected-window)))))
 
 (defun ponteggio-snapshot-garzoni (snapshot)
   "The garzoni of SNAPSHOT, in its order: those with a state.
 A terminal has none, and is not one."
-  (seq-filter (pcase-lambda (`(,_ ,_ ,_ ,state)) state) (ponteggio-snapshot-all snapshot)))
+  (seq-filter (pcase-lambda (`(,_ ,_ ,state)) state) (ponteggio-snapshot-all snapshot)))
 
 (defun ponteggio-snapshot-waiting (snapshot)
   "The ids of the garzoni of SNAPSHOT that wait for you.
 In the one order, from the one after the one one is on, and around: so that
 going to the first, again and again, goes to them all."
   (let* ((all (ponteggio-snapshot-all snapshot))
-         (at (seq-position (seq-map #'car all) (ponteggio-snapshot-selected snapshot)))
+         (at (seq-position (seq-map #'cadar all) (ponteggio-snapshot-selected snapshot)))
          (around (if at (append (seq-drop all (1+ at)) (seq-take all (1+ at))) all)))
-    (seq-keep (pcase-lambda (`(,id ,_ ,_ ,state)) (and (eq (car state) 'waiting) id)) around)))
+    (seq-keep (pcase-lambda (`((garzone ,id . ,_) ,_ ,state)) (and (eq (car state) 'waiting) id))
+              around)))
 
 (defun ponteggio-snapshot-line (snapshot)
   "How many garzoni of SNAPSHOT wait for you, as in \"! 2\"; empty if none does.
@@ -272,7 +278,7 @@ it, as the tabs, needs the room.  How each is, the list says."
 One for each garzone, in the one order, each with its id: its space, its
 name, its state in words, and what it asks, if it waits.  A row is a line,
 whatever is asked."
-  (seq-map (pcase-lambda (`(,id ,name ,space ,state))
+  (seq-map (pcase-lambda (`((garzone ,id ,_ ,space ,_) ,name ,state))
              (list id
                    (vector (ponteggio-brief (ponteggio-space-name space))
                            (ponteggio-brief name)

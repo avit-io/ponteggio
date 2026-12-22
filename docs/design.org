@@ -427,6 +427,7 @@ sezione: una legge nominata qui è un test, o [[file:passi.org][passi]] dice che
 
 | Legge                                  | Che cosa dice                                                               |
 |----------------------------------------+-----------------------------------------------------------------------------|
+| =garzone-is-who-was-opened=            | id, agente, cantiere e canale sono sempre quelli con cui è stato aperto     |
 | =garzone-rename-changes-only-the-name= | rinominare cambia il nome e nient'altro, prima o dopo un evento è lo stesso |
 | =garzone-again-keeps-who-it-is=        | rilanciare conserva id, nome, agente, cantiere e canale                     |
 | =garzone-old-run-tells-nothing=        | un evento di un avvio passato non cambia niente                             |

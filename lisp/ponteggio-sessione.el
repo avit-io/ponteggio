@@ -71,9 +71,9 @@ If it cannot be, THEN is not called, and a note says why."
 (defun ponteggio-sessione-channel (what)
   "The channel of the agent of WHAT, a session; an error if it has none."
   (pcase (ponteggio-garzone--agent what)
-    ('nil (user-error "No agent named %s in `ponteggio-agents'" (nth 1 what)))
+    ('nil (user-error "No agent named %s in `ponteggio-agents'" (nth 2 what)))
     (`(agent ,_ ,_ ,_ ,(and channel (pred consp))) channel)
-    (_ (user-error "The agent %s has no sessions: a garzone has it" (nth 1 what)))))
+    (_ (user-error "The agent %s has no sessions: a garzone has it" (nth 2 what)))))
 
 ;;;; What one reads
 
@@ -165,7 +165,7 @@ Options are told by their kind, since their ids are each agent's own."
 (defun ponteggio-sessione-tells (what)
   "The tags of `ponteggio-told' the agent of WHAT can tell, a session.
 Nil for what is no session, or whose agent does not say."
-  (pcase (and (eq (car-safe what) 'sessione) (ponteggio-garzone--agent what))
+  (pcase (and (ponteggio-text-p what) (ponteggio-garzone--agent what))
     (`(agent ,_ ,_ ,_ ,(and channel (pred consp))) (ponteggio-canale-tells channel))))
 
 ;;;; The way in
@@ -220,8 +220,9 @@ header says, and its text, to which what the event shows is added."
                             (lambda (ask) (string-trim (ponteggio-sessione--shown ask))))
       (pcase event
         (`(ready ,id ,modes)
-         (pcase-let ((`(sessione ,agent ,folder ,_) ponteggio-buffer-what))
-           (setq-local ponteggio-buffer-what (ponteggio-what-sessione agent folder id))
+         (pcase-let ((`(garzone ,who ,agent ,space ,_) ponteggio-buffer-what))
+           (setq-local ponteggio-buffer-what
+                       (ponteggio-what-garzone who agent space (ponteggio-channel-text id)))
            (setq-local ponteggio-sessione-modes modes))
          ;; What it was opened to be told, it is told as soon as it can hear, and in the mode
          ;; it was opened to be in: if it cannot be, it is not told.
@@ -287,11 +288,11 @@ One does not write in it: its keys are commands.
 The buffer says what it is, as `ponteggio-snapshot-read' reads it.  FIRST, if
 given, is said as soon as the session has begun, and in MODE, if given: if the
 agent cannot be in it, FIRST is not said."
-  (pcase-let* ((`(sessione ,_ ,directory ,_) what)
+  (pcase-let* ((`(garzone ,_ ,_ ,space ,_) what)
                (buffer (generate-new-buffer name)))
     (with-current-buffer buffer
       ;; Its directory before its mode: what turns on with the mode is of that directory.
-      (setq-local default-directory (file-name-as-directory directory))
+      (setq-local default-directory space)
       (ponteggio-sessione-mode)
       (ponteggio-pontata-mark what)
       (setq-local ponteggio-sessione-first first)
@@ -486,7 +487,7 @@ begun, as one would write it, and in the mode MODE, if given."
   (let* ((directory (expand-file-name directory))
          (agent (or agent ponteggio-garzone-agent))
          (name (format "%s: %s" agent (file-name-nondirectory (directory-file-name directory))))
-         (what (ponteggio-what-sessione agent directory nil)))
+         (what (ponteggio-garzone-new agent directory (ponteggio-channel-text nil))))
     (ponteggio-sessione-open name what first mode)))
 
 ;;;###autoload

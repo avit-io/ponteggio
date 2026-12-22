@@ -298,9 +298,9 @@ another machine, which is not even called."
 
 (defun ponteggio-permission-test--gen-garzone ()
   "A generator of who is there: (KIND AGENT MODE OPENED OPEN).
-KIND is of a `ponteggio-what'; OPENED, whether who tells opened it; OPEN,
+KIND is the tag of its channel; OPENED, whether who tells opened it; OPEN,
 whether it is still there."
-  (sinopia-gen-tuple (list (sinopia-gen-element '(sessione sessione sessione garzone))
+  (sinopia-gen-tuple (list (sinopia-gen-element '(text text text terminal))
                            (sinopia-gen-element '(claude qwen))
                            (sinopia-gen-element '("default" "auto"))
                            (sinopia-gen-element '(t nil))
@@ -311,9 +311,9 @@ whether it is still there."
   (pcase-let ((`(,kind ,agent ,mode . ,_) garzone))
     (with-current-buffer (generate-new-buffer name)
       (setq-local ponteggio-sessione-current-mode mode)
-      (ponteggio-pontata-mark (if (eq kind 'sessione)
-                                  (ponteggio-what-sessione agent "/w/" "s")
-                                (ponteggio-what-garzone agent "/w/")))
+      (ponteggio-pontata-mark (if (eq kind 'text)
+                                  (ponteggio-garzone-new agent "/w/" '(text "s"))
+                                (ponteggio-garzone-new agent "/w/" '(terminal))))
       (current-buffer))))
 
 (sinopia-law-ert
@@ -326,14 +326,14 @@ opened; never a terminal, one that is closed, or one that has only the name."
                     (sinopia-gen-element '(id id id name old-name)))
               (lambda (teller garzone by)
                 (let* ((told nil)
-                       (from (ponteggio-permission-test--buffer (cons 'sessione (cdr teller)) " from"))
+                       (from (ponteggio-permission-test--buffer (cons 'text (cdr teller)) " from"))
                        (to (ponteggio-permission-test--buffer garzone " to"))
                        ;; Another takes the name it had.
                        (other (progn (with-current-buffer to (rename-buffer " renamed" t))
                                      (ponteggio-permission-test--buffer
-                                      (cons 'sessione (cdr teller)) " to")))
+                                      (cons 'text (cdr teller)) " to")))
                        (word (pcase by
-                               ('id (buffer-local-value 'ponteggio-garzone-id to))
+                               ('id (ponteggio-garzone-id to))
                                ('name (buffer-name to))
                                ('old-name (buffer-name other))))
                        (tell (lambda (how)
@@ -343,13 +343,13 @@ opened; never a terminal, one that is closed, or one that has only the name."
                                  (condition-case nil (funcall how) (error nil)))
                                told))
                        (is (pcase-let ((`(,kind . ,_) garzone))
-                             (and (eq by 'id) (nth 4 garzone) (eq kind 'sessione)))))
+                             (and (eq by 'id) (nth 4 garzone) (eq kind 'text)))))
                   (unwind-protect
                       (progn
                         (with-current-buffer from
                           (setq-local ponteggio-harness-opened
                                       (and (nth 3 garzone)
-                                           (list (buffer-local-value 'ponteggio-garzone-id to)))))
+                                           (list (ponteggio-garzone-id to)))))
                         (unless (nth 4 garzone) (kill-buffer to))
                         (and (equal (funcall tell (lambda () (ponteggio-strumenti-tell from word "x")))
                                     (and is (equal (seq-subseq garzone 1 3) (seq-subseq teller 1 3))

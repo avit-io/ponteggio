@@ -63,7 +63,7 @@ URL is where the chat completions of OpenAI are, without the last part, as
 
 (defun ponteggio-harness-model (what)
   "The model of WHAT, a garzone of the text channel, or nil if its agent is none."
-  (pcase (and (eq (car-safe what) 'sessione) (ponteggio-garzone--agent what))
+  (pcase (and (ponteggio-text-p what) (ponteggio-garzone--agent what))
     (`(agent ,_ ,_ ,_ ,(and model `(model . ,_))) model)))
 
 ;;;; The tools of a folder
@@ -331,17 +331,17 @@ named, in the mode it begins in: it asks the user itself what it must."
                                                      (alist-get 'message arguments))))
                (with-current-buffer from
                  (setq-local ponteggio-harness-opened
-                             (cons (buffer-local-value 'ponteggio-garzone-id buffer)
+                             (cons (ponteggio-garzone-id buffer)
                                    ponteggio-harness-opened)))
                (sinopia-ok (format (concat "%s is open in %s and told what you said; it tells "
                                            "the user itself when it waits.  Its id: %s")
                                    (buffer-name buffer) directory
-                                   (buffer-local-value 'ponteggio-garzone-id buffer))))))))
+                                   (ponteggio-garzone-id buffer))))))))
 
 (defun ponteggio-harness-tell (arguments)
   "Tell the agent whose id is in the ARGUMENTS their message: one this one opened."
   (let* ((opened (seq-filter (lambda (buffer)
-                               (member (buffer-local-value 'ponteggio-garzone-id buffer)
+                               (member (ponteggio-garzone-id buffer)
                                        ponteggio-harness-opened))
                              (ponteggio-strumenti-agents)))
          (id (alist-get 'agent arguments))
