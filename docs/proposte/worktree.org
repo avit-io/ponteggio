@@ -1,7 +1,7 @@
 #+title: Proposta: un garzone sul suo worktree
 #+subtitle: Affidare un lavoro, guardarlo, tenerlo o buttarlo
 
-Da approvare prima del codice.
+Approvata. I passi, più sotto, dicono che cosa c'è già.
 
 * Il problema
 
@@ -71,7 +71,7 @@ lavora ──► fermo ──► = guardi ──► a porti da te ──► il c
    lavora su un worktree si legge nella sua riga.
 6. *L'ambiente è quello del cantiere*: gli stessi programmi che hai tu. Un
    =.envrc= che git non conosce nel worktree non c'è, e uno che c'è chiederebbe
-   =direnv allow= a ogni lavoro.
+   =direnv allow= a ogni lavoro. Se lo permetti, nel terminale vale il suo.
 7. *Portare non è unire.* Non tocca la storia: né la tua, né la sua.
 8. *Ponteggio non fa commit, non unisce e non manda niente in giro.* Lo fanno
    già il garzone, Magit, tu.
@@ -157,8 +157,8 @@ api  ~/src/api/
 
 * I passi
 
-1. *Dove lavora, nel valore.* Il garzone ha il cantiere e, se c'è, il
-   worktree.
+1. /Fatto./ *Dove lavora, nel valore.* Il garzone ha il cantiere e, se c'è,
+   il worktree.
 2. *Aprire*: =w= e =C-c p w=.
 3. *Guardare*: ~=~, al posto di =d=.
 4. *Portare*: =a=.

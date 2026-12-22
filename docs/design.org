@@ -43,7 +43,7 @@ nella guida. Il codice è in inglese: più sotto, come si chiama lì.
 | *harness*       | ciò che fa di un modello un agente: un prompt e degli strumenti                                      |
 | *garzone*       | un agente al lavoro: aperto da te, in un cantiere, nel suo buffer. È l'unità di Ponteggio            |
 | *nome*          | come si chiama un garzone: il nome del suo buffer. Dice che cosa fa, e lo cambi quando vuoi          |
-| *cantiere*      | la cartella in cui un garzone lavora. Si fissa quando si apre, e non cambia                          |
+| *cantiere*      | la cartella per cui un garzone lavora. Si fissa quando si apre, e non cambia                         |
 | *canale*        | come gli parli: /terminale/, con l'interfaccia dell'agente, o /testo/, in un buffer di Emacs         |
 | *fonte*         | da dove arrivano i suoi eventi: gli hook, ACP, o il ciclo di Ponteggio                               |
 | *evento*        | una cosa che un garzone racconta: un permesso chiesto, un turno finito                               |
@@ -60,6 +60,7 @@ nella guida. Il codice è in inglese: più sotto, come si chiama lì.
 | *elenco*        | il posto da cui lavori: tutti i garzoni, come stanno, e i gesti su quello che hai sotto il cursore   |
 | *sezione*       | un pezzo dell'elenco che si apre e si chiude: un cantiere coi suoi garzoni                           |
 | *dettaglio*     | ciò che di un garzone è aperto, sotto la sua riga: la richiesta intera, gli aiutanti, gli obiettivi  |
+| *worktree*      | un'altra cartella dello stesso repository git, in cui un garzone può lavorare senza toccare la tua   |
 | *terminale*     | una shell, o un altro programma, in una cartella. Non è un garzone: non ha stato, né riga, né elenco |
 
 Il garzone è quello di bottega: lavora lui, e il gusto resta del maestro.
@@ -88,9 +89,13 @@ tradurlo.
 ** Il garzone
 
 #+begin_example
-Garzone = (garzone id agent space channel)
+Garzone = (garzone id agent space channel worktree)
 Channel = (terminal) | (text conversation)     ; conversation: l'id che dà l'agente, o niente
 #+end_example
+
+=worktree= è la cartella in cui lavora, se non è il cantiere, o niente. Dove
+si trova un garzone nell'elenco, e con quali programmi lavora, lo dice sempre
+il cantiere.
 
 Il buffer di un garzone dice tre cose, e tutto il resto si ricava:
 
@@ -447,13 +452,14 @@ sezione: una legge nominata qui è un test, o [[file:passi.org][passi]] dice che
 
 ** Il garzone
 
-| Legge                                  | Che cosa dice                                                               |
-|----------------------------------------+-----------------------------------------------------------------------------|
-| =garzone-is-who-was-opened=            | id, agente, cantiere e canale sono sempre quelli con cui è stato aperto     |
-| =garzone-rename-changes-only-the-name= | rinominare cambia il nome e nient'altro, prima o dopo un evento è lo stesso |
-| =garzone-again-keeps-who-it-is=        | rilanciare conserva id, nome, agente, cantiere e canale                     |
-| =garzone-old-run-tells-nothing=        | un evento di un avvio passato non cambia niente                             |
-| =garzone-tells-only-of-itself=         | l'evento di un garzone non cambia gli altri                                 |
+| Legge                                  | Che cosa dice                                                                     |
+|----------------------------------------+-----------------------------------------------------------------------------------|
+| =garzone-is-who-was-opened=            | id, agente, cantiere, canale e worktree sono sempre quelli con cui è stato aperto |
+| =garzone-works-in-its-worktree=        | lavora nel worktree, se ne ha uno, o nel cantiere, e coi programmi del cantiere   |
+| =garzone-rename-changes-only-the-name= | rinominare cambia il nome e nient'altro, prima o dopo un evento è lo stesso       |
+| =garzone-again-keeps-who-it-is=        | rilanciare conserva id, nome, agente, cantiere e canale                           |
+| =garzone-old-run-tells-nothing=        | un evento di un avvio passato non cambia niente                                   |
+| =garzone-tells-only-of-itself=         | l'evento di un garzone non cambia gli altri                                       |
 
 ** Lo stato
 

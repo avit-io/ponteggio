@@ -249,7 +249,8 @@ MCP Parameters:
 (defun ponteggio-acp--begin (client buffer)
   "Begin with CLIENT the session that BUFFER is: new, or taken up again by its id.
 When it has begun, what the agent tells is read, and the session is ready."
-  (pcase-let* ((`(garzone ,_ ,_ ,folder (text ,id)) (buffer-local-value 'ponteggio-buffer-what buffer))
+  (pcase-let* ((folder (ponteggio-folder-of buffer))
+               (id (ponteggio-conversation buffer))
                (token (buffer-local-value 'ponteggio-garzone-token buffer))
                (servers (ponteggio-acp--servers buffer))
                (failed (ponteggio-acp--failed token))
@@ -308,11 +309,12 @@ What it tells of a session taken up again, the old turns, is not read twice."
       (add-hook 'kill-buffer-hook
                 (lambda () (ignore-errors (mcp-server-lib-unregister-server ponteggio-acp-key)))
                 nil t))
+    ;; `acp' starts the program at the first request, and not as the client is made.
     (pcase-let* ((`(,program . ,arguments) (nth 1 channel))
-                 (client (let ((process-environment
-                                (ponteggio-garzone-environment-of default-directory)))
-                           (acp-make-client :command program :command-params arguments
-                                            :environment-variables ponteggio-garzone-environment))))
+                 (process-environment
+                  (ponteggio-garzone-environment-of (ponteggio-space-of buffer)))
+                 (client (acp-make-client :command program :command-params arguments
+                                          :environment-variables ponteggio-garzone-environment)))
       (ponteggio-acp--begin client buffer)
       (ponteggio-acp--attach client buffer)
       (ponteggio-state-begin buffer))))

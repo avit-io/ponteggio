@@ -23,7 +23,8 @@
 
 (defconst ponteggio-snapshot-test--told
   '((said "fix the login\nand test it") (said "")
-    (use "Edit" "{\"file_path\":\"/w/api/src/a.el\"}") (use "Grep" "{\"pattern\":\"one\\ntwo\"}")
+    (use "Edit" "{\"file_path\":\"/w/api/src/a.el\"}")
+    (use "Write" "{\"file_path\":\"/w/api.ponteggio/pdf/b.el\"}") (use "Grep" "{\"pattern\":\"one\\ntwo\"}")
     (helper 1 "look at the docs") (helper 2 "run the tests") (helped 1 t "seen")
     (ask 1 "Bash" ((toolCall (rawInput (command . "rm -rf build/\nls")))))
     (ask 2 "run git commit -m \"one\n\ntwo\"" nil) (ask 3 nil nil) (ask 4 "\n\n" nil)
@@ -44,8 +45,8 @@ Ponteggio gives, some are made to be taken for one, and some are one's own."
   (sinopia-gen-map
    (pcase-lambda (`(,all ,n))
      (let* ((all (seq-map-indexed
-                    (pcase-lambda (`(,agent ,space ,channel ,how ,name) k)
-                      (cons (ponteggio-what-garzone (format "id-%d" k) agent space channel)
+                    (pcase-lambda (`(,agent ,space ,channel ,how ,name ,worktree) k)
+                      (cons (ponteggio-what-garzone (format "id-%d" k) agent space channel worktree)
                             (cons (concat (string-replace
                                            "GIVEN" (format "%s: %s" agent (ponteggio-space-name space))
                                            name)
@@ -77,7 +78,8 @@ Ponteggio gives, some are made to be taken for one, and some are one's own."
                                           (seq-map #'list
                                                    (seq-filter (lambda (event) (memq (car event) '(ask use helper)))
                                                                ponteggio-snapshot-test--told)))))))))
-                  (sinopia-gen-element '("GIVEN" "GIVEN" "GIVEN2" "my GIVEN" "g" "claude: api")))))
+                  (sinopia-gen-element '("GIVEN" "GIVEN" "GIVEN2" "my GIVEN" "g" "claude: api"))
+                  (sinopia-gen-element '(nil nil "/w/api.ponteggio/pdf/")))))
           (sinopia-gen-nat)))))
 
 (defun ponteggio-snapshot-test--of (parts)
@@ -98,11 +100,11 @@ Ponteggio gives, some are made to be taken for one, and some are one's own."
 
 (defun ponteggio-snapshot-test--part (parts id part)
   "Of the garzone ID in PARTS, its PART: `name', `space', `state'..."
-  (seq-some (pcase-lambda (`((garzone ,its ,agent ,space ,channel) ,name ,state ,open ,known))
+  (seq-some (pcase-lambda (`((garzone ,its ,agent ,space ,channel ,worktree) ,name ,state ,open ,known))
               (and (equal its id)
                    (pcase-exhaustive part
                      ('name name) ('space space) ('state state) ('agent agent) ('channel channel)
-                     ('open open) ('known known))))
+                     ('open open) ('known known) ('folder (or worktree space)))))
             (car parts)))
 
 (defun ponteggio-snapshot-test--count (text)
@@ -245,11 +247,16 @@ It says the space too, by its name and where it is, on a line."
                                                   (_ ""))))
                   ('working (pcase (alist-get 'did known)
                               (`("Edit" . ,_)
-                               (string-suffix-p (if (equal (funcall part 'space) "/w/api/")
+                               (string-suffix-p (if (equal (funcall part 'folder) "/w/api/")
                                                     "Edit: src/a.el"
-                                                  (if (equal (funcall part 'space) "/w/api/src/")
+                                                  (if (equal (funcall part 'folder) "/w/api/src/")
                                                       "Edit: a.el"
                                                     "Edit: /w/api/src/a.el"))
+                                                (aref row 4)))
+                              (`("Write" . ,_)
+                               (string-suffix-p (if (equal (funcall part 'folder) "/w/api.ponteggio/pdf/")
+                                                    "Write: b.el"
+                                                  "Write: /w/api.ponteggio/pdf/b.el")
                                                 (aref row 4)))
                               (`("Grep" . ,_) (string-suffix-p "Grep: one" (aref row 4)))
                               ('nil (or (null (alist-get 'said known))
@@ -323,7 +330,7 @@ It says the space too, by its name and where it is, on a line."
                                                                   (alist-get 'reply (nth 4 one))))
                                                (car parts))))
            (cons 'a-given-name (lambda (parts)
-                                 (seq-some (pcase-lambda (`((garzone ,_ ,agent ,space ,_) ,name ,state . ,_))
+                                 (seq-some (pcase-lambda (`((garzone ,_ ,agent ,space . ,_) ,name ,state . ,_))
                                              (and state
                                                   (string-prefix-p
                                                    (format "%s: %s<" agent (ponteggio-space-name space))
@@ -491,11 +498,14 @@ A row has its detail if that is open, and a closed section has no rows."
    (sinopia-law
     'list-opens-where-one-is
     "Opened, the list has the point on the garzone one is on, or on the space one is in.
-The space is the one that has the directory of the buffer, and of two the inner one."
+The space is the one that has the directory of the buffer, and of two the inner one.
+In a worktree one is in the space of who works there."
     (list (ponteggio-garzone-test--gen-steps) (sinopia-gen-nat)
-          (sinopia-gen-element '(garzone "/w/api/" "/w/api/src/" "/w/web/x/y/" "/w/apiary/" "/"))
-          ;; One space in another, or not.
-          (sinopia-gen-element '(nil ((open 0 testo "/w/api/src/")))))
+          (sinopia-gen-element '(garzone "/w/api/" "/w/api/src/" "/w/web/x/y/" "/w/apiary/" "/"
+                                 "/w/web.ponteggio/css/x/"))
+          ;; One space in another, a worktree, or neither.
+          (sinopia-gen-element '(nil ((open 0 testo "/w/api/src/"))
+                                     ((open 0 testo "/w/web/" "/w/web.ponteggio/css/")))))
     (lambda (steps n from inner)
       (ponteggio-snapshot-test--with-list
        (lambda ()
@@ -504,12 +514,14 @@ The space is the one that has the directory of the buffer, and of two the inner 
                 (id (and (eq from 'garzone) open (nth (% n (length open)) open)))
                 (spaces (seq-map #'car (ponteggio-snapshot-test--read)))
                 (there (cond (id id)
-                             ((stringp from)
+                             ((and (stringp from) (not (string-search ".ponteggio" from)))
                               (seq-some (lambda (space) (car (member space spaces)))
                                         (alist-get from '(("/w/api/" "/w/api/")
                                                           ("/w/api/src/" "/w/api/src/" "/w/api/")
                                                           ("/w/web/x/y/" "/w/web/"))
-                                                   nil nil #'equal))))))
+                                                   nil nil #'equal)))
+                             ((and (equal from "/w/web.ponteggio/css/x/") (nth 4 (car inner)))
+                              "/w/web/"))))
            (quit-windows-on "*Ponteggio*")
            (delete-other-windows)
            (if id

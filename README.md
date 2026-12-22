@@ -39,8 +39,8 @@ schermo alle spalle.
 
 ```elisp
 ;; Chi è un garzone, e come sta, sono valori: delle somme. L'id è suo, il nome è del buffer.
-(ponteggio-what-garzone "1" 'claude "/work/api/" '(terminal))
-;; ⇒ (garzone "1" claude "/work/api/" (terminal))
+(ponteggio-what-garzone "1" 'claude "/work/api/" '(terminal) nil)
+;; ⇒ (garzone "1" claude "/work/api/" (terminal) nil)
 
 ;; Lo stato dopo un evento è una funzione pura.
 (ponteggio-state-after '((working)) '(done t))            ; ⇒ ((idle))

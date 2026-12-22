@@ -82,14 +82,14 @@ The windows are put back as they were, and the buffers are killed."
 
 (defconst ponteggio-test--busy
   (ponteggio-snapshot
-   :all '(((garzone "4" claude "/work/web/src/" (terminal)) "e" (waiting nil))
-          ((garzone "1" claude "/work/api/" (terminal)) "b" (working)
+   :all '(((garzone "4" claude "/work/web/src/" (terminal) nil) "e" (waiting nil))
+          ((garzone "1" claude "/work/api/" (terminal) nil) "b" (working)
            ((said "fix it\n\nand test it") (helper 1 "read the docs") (helper 2 "run the tests"))
            ((said . "fix it\n\nand test it") (did "Edit" . "/work/api/src/a.el")))
-          ((garzone "5" shell "/work/api/" (terminal)) "shell" nil)
-          ((garzone "3" qwen "/work/web/" (text "s-1")) "qwen: web" (gone) nil
+          ((garzone "5" shell "/work/api/" (terminal) nil) "shell" nil)
+          ((garzone "3" qwen "/work/web/" (text "s-1") nil) "qwen: web" (gone) nil
            ((reply . "Fixed.\n") (goals ("a" . t) ("b")) (mode . "auto")))
-          ((garzone "2" claude "/work/api/" (text "s-2")) "claude: api<2>" (waiting "Bash")
+          ((garzone "2" claude "/work/api/" (text "s-2") nil) "claude: api<2>" (waiting "Bash")
            ((ask 1 "Bash" ((toolCall (rawInput (command . "make test\nmake lint")))))))))
   "Four garzoni in three spaces and a terminal: one works, two wait, one is gone.")
 
@@ -504,7 +504,7 @@ It is written here again, and not taken from the code, to be compared with it."
            (delete-other-windows)
            (should (equal (ponteggio-test--names) (list name)))
            (should (equal (cddr (buffer-local-value 'ponteggio-buffer-what (get-buffer name)))
-                          (list 'shell directory '(terminal))))
+                          (list 'shell directory '(terminal) nil)))
            (should (equal (buffer-local-value 'ponteggio-buffer-state (get-buffer name)) nil))
            (should (equal (buffer-local-value 'ponteggio-agent-mode (get-buffer name)) t))
            (should (equal (and (process-live-p (get-buffer-process name)) t) t))
@@ -714,7 +714,7 @@ Its size is taken once, as it starts: what the window does before is lost."
       ;; What a buffer is and how it is doing are of the buffer, whatever its mode becomes.
       (text-mode)
       (should (equal (list (cddr ponteggio-buffer-what) ponteggio-buffer-state)
-                     '((claude "/w/" (terminal)) (idle))))
+                     '((claude "/w/" (terminal) nil) (idle))))
       (should (equal (funcall tell "token-1" '(prompt "x")) '(working)))
       ;; A garzone of an agent that is not known, or that tells nothing: nobody reads what
       ;; is handed for it.
@@ -898,7 +898,7 @@ tried together."
                ;; What is read of a garzone just opened is what it was opened with.
                (should (equal (ponteggio-test--names) (list name)))
                (should (equal (cddr (buffer-local-value 'ponteggio-buffer-what (get-buffer name)))
-                              (list ponteggio-garzone-agent directory '(terminal))))
+                              (list ponteggio-garzone-agent directory '(terminal) nil)))
                (should (equal (funcall state) '(idle)))
                ;; A message: it works, then it asks leave, and waits.
                (funcall answer)
@@ -922,7 +922,7 @@ tried together."
                (with-current-buffer name (ponteggio-garzone-again))
                (should (equal (ponteggio-test--names) (list name)))
                (should (equal (cddr (buffer-local-value 'ponteggio-buffer-what (get-buffer name)))
-                              (list ponteggio-garzone-agent directory '(terminal))))
+                              (list ponteggio-garzone-agent directory '(terminal) nil)))
                (should (equal (funcall state) '(idle)))
                (funcall answer)
                (should (equal (ponteggio-test--until
@@ -939,9 +939,9 @@ tried together."
       (delete-directory directory t))))
 
 (define-minor-mode ponteggio-test--envrc-local
-  "A stand-in for envrc: a buffer has the environment of its directory, its own."
+  "A stand-in for envrc: a buffer has the environment of its directory, if it has an .envrc."
   :init-value nil
-  (when ponteggio-test--envrc-local
+  (when (and ponteggio-test--envrc-local (file-exists-p (expand-file-name ".envrc" default-directory)))
     (setq-local process-environment
                 (cons (concat "PONTEGGIO_TEST_DIR=" default-directory)
                       (default-value 'process-environment)))))
@@ -971,6 +971,9 @@ as envrc gives one."
          (from (generate-new-buffer "from")))
     (unwind-protect
         (progn
+          (seq-do (lambda (directory)
+                    (write-region "" nil (expand-file-name ".envrc" directory) nil 'silent))
+                  (list here there))
           (ponteggio-test--envrc-mode 1)
           (with-current-buffer from
             (setq-local default-directory here)
@@ -985,14 +988,21 @@ as envrc gives one."
             (ponteggio-sessione-open "probe-s" (ponteggio-garzone-new 'probe there '(text nil))))
           (let ((session (funcall env)))
             (should (member (concat "PONTEGGIO_TEST_DIR=" there) session))
-            (should (member "PONTEGGIO_EXTRA=1" session))))
+            (should (member "PONTEGGIO_EXTRA=1" session)))
+          ;; On a worktree it works there, with the programs of its space, in both channels:
+          ;; there git has not brought the .envrc, as it does not know it.
+          (delete-file (expand-file-name ".envrc" there))
+          (ponteggio-garzone-open "probe-wg" (ponteggio-garzone-new 'probe here '(terminal) there))
+          (should (member (concat "PONTEGGIO_TEST_DIR=" here) (funcall env)))
+          (ponteggio-sessione-open "probe-ws" (ponteggio-garzone-new 'probe here '(text nil) there))
+          (should (member (concat "PONTEGGIO_TEST_DIR=" here) (funcall env))))
       (ponteggio-test--envrc-mode -1)
       (seq-do (lambda (name)
                 (when-let* ((buffer (get-buffer name)))
                   (when-let* ((process (get-buffer-process buffer)))
                     (set-process-query-on-exit-flag process nil))
                   (kill-buffer buffer)))
-              '("from" "probe-g" "probe-s"))
+              '("from" "probe-g" "probe-s" "probe-wg" "probe-ws"))
       (delete-directory here t)
       (delete-directory there t))))
 
@@ -1448,7 +1458,7 @@ agent asks it."
            ;; What is read of a session just opened is what it was opened with, and it has
            ;; no id: the agent gives it one when the session begins.
            (pcase-let ((`(,opened) (ponteggio-test--names))
-                       (`(garzone ,_ ,agent ,folder (text ,nothing))
+                       (`(garzone ,_ ,agent ,folder (text ,nothing) ,_)
                         (buffer-local-value 'ponteggio-buffer-what (get-buffer name))))
              (should (equal (list opened agent folder nothing) (list name 'stand-in directory nil)))
              (should (equal (funcall state) '(idle)))

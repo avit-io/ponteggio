@@ -50,10 +50,11 @@
 ;; Who a garzone is.  ID is a string that no other has: it has it as it opens, and keeps it.
 ;; Its name is not here: it is that of the buffer, it can change, and it is for who reads.
 ;; AGENT is a name of `ponteggio-agents', SPACE the directory it was opened in, and CHANNEL a
-;; `ponteggio-channel'.  Nothing of it changes, but for the conversation, which is the agent's
+;; `ponteggio-channel'.  WORKTREE is the directory it works in, if that is not the space but a
+;; worktree of it, or nil.  Nothing of it changes, but for the conversation, which is the agent's
 ;; to give.  It is what is needed to start it again.
 (sinopia-defdata ponteggio-what
-  (garzone id agent space channel))
+  (garzone id agent space channel worktree))
 
 ;; Idle: it has finished, or has not begun.  Working: leave it.  Waiting: it cannot go on
 ;; without you; TOOL is the name of what it asks leave to use, or nil if it asks something
@@ -95,16 +96,23 @@ known, and is not of the one that runs now.")
   "A string that was not given before, for a garzone or for a run of it."
   (format "%d-%s-%x" (emacs-pid) (format-time-string "%s%N") (random most-positive-fixnum)))
 
-(defun ponteggio-garzone-new (agent directory channel)
+(defun ponteggio-garzone-new (agent directory channel &optional worktree)
   "Who a garzone of AGENT in DIRECTORY is, spoken to by CHANNEL: one more.
-A value: `ponteggio-garzone-open' and `ponteggio-sessione-open' open it."
-  (ponteggio-what-garzone (ponteggio-garzone-new-token) agent
-                          (file-name-as-directory (expand-file-name directory)) channel))
+WORKTREE, if given, is where it works.  A value: `ponteggio-garzone-open' and
+`ponteggio-sessione-open' open it."
+  (let ((folder (lambda (directory) (file-name-as-directory (expand-file-name directory)))))
+    (ponteggio-what-garzone (ponteggio-garzone-new-token) agent (funcall folder directory) channel
+                            (and worktree (funcall folder worktree)))))
+
+(defun ponteggio-folder (what)
+  "The directory the garzone WHAT works in: its worktree, or its space."
+  (pcase-let ((`(garzone ,_ ,_ ,space ,_ ,worktree) what))
+    (or worktree space)))
 
 (defun ponteggio-garzone-name (what)
   "The name Ponteggio gives the buffer of the garzone WHAT, as it opens it.
 You can change it, as that of every buffer."
-  (pcase-let ((`(garzone ,_ ,agent ,space ,_) what))
+  (pcase-let ((`(garzone ,_ ,agent ,space . ,_) what))
     (format "%s: %s" agent (file-name-nondirectory (directory-file-name space)))))
 
 (defun ponteggio-garzone-id (buffer)
@@ -114,11 +122,11 @@ You can change it, as that of every buffer."
 (defun ponteggio-conversation (buffer)
   "The conversation of the garzone in BUFFER, as its agent calls it, or nil."
   (pcase (buffer-local-value 'ponteggio-buffer-what buffer)
-    (`(garzone ,_ ,_ ,_ (text ,conversation)) conversation)))
+    (`(garzone ,_ ,_ ,_ (text ,conversation) ,_) conversation)))
 
 (defun ponteggio-text-p (what)
   "Say whether WHAT is a garzone one speaks to in text."
-  (pcase what (`(garzone ,_ ,_ ,_ (text ,_)) t)))
+  (pcase what (`(garzone ,_ ,_ ,_ (text ,_) ,_) t)))
 
 (defun ponteggio-garzone-of-token (token)
   "The buffer of the garzone that TOKEN started, or nil if TOKEN is past.
@@ -192,7 +200,7 @@ BEFORE and AFTER are its states.  For `ponteggio-state-functions'."
   (when (and (eq (car after) 'waiting) (not (eq (car before) 'waiting)))
     (let ((asks (ponteggio-brief
                  (ponteggio-asked-words (buffer-local-value 'ponteggio-buffer-pending buffer) after
-                                        (or (ponteggio-space-of buffer) "")))))
+                                        (ponteggio-folder-of buffer)))))
       (message "%s waits for you%s" (buffer-name buffer)
                (if (string-empty-p asks) "" (concat ": " asks))))))
 
@@ -293,7 +301,11 @@ If there is none, what STATE says that it waits for; or the empty string."
 (defun ponteggio-space-of (buffer)
   "The space of the agent in BUFFER: the directory where it was opened.
 nil for a buffer that is no agent: a file is Emacs's, and has none."
-  (pcase (buffer-local-value 'ponteggio-buffer-what buffer) (`(garzone ,_ ,_ ,space ,_) space)))
+  (pcase (buffer-local-value 'ponteggio-buffer-what buffer) (`(garzone ,_ ,_ ,space . ,_) space)))
+
+(defun ponteggio-folder-of (buffer)
+  "The directory the agent in BUFFER works in, or the empty string if it is none."
+  (if-let* ((what (buffer-local-value 'ponteggio-buffer-what buffer))) (ponteggio-folder what) ""))
 
 (defun ponteggio-space-name (space)
   "The name of SPACE, a directory, as the line says it: its last part."
@@ -317,7 +329,7 @@ SELECTED is the id of the one one is on, or nil.  `ponteggio-snapshot' makes it.
   "Say whether ONE of those who work comes before OTHER.
 By the name of the space, as it is read, and by the space, as two can
 have one name; and then by its own name."
-  (let ((key (pcase-lambda (`((garzone ,_ ,_ ,space ,_) ,name . ,_))
+  (let ((key (pcase-lambda (`((garzone ,_ ,_ ,space . ,_) ,name . ,_))
                (list (ponteggio-space-name space) space name))))
     (named-let before ((a (funcall key one)) (b (funcall key other)))
       (and a (or (string< (car a) (car b))
@@ -380,18 +392,18 @@ section has said: it is left out.  A name you gave is as you gave it."
 
 (defun ponteggio-snapshot--did (garzone)
   "The last tool GARZONE, as a snapshot has it, has used in its turn: in words."
-  (pcase-let ((`((garzone ,_ ,_ ,space ,_) ,_ ,_ ,_ ,known) garzone))
+  (pcase-let ((`(,garzone ,_ ,_ ,_ ,known) garzone))
     (pcase (alist-get 'did known)
       ('nil "")
-      (`(,tool . ,what) (ponteggio-tool-words tool what space)))))
+      (`(,tool . ,what) (ponteggio-tool-words tool what (ponteggio-folder garzone))))))
 
 (defun ponteggio-snapshot--brief (garzone)
   "What counts most of GARZONE, as a snapshot has it, in a line.
 What it asks, if it waits.  Otherwise its helpers at work, how far its goals
 are, and then what it does, if it works, or what it has answered, if not."
-  (pcase-let ((`((garzone ,_ ,_ ,space ,_) ,_ ,state ,open ,known) garzone))
+  (pcase-let ((`(,what ,_ ,state ,open ,known) garzone))
     (if (eq (car state) 'waiting)
-        (ponteggio-brief (ponteggio-asked-words open state space))
+        (ponteggio-brief (ponteggio-asked-words open state (ponteggio-folder what)))
       (let ((helpers (seq-count (lambda (one) (eq (car one) 'helper)) open))
             (goals (alist-get 'goals known)))
         (ponteggio-brief
@@ -416,7 +428,8 @@ are, and then what it does, if it works, or what it has answered, if not."
 (defun ponteggio-snapshot--detail (garzone)
   "What is open of GARZONE, as a snapshot has it, and what is known: the detail.
 Each thing is (LABEL . LINES).  Only what there is, and no line that is blank."
-  (pcase-let* ((`((garzone ,_ ,_ ,space ,_) ,_ ,state ,open ,known) garzone)
+  (pcase-let* ((`(,what ,_ ,state ,open ,known) garzone)
+               (folder (ponteggio-folder what))
                (of (lambda (tag) (seq-filter (lambda (one) (eq (car one) tag)) open)))
                (lines (lambda (texts)
                         (let ((lines (seq-remove #'string-blank-p
@@ -430,8 +443,8 @@ Each thing is (LABEL . LINES).  Only what there is, and no line that is blank."
      (seq-map
       (pcase-lambda (`(,label . ,texts)) (cons label (funcall lines (remq nil texts))))
       (list
-       (cons "chiede" (or (seq-map (lambda (ask) (ponteggio-ask-words ask space)) (funcall of 'ask))
-                          (list (ponteggio-asked-words nil state space))))
+       (cons "chiede" (or (seq-map (lambda (ask) (ponteggio-ask-words ask folder)) (funcall of 'ask))
+                          (list (ponteggio-asked-words nil state folder))))
        (list "detto" (alist-get 'said known))
        (list "fa" (ponteggio-snapshot--did garzone))
        (list "risposta" (alist-get 'reply known))
@@ -450,7 +463,7 @@ Each thing is (LABEL . LINES).  Only what there is, and no line that is blank."
   "The row of GARZONE, as a snapshot has it: (ID CELLS DETAIL).
 CELLS are its name, its agent, its channel, its state in words, and what counts
 most now.  A row is a line, whatever is asked; DETAIL has more."
-  (pcase-let ((`(,(and what `(garzone ,id ,agent ,_ ,channel)) ,name ,state . ,_) garzone))
+  (pcase-let ((`(,(and what `(garzone ,id ,agent ,_ ,channel ,_)) ,name ,state . ,_) garzone))
     (list id
           (vector (ponteggio-brief (ponteggio-snapshot--name what name))
                   (symbol-name agent)
@@ -480,22 +493,25 @@ wait there; ROWS are its garzoni, as `ponteggio-snapshot--row' says them."
                                       (ponteggio-snapshot--count garzoni)))
                     "  ")
                    (seq-map #'ponteggio-snapshot--row garzoni)))
-           (seq-group-by (pcase-lambda (`((garzone ,_ ,_ ,space ,_) . ,_)) space)
+           (seq-group-by (pcase-lambda (`((garzone ,_ ,_ ,space . ,_) . ,_)) space)
                          (ponteggio-snapshot-garzoni snapshot))))
 
 (defun ponteggio-snapshot-here (snapshot directory)
   "Where in the list of SNAPSHOT one is, being in DIRECTORY; nil if nowhere.
 The id of the garzone one is on, or the space that has DIRECTORY: of two, one in
-the other, the inner one."
+the other, the inner one.  In a worktree, the space of who works there."
   (let* ((garzoni (seq-map #'car (ponteggio-snapshot-garzoni snapshot)))
          (selected (ponteggio-snapshot-selected snapshot))
          (directory (file-name-as-directory (expand-file-name directory))))
     (if (seq-some (pcase-lambda (`(garzone ,id . ,_)) (equal id selected)) garzoni)
         selected
-      (car (seq-sort-by #'length #'>
-                        (seq-filter (lambda (space) (string-prefix-p space directory))
-                                    (seq-map (pcase-lambda (`(garzone ,_ ,_ ,space ,_)) space)
-                                             garzoni)))))))
+      ;; Each is (WHERE . SPACE): the space itself, and the worktree.
+      (cdar (seq-sort-by (lambda (one) (length (car one))) #'>
+                         (seq-filter (lambda (one) (string-prefix-p (car one) directory))
+                                     (seq-mapcat (pcase-lambda ((and what `(garzone ,_ ,_ ,space . ,_)))
+                                                   (list (cons space space)
+                                                         (cons (ponteggio-folder what) space)))
+                                                 garzoni)))))))
 
 ;;;; Commands
 ;;
