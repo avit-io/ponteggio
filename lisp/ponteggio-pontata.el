@@ -227,6 +227,19 @@ A fence of Markdown, which agents put around what a tool gave, says nothing."
   "The first line of TEXT that says something, and of that what fits in a line."
   (truncate-string-to-width (ponteggio-first-line text) 160 nil nil "…"))
 
+(defun ponteggio-deaf (buffer)
+  "Why nothing can be said now to the garzone in BUFFER, in words; nil if it can.
+In text it takes a turn at a time.  In a terminal it takes what is typed, also
+when it waits: and then a line, and the return after it, would be your answer."
+  (let ((state (car (buffer-local-value 'ponteggio-buffer-state buffer))))
+    (if (ponteggio-text-p (buffer-local-value 'ponteggio-buffer-what buffer))
+        (cond ((eq state 'gone) "No agent runs there: start it again")
+              ;; What one said in a turn would end it twice.
+              ((assq 'said (buffer-local-value 'ponteggio-buffer-pending buffer))
+               "The agent is in a turn: wait for it, or C-c C-c stops it"))
+      (cond ((not (get-buffer-process buffer)) "No program runs there: start it again")
+            ((eq state 'waiting) "It waits for your answer: go to it and give it there")))))
+
 ;;;; What a tool is used for, in words
 
 (defun ponteggio-tool-what (input)
@@ -689,15 +702,19 @@ For `ponteggio-state-functions', `ponteggio-known-functions' and
   (remove-hook 'ponteggio-known-functions #'ponteggio-list-follow)
   (remove-hook 'buffer-list-update-hook #'ponteggio-list-follow))
 
+(defun ponteggio-list-garzone ()
+  "The buffer of the garzone one is on in the list, or an error that says why none."
+  (let ((id (or (tabulated-list-get-id) (user-error "No garzone on this line"))))
+    (or (ponteggio-garzone-of-id id)
+        (user-error "It is closed: g reads the garzoni again"))))
+
 (defun ponteggio-list-go ()
   "Go to the garzone of the row one is on, as `ponteggio-go' does.
 On the title of a space, open its directory, as `find-file' does."
   (interactive)
   (if-let* ((space (get-text-property (pos-bol) 'ponteggio-space)))
       (find-file space)
-    (ponteggio-go (or (ponteggio-garzone-of-id (or (tabulated-list-get-id)
-                                                   (user-error "No garzone on this line")))
-                      (user-error "It is closed: g reads the garzoni again")))))
+    (ponteggio-go (ponteggio-list-garzone))))
 
 (defun ponteggio-list--without (what whats)
   "WHATS without WHAT if it is there, and with it if it is not."

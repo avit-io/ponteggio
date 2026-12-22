@@ -44,7 +44,7 @@
         (count (cdr one) (cdr two) (1+ same))
       same)))
 
-(defun ponteggio-acp--patch (diff)
+(defun ponteggio-acp-patch (diff)
   "DIFF, what ACP says of a file that changes, as a unified diff.
 DIFF has the path, the old text, if the file was there, and the new.  The diff
 is a hunk: the lines that changed, and three lines around them."
@@ -120,7 +120,7 @@ lines around the change as the old text, and its hunks beside it: those."
                       (ponteggio-told-change
                        file (if (and (vectorp hunks) (> (length hunks) 0))
                                 (ponteggio-acp--hunks file hunks)
-                              (ponteggio-acp--patch diff)))))
+                              (ponteggio-acp-patch diff)))))
                   (seq-filter (lambda (part) (equal (alist-get 'type part) "diff"))
                               (alist-get 'content update))))))
 

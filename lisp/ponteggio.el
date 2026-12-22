@@ -15,6 +15,7 @@
 ;; - `ponteggio-acp': the channel of an agent that speaks ACP
 ;; - `ponteggio-strumenti': what an agent can do with Ponteggio, the tools it is given
 ;; - `ponteggio-harness': Ponteggio's own harness, a model with a prompt and tools
+;; - `ponteggio-acts': what one does to a garzone from the list
 ;;
 ;; The commands are `ponteggio-garzone' to open an agent in a terminal, `ponteggio-sessione'
 ;; to open it in a session, `ponteggio-terminal' for a shell, `ponteggio-show' to go to an
@@ -32,6 +33,7 @@
 (require 'ponteggio-strumenti)
 (require 'ponteggio-acp)
 (require 'ponteggio-harness)
+(require 'ponteggio-acts)
 
 (provide 'ponteggio)
 ;;; ponteggio.el ends here

@@ -40,7 +40,7 @@ while read -r line; do
       update '{"sessionUpdate":"tool_call","toolCallId":"t-1","title":"Write","kind":"edit","status":"pending","rawInput":{"file_path":"a.txt","content":"hi"}}'
       say '{"jsonrpc":"2.0","method":"craft/whatever","id":99,"params":{}}'
       read -r answer
-      say '{"jsonrpc":"2.0","id":100,"method":"session/request_permission","params":{"sessionId":"s-1","toolCall":{"toolCallId":"t-1","title":"Write"},"options":[{"optionId":"yes-1","name":"Yes","kind":"allow_once"},{"optionId":"all","name":"Always","kind":"allow_always"},{"optionId":"no-1","name":"No","kind":"reject_once"}]}}'
+      say '{"jsonrpc":"2.0","id":100,"method":"session/request_permission","params":{"sessionId":"s-1","toolCall":{"toolCallId":"t-1","title":"Write","rawInput":{"file_path":"a.txt","content":"hi"},"content":[{"type":"diff","path":"a.txt","oldText":null,"newText":"hi"}]},"options":[{"optionId":"yes-1","name":"Yes","kind":"allow_once"},{"optionId":"all","name":"Always","kind":"allow_always"},{"optionId":"no-1","name":"No","kind":"reject_once"}]}}'
       # The answer, and before it, if the turn is stopped, the notification that says so.
       while read -r answer; do
         case "$answer" in *'"id":100'*) break ;; esac

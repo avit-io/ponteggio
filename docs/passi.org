@@ -12,7 +12,6 @@ Un passo è una PR. Prima la legge, che è rossa; poi il codice, che la fa
 verde. I test di prima restano verdi: se uno cambia ciò che dice, la PR
 spiega perché.
 
-- *12. Agire dall'elenco.* =r=, =s=, =G=, =k=, =+=.
 - *8. Il terminale.* Esce da =ponteggio-agents= e dai garzoni.
 - *9. La guida e il README.* Le parole del glossario, dove mancano.
 
@@ -26,10 +25,6 @@ scrivere.
 
 | Legge nel disegno                 | Oggi   | Con che nome, o che cosa manca  | Passo |
 |-----------------------------------+--------+---------------------------------+-------|
-| =act-is-on-the-garzone-one-is-on= | manca  | i gesti                         |    12 |
-| =act-does-what-its-buffer-does=   | manca  | i gesti                         |    12 |
-| =act-answers-what-was-read=       | manca  | =r=                             |    12 |
-| =act-only-what-the-channel-can=   | manca  | i gesti                         |    12 |
 | =emacs-is-emacs-for-a-file=       | esempi | =ponteggio-is-emacs-for-a-file= |     9 |
 | =emacs-windows-are-yours=         | esempi | =ponteggio-windows-are-yours=   |     9 |
 

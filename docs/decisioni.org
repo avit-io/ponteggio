@@ -114,6 +114,23 @@ Ora si raccoglie in un punto solo, dagli eventi, per ogni canale.
 - /Da chiuso non si nasconde, non si scrive./ Niente testo invisibile, e il
   cursore non può finirci dentro.
 
+** La domanda è un buffer (2026-12-22)
+
+Per rispondere dall'elenco si poteva chiedere in fondo allo schermo, =y=, =a=
+o =n=. Ma lì una domanda lunga non ci sta, e a uno script di trenta righe si
+direbbe sì senza leggerlo. In un buffer si scorre, si cerca, e i tasti sono
+quelli del garzone. Claude Code e Qwen Code mandano con la richiesta anche la
+modifica: si legge come diff.
+
+Mentre leggi, la richiesta può sparire o cambiare: per questo si tiene quale
+era, e di quale avvio.
+
+** A chi aspetta nel terminale non si scrive (2026-12-22)
+
+Una riga mandata a un garzone nel terminale è battuta come sulla tastiera.
+Se sta chiedendo un permesso finisce nella sua domanda, e l'invio può
+accettarla. Vale anche per =C-c p l= col prefisso.
+
 ** I tasti dell'elenco (2026-12-22)
 
 Dove Emacs ha una convenzione, è quella. I nomi sono inglesi, come i
