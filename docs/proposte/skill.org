@@ -1,0 +1,57 @@
+#+title: Proposta: una skill a un garzone
+#+subtitle: =/nome=, e la scegli tu
+
+Da approvare prima del codice. Viene dopo i passi.
+
+Una skill è una cartella con un =SKILL.md=, nel formato di
+[[https://agentskills.io][agentskills.io]]: dice a un agente come si fa un lavoro. Come arriva nel
+cantiere, dalle proprie o da un altro repository, non è di Ponteggio: è di
+[[https://github.com/avit-io/taccuino][Taccuino]]. Qui comincia dalla cartella =.agents/skills/=.
+
+* Chi la carica
+
+| Garzone           | Chi carica le skill | Che cosa fa Ponteggio                       |
+|-------------------+---------------------+---------------------------------------------|
+| Claude Code, Qwen | l'agente            | niente: le trova da sé, e decide lui        |
+| lettore, operaio  | nessuno, oggi       | gliela dà lui, quando lo dici               |
+| capocantiere      | nessuno             | niente: la nomina a chi apre, nel messaggio |
+
+*Un harness dice che cosa un modello può toccare, una skill come si fa.* Il
+=revisore= resta un harness, perché gli serve =review=; i suoi criteri sono
+una skill.
+
+* L'idea
+
+Nel canale testo un messaggio che comincia con =/nome= chiama una skill. Con
+Claude Code e Qwen Code il messaggio passa com'è: in ACP un comando è un
+messaggio così. Col ciclo la risolve Ponteggio, e il modello riceve il testo
+della skill e ciò che hai scritto dopo.
+
+* Le scelte
+
+1. *La scegli tu.* Niente catalogo nel prompt. A 9 token al secondo dieci
+   skill in catalogo, a 50-100 token l'una, sono da uno a due minuti prima
+   di ogni conversazione, e un modello piccolo sceglie male.
+2. *Solo quelle del cantiere.* Quelle in =~/.agents/skills= sono fuori dal
+   confine.
+3. *Intera o niente.* Se è più lunga di ciò che al modello si dice
+   (=ponteggio-harness-most=), una nota lo dice, e non parte.
+4. *Nessun permesso.* =allowed-tools= si ignora, e uno script della skill è
+   un =run= come gli altri.
+5. *I comandi annunciati.* ACP li manda con =available_commands_update=, che
+   oggi si scarta. Diventano ciò che =/= propone.
+
+* Le leggi
+
+| Legge                        | Che cosa dice                                                                |
+|------------------------------+------------------------------------------------------------------------------|
+| =skill-none-changes-nothing= | senza =/nome=, ciò che si manda al modello è quello di oggi                  |
+| =skill-gives-no-leave=       | con una skill si chiede ciò che si chiederebbe senza, per ogni piano         |
+| =skill-is-whole-or-refused=  | il modello riceve tutto il testo, o il turno non comincia e una nota lo dice |
+| =skill-is-of-the-space=      | nessun nome porta fuori da =.agents/skills= del cantiere                     |
+| =skill-unknown-is-said=      | un nome che non c'è, col ciclo, è una nota con quelli che ci sono            |
+
+* Da provare prima
+
+Che cosa annunciano davvero =claude-agent-acp= e =qwen --acp=, e se =/nome=
+di una skill va in tutti e due.

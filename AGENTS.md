@@ -1,0 +1,12 @@
+# Ponteggio
+
+Agents in buffers of Emacs, in Emacs Lisp on top of Sinopia. What it is: `docs/design.org`.
+
+Before changing anything read these two files, whole:
+
+- `.agents/skills/ponteggio-step/SKILL.md`: where each thing is written here.
+- `.agents/skills/law-first/SKILL.md`: the order of a change.
+
+Tests: `make test`. Compilation, without warnings: `make compile`.
+
+The skills named in `.agents/external-skills` come from other repositories: do not edit them here.

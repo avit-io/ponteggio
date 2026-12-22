@@ -8,8 +8,10 @@
   # Ocra, the visual language of avit-io, for the colours of the site. As source, without
   # evaluating its flake.
   inputs.ocra = { url = "github:avit-io/ocra"; flake = false; };
+  # Taccuino: the skills taken from others, written in .agents/skills and checked. It has no inputs.
+  inputs.taccuino.url = "github:avit-io/taccuino";
 
-  outputs = { self, nixpkgs, sinopia, ocra }:
+  outputs = { self, nixpkgs, sinopia, ocra, taccuino }:
     let
       # ponytail: x86_64-linux only, like Sinopia; genAttrs over systems when needed.
       system = "x86_64-linux";
@@ -32,6 +34,13 @@
         make site OCRA=${ocra}/lisp
         cp -r _build/ponteggio $out
       '';
+
+      # The skills for who works here: ours are in .agents/skills, these are of others.
+      # nix run .#skills writes them there.
+      skills = taccuino.lib.compose pkgs {
+        root = ./.;
+        from.law-first = sinopia.lib.skills.law-first;
+      };
     in
     {
       # For those who want Ponteggio in their own Emacs: it joins the packages of every Emacs,
@@ -53,10 +62,14 @@
         default = pkgs.emacs-nox.pkgs.ponteggio;
         # nix build .#site → the guide as a site (https://avit-io.github.io/ponteggio/)
         inherit site;
+        # nix run .#skills → the skills of others, as flake.lock has them, in .agents/skills
+        skills = skills.program;
       };
 
       checks.${system} = {
         inherit site;
+        # The skills in the repository are those of flake.lock, and ours are well made.
+        skills = skills.check;
 
         # No warning is let through, and the laws as tests: the ones of the effect too, on the
         # frame of the batch.

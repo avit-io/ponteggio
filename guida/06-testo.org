@@ -21,8 +21,8 @@ Il canale testo c'è per Claude Code, con il suo adattatore
 l'abbonamento), e per Qwen Code, con =qwen --acp=.
 
 Che cosa manca rispetto al canale terminale: ciò che è dell'interfaccia
-dell'agente, i suoi menu, la sua barra, e i comandi =/…= che il
-protocollo non porta.
+dell'agente, i suoi menu, la sua barra. I comandi =/…= l'agente può
+annunciarli, col protocollo, ma Ponteggio per ora non li mostra.
 
 * Parlarci
 
