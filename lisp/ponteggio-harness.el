@@ -81,10 +81,20 @@ URL is where the chat completions of OpenAI are, without the last part, as
 
 (defun ponteggio-harness-inside (folder path)
   "PATH, relative to FOLDER, as an absolute name if it is inside FOLDER; or nil.
-A link that leads out of FOLDER is out of it."
-  (let* ((root (file-truename (file-name-as-directory folder)))
-         (file (file-truename (expand-file-name (or path ".") root))))
-    (and (or (file-equal-p file root) (file-in-directory-p file root)) file)))
+A link that leads out of FOLDER is out of it.  So is another machine, or another
+user of this one, as Tramp names them: to look at such a file is to go there, so
+it is not looked at."
+  (let* ((path (or path "."))
+         (here (file-name-as-directory (expand-file-name folder)))
+         (root (file-truename here)))
+    (unless (file-remote-p path)
+      (let ((file (expand-file-name path root)))
+        ;; First by the name alone: from enough ../ one comes to /ssh:, and to follow the
+        ;; links of a name is already to go where it says.
+        (when (seq-some (lambda (folder) (string-prefix-p folder (file-name-as-directory file)))
+                        (list here root))
+          (let ((file (file-truename file)))
+            (and (or (file-equal-p file root) (file-in-directory-p file root)) file)))))))
 
 (defun ponteggio-harness--told (result)
   "What the model is told of RESULT, of a command: what it printed, or why not."
@@ -290,7 +300,7 @@ one word, and run without a shell: a small model often says it so."
 ;; gestures over MCP: what it opens asks the user itself.
 
 (defvar-local ponteggio-harness-opened nil
-  "The garzoni this one opened, their buffers: it tells only those.")
+  "The garzoni this one opened, their ids: it tells only those.")
 
 (defun ponteggio-harness--gesture (gesture)
   "The plan of a tool that does GESTURE, a function of the arguments.
@@ -320,20 +330,25 @@ named, in the mode it begins in: it asks the user itself what it must."
           (t (let ((buffer (ponteggio-sessione-start directory agent
                                                      (alist-get 'message arguments))))
                (with-current-buffer from
-                 (setq-local ponteggio-harness-opened (cons buffer ponteggio-harness-opened)))
+                 (setq-local ponteggio-harness-opened
+                             (cons (buffer-local-value 'ponteggio-garzone-id buffer)
+                                   ponteggio-harness-opened)))
                (sinopia-ok (format (concat "%s is open in %s and told what you said; it tells "
-                                           "the user itself when it waits")
-                                   (buffer-name buffer) directory)))))))
+                                           "the user itself when it waits.  Its id: %s")
+                                   (buffer-name buffer) directory
+                                   (buffer-local-value 'ponteggio-garzone-id buffer))))))))
 
 (defun ponteggio-harness-tell (arguments)
-  "Tell the agent the ARGUMENTS name their message: one this garzone opened."
-  (let ((buffer (get-buffer (or (alist-get 'agent arguments) ""))))
-    (if (not (and buffer (memq buffer ponteggio-harness-opened)))
-        (sinopia-err (format "You did not open %s: the user tells it.  You opened: %s"
-                             (alist-get 'agent arguments)
-                             (mapconcat #'buffer-name
-                                        (seq-filter #'buffer-live-p ponteggio-harness-opened)
-                                        ", ")))
+  "Tell the agent whose id is in the ARGUMENTS their message: one this one opened."
+  (let* ((opened (seq-filter (lambda (buffer)
+                               (member (buffer-local-value 'ponteggio-garzone-id buffer)
+                                       ponteggio-harness-opened))
+                             (ponteggio-strumenti-agents)))
+         (id (alist-get 'agent arguments))
+         (buffer (car (memq (ponteggio-garzone-of-id id) opened))))
+    (if (not buffer)
+        (sinopia-err (format "You opened no agent whose id is %s: the user tells the others.  %s"
+                             id (ponteggio-strumenti-ids opened)))
       (with-current-buffer buffer (ponteggio-sessione-say (alist-get 'message arguments)))
       (sinopia-ok (format "%s is told" (buffer-name buffer))))))
 
@@ -352,7 +367,7 @@ named, in the mode it begins in: it asks the user itself what it must."
                         (ponteggio-harness--gesture #'ponteggio-harness-open-agent))
         (ponteggio-tool "tell" "Tell an agent you opened something more."
                         (ponteggio-harness--schema
-                         '((agent . "Its name, as open_agent gives it.")
+                         '((agent . "Its id, as open_agent gives it.")
                            (message . "What it is told."))
                          '("agent" "message"))
                         (ponteggio-harness--gesture #'ponteggio-harness-tell))
@@ -383,12 +398,22 @@ named, in the mode it begins in: it asks the user itself what it must."
 
 ;;;; Leave, by the constructor
 
+(defun ponteggio-harness--word (word)
+  "WORD of a command as it is read in a question: one word, whatever is in it.
+In double quotes if it is empty or has a space, a quote or what does not show."
+  (if (string-match-p "\\`[^\0-\s\"\x7f-\xa0]+\\'" word)
+      word
+    (let ((print-escape-newlines t)
+          (print-escape-control-characters t))
+      (prin1-to-string (substring-no-properties word)))))
+
 (defun ponteggio-harness-question (effect)
-  "What the user is asked before EFFECT, a write or a command: a line."
+  "What the user is asked before EFFECT, a write or a command: a line.
+Two commands are never the same line: what always is said to is known by it."
   (pcase-exhaustive effect
     (`(write ,path ,_) (format "write %s" path))
     (`(,(or 'run 'live) ,command ,_)
-     (concat "run " (combine-and-quote-strings (sinopia-effect--argv command))))))
+     (concat "run " (mapconcat #'ponteggio-harness--word (sinopia-effect--argv command) " ")))))
 
 (defconst ponteggio-harness-runners
   '("sh" "bash" "dash" "zsh" "ksh" "fish" "env" "sudo" "xargs" "nix" "python" "perl" "ruby"
@@ -403,11 +428,11 @@ QUESTION is as `ponteggio-harness-question' gives it."
   ;; leave for the whole command, always, if the list is found short.
   (if (string-prefix-p "write " question)
       "write"
-    (pcase-let ((`(,_ ,program . ,_) (split-string-and-unquote question)))
+    (pcase-let ((`(,_ ,program . ,_) (split-string-and-unquote question " +")))
       (if (member (string-trim-right (file-name-nondirectory program) "[0-9.]+")
                   ponteggio-harness-runners)
           question
-        (concat "run " program)))))
+        (concat "run " (ponteggio-harness--word program))))))
 
 (defun ponteggio-harness-guard (plan always)
   "PLAN, with a question to the user before each change it makes.

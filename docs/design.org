@@ -317,8 +317,11 @@ Col ciclo decide Ponteggio, e lo riconosce dal costruttore del piano:
   per un comando, quel programma. Di un programma che ne lancia altri
   (=sh=, =python=), solo quel comando preciso.
 - *No* non fa niente, e il modello lo sa.
+- La domanda dice proprio quel comando: due comandi diversi non si leggono
+  uguali, spazi e a capo compresi. Il «sempre» si riconosce da lì.
 - Il cantiere è il confine: un percorso fuori è un errore che torna al
-  modello, e non diventa un piano.
+  modello, e non diventa un piano. È fuori anche un'altra macchina
+  (=/ssh:=, =/sudo:=): Emacs non ci va nemmeno a guardare.
 
 * Gli strumenti di un garzone
 
@@ -336,6 +339,8 @@ Un garzone in testo riceve i tuoi gesti, e niente di più:
   modalità.
 - Il capocantiere, che è un modello, apre ogni agente, nella modalità con
   cui quello comincia, e scrive solo a chi ha aperto lui.
+- Chi scrive a un garzone lo dice con l'id, che riceve quando lo apre: il
+  nome puoi cambiarlo, e un altro può prenderlo.
 - Nessuno scrive a un terminale, che esegue senza chiedere, e nessuno
   risponde a un permesso: «ti aspetta» vuol dire che aspetta te.
 - Ciò che apre non compare da nessuna parte: lo schermo resta tuo.

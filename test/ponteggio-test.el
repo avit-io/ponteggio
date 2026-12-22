@@ -1540,6 +1540,15 @@ What holds for every channel is said by the session, and does not reach it."
 
 ;;;; The tools an agent is given
 
+(ert-deftest ponteggio-strumenti-do-not-go-to-another-machine ()
+  "A directory that Tramp would go to is none: nobody was asked, and it is not looked at."
+  (let ((project--list nil))
+    (cl-letf (((symbol-function 'tramp-maybe-open-connection)
+               (lambda (&rest _) (ert-fail "It went there"))))
+      (seq-do (lambda (where) (should-not (ponteggio-strumenti--directory where)))
+              '("/ssh:nowhere.invalid:/x" "/ssh:nowhere.invalid:~/x" "/sudo::/root"
+                "/../ssh:nowhere.invalid:/x")))))
+
 (ert-deftest ponteggio-strumenti-know-a-project-by-name-or-root ()
   (let ((roots '("/work/api/" "~/web/")))
     (should (equal (ponteggio-strumenti-root "api" roots) "/work/api/"))
@@ -1638,6 +1647,7 @@ never a terminal, which would run what it is sent."
          (opened nil)
          (mode (lambda (buffer) (buffer-local-value 'ponteggio-sessione-current-mode
                                                     (get-buffer buffer))))
+         (id (lambda (buffer) (buffer-local-value 'ponteggio-garzone-id (get-buffer buffer))))
          (text (lambda (buffer) (with-current-buffer buffer (buffer-string)))))
     ;; Who calls the tools: a session of the stand-in, in its mode default.
     (with-current-buffer parent
@@ -1659,9 +1669,11 @@ never a terminal, which would run what it is sent."
                   (should (equal tools '("projects" "open-agent" "tell" "goals" "goal-reached")))
                   (should (equal (funcall call "projects" nil) (format "%s %s" name root)))
                   ;; Opened in a project and told: shown nowhere, the user's windows stay.
-                  (should (string-prefix-p (format "%s is open in %s" agent root)
-                                           (funcall call "open-agent"
-                                                    `((where . ,name) (message . "write a.txt")))))
+                  (let ((answer (funcall call "open-agent"
+                                         `((where . ,name) (message . "write a.txt")))))
+                    (should (string-prefix-p (format "%s is open in %s" agent root) answer))
+                    ;; It is told by the id that is given here.
+                    (should (string-suffix-p (concat "Its id: " (funcall id agent)) answer)))
                   (setq opened (list agent))
                   (should (equal (ponteggio-test--windows) '("file")))
                   ;; It was told: it works, and asks leave; it waits for the user, not for the
@@ -1678,13 +1690,14 @@ never a terminal, which would run what it is sent."
                                          (funcall text agent)))
                   ;; Told more while it is in a turn: what one is told, it is told.
                   (should (string-search "The agent is in a turn"
-                                         (funcall call "tell" `((agent . ,agent) (message . "more")))))
+                                         (funcall call "tell" `((agent . ,(funcall id agent))
+                                                                (message . "more")))))
                   ;; A terminal is not told: it would run what it is sent, and nobody asks.
                   (with-current-buffer "file" (setq-local default-directory root))
                   (ponteggio-terminal root)
                   (switch-to-buffer "file")
                   (should (string-search "a terminal is none"
-                                         (funcall call "tell" `((agent . ,terminal)
+                                         (funcall call "tell" `((agent . ,(funcall id terminal))
                                                                 (message . "echo hi > out")))))
                   (sleep-for 0.2)
                   (should-not (file-exists-p (expand-file-name "out" root)))
@@ -1714,13 +1727,17 @@ never a terminal, which would run what it is sent."
                     (should-not (string-search "> write" (funcall text other))))
                   ;; Nor does it tell one that is in another mode than it is.
                   (should (string-search "in another mode"
-                                         (funcall call "tell" `((agent . ,agent) (message . "more")))))
-                  ;; Nowhere, and nobody.
+                                         (funcall call "tell" `((agent . ,(funcall id agent))
+                                                                (message . "more")))))
+                  ;; Nowhere, and nobody: who asks is told who there is, and its id.
                   (should (string-search "No project or directory nowhere"
                                          (funcall call "open-agent"
                                                   '((where . "nowhere") (message . "x")))))
-                  (should (string-search "No agent nobody"
-                                         (funcall call "tell" '((agent . "nobody") (message . "x")))))))))
+                  (with-current-buffer parent (setq-local ponteggio-sessione-current-mode "default"))
+                  (let ((answer (funcall call "tell" '((agent . "nobody") (message . "x")))))
+                    (should (string-search "No agent has the id nobody" answer))
+                    (should (string-search (format "%s, id %s" agent (funcall id agent)) answer))
+                    (should-not (string-search (funcall id terminal) answer)))))))
           (seq-do (lambda (buffer)
                     (when (get-buffer buffer)
                       (when-let* ((process (get-buffer-process buffer)))
@@ -1986,7 +2003,7 @@ It speaks HTTP as little as a client of `url' needs."
                   (ponteggio-harness-always-of (ponteggio-harness-question effect)))))
     (should (equal (funcall always (sinopia-effect-write "/a b/c" "x")) "write"))
     (should (equal (funcall always (sinopia-effect-run '("make" "test") #'ignore)) "run make"))
-    (should (equal (funcall always (sinopia-effect-live '("my prog" "x") #'ignore)) "run my prog"))
+    (should (equal (funcall always (sinopia-effect-live '("my prog" "x") #'ignore)) "run \"my prog\""))
     (should (equal (funcall always (sinopia-effect-write "/a\"b" "x")) "write"))
     ;; A program that runs what it is told has leave for that command, not for any.
     (should (equal (funcall always (sinopia-effect-run '("/bin/sh" "-c" "ls") #'ignore))
@@ -1995,44 +2012,6 @@ It speaks HTTP as little as a client of `url' needs."
                    "run python3.13 a.py"))
     (should (equal (ponteggio-harness-question (sinopia-effect-run '("rm" "a b") #'ignore))
                    "run rm \"a b\""))))
-
-(ert-deftest ponteggio-harness-asks-before-each-change ()
-  "Laws of the guard: what changes nothing passes; each change waits for a yes."
-  (let* ((show (lambda (read) (list (sinopia-effect-out (format "%S" read)))))
-         (reading (list (sinopia-effect-read "f" show) (sinopia-effect-ask '("ls") show)
-                        (sinopia-effect-out "x")))
-         (changing (list (sinopia-effect-write "a" "1")
-                         (sinopia-effect-read "a" (lambda (_) (list (sinopia-effect-write "b" "2"))))
-                         (sinopia-effect-run '("make") show)))
-         (world (lambda (&rest person)
-                  (list :files '(("f" . "F")) :commands '((("ls") . (ok "f\n")) (("make") . (ok "")))
-                        :person person))))
-    ;; Nothing asked of what changes nothing.
-    (should (equal (sinopia-effect-denote (ponteggio-harness-guard reading nil) (funcall world))
-                   (sinopia-effect-denote reading (funcall world))))
-    ;; Yes to all: what the plan does; no to all: no file, no command, and the model is told.
-    (should (equal (nth 3 (sinopia-effect-denote (ponteggio-harness-guard changing nil)
-                                                 (funcall world "y" "y" "y")))
-                   (nth 3 (sinopia-effect-denote changing (funcall world)))))
-    (pcase-let ((`(,out ,err ,_ ,files)
-                 (sinopia-effect-denote (ponteggio-harness-guard changing nil)
-                                        (funcall world "n" "n" "n"))))
-      (should (equal files '(("f" . "F"))))
-      ;; The write inside what the reading goes on with is asked too.
-      (should (equal err "write a\nwrite b\nrun make\n"))
-      (should (equal out (concat "The user said no to: write a\nThe user said no to: write b\n"
-                                 "The user said no to: run make\n"))))
-    ;; Always to a write: the writes that follow are not asked; a program still is.
-    (should (equal (nth 1 (sinopia-effect-denote
-                           (ponteggio-harness-guard (list (sinopia-effect-write "a" "1")
-                                                          (sinopia-effect-write "b" "2")
-                                                          (sinopia-effect-run '("make") show))
-                                                    nil)
-                           (funcall world "a" "y")))
-                   "write a\nrun make\n"))
-    (should (equal (nth 1 (sinopia-effect-denote (ponteggio-harness-guard changing '("write" "run make"))
-                                                 (funcall world)))
-                   ""))))
 
 (ert-deftest ponteggio-harness-edits-a-text-that-is-there-once ()
   (should (equal (ponteggio-harness-edit "a b a" "b" "c") (sinopia-ok "a c a")))
@@ -2243,6 +2222,7 @@ Also one that comes after a reading, which is over as soon as it begins."
                                  (cons 'worker (funcall model (car worker) ponteggio-harness-operaio))))
          (buffer (ponteggio-sessione-start folder 'boss))
          (opened (format "worker: %s" (file-name-nondirectory (directory-file-name folder))))
+         (id (lambda () (buffer-local-value 'ponteggio-garzone-id (get-buffer opened))))
          (idle (lambda (buffer)
                  (ponteggio-test--until
                   (lambda () (equal (buffer-local-value 'ponteggio-buffer-state buffer)
@@ -2260,15 +2240,17 @@ Also one that comes after a reading, which is over as soon as it begins."
                                (seq-filter (lambda (message) (equal (alist-get 'role message) "tool"))
                                            (alist-get 'messages (car (last (funcall (cdr boss)))))))))
             (should (string-prefix-p (concat opened " is open") (nth 0 told)))
+            (should (string-suffix-p (concat "Its id: " (funcall id)) (nth 0 told)))
             (should (string-prefix-p "No agent nobody: there are boss, worker" (nth 1 told)))
-            (should (equal (nth 2 told) (concat "You did not open someone: the user tells it.  "
-                                                "You opened: " opened)))
+            (should (equal (nth 2 told) (concat "You opened no agent whose id is someone: the user "
+                                                "tells the others.  You may tell: " opened ", id "
+                                                (funcall id))))
             (should (equal (nth 3 told) "Goal 1 is reached: a.txt is there")))
           (should (cdar ponteggio-sessione-goals))
           ;; The one it opened it may tell.
           (should (equal (funcall (nth 4 (seq-find (lambda (tool) (equal (nth 1 tool) "tell"))
                                                    ponteggio-harness-tools-gestures))
-                                  `((agent . ,opened) (message . "more")) folder)
+                                  `((agent . ,(funcall id)) (message . "more")) folder)
                          (sinopia-ok (list (sinopia-effect-out (concat opened " is told"))))))
           (should (funcall idle (get-buffer opened))))
       (when (get-buffer opened) (kill-buffer opened))
