@@ -61,11 +61,14 @@
   (seq-find (lambda (buffer) (equal (ponteggio-garzone-id buffer) id))
             (ponteggio-garzone-test--all)))
 
-(defun ponteggio-garzone-test--open (channel folder)
-  "Open a garzone in CHANNEL and FOLDER, and give its id."
-  (ponteggio-garzone-id (pcase-exhaustive channel
-     ('terminale (ponteggio-garzone-open "quiet" (ponteggio-garzone-new 'quiet folder '(terminal))))
-     ('testo (ponteggio-sessione-open "quiet" (ponteggio-garzone-new 'quiet folder '(text nil)))))))
+(defun ponteggio-garzone-test--open (channel folder &optional worktree)
+  "Open a garzone in CHANNEL and FOLDER, on WORKTREE if given, and give its id."
+  (ponteggio-garzone-id
+   (pcase-exhaustive channel
+     ('terminale (ponteggio-garzone-open
+                  "quiet" (ponteggio-garzone-new 'quiet folder '(terminal) worktree)))
+     ('testo (ponteggio-sessione-open
+              "quiet" (ponteggio-garzone-new 'quiet folder '(text nil) worktree))))))
 
 (defun ponteggio-garzone-test--tell (token channel event)
   "Tell EVENT as the source of CHANNEL does for what TOKEN began.
@@ -78,8 +81,8 @@ EVENT is a pair: what is told in a terminal, and in text."
 (defun ponteggio-garzone-test--channel (buffer)
   "The channel of the garzone in BUFFER."
   (pcase-exhaustive (buffer-local-value 'ponteggio-buffer-what buffer)
-    (`(garzone ,_ ,_ ,_ (terminal)) 'terminale)
-    (`(garzone ,_ ,_ ,_ (text ,_)) 'testo)))
+    (`(garzone ,_ ,_ ,_ (terminal) ,_) 'terminale)
+    (`(garzone ,_ ,_ ,_ (text ,_) ,_) 'testo)))
 
 (defun ponteggio-garzone-test--told (buffer event)
   "Have the garzone in BUFFER tell EVENT, as it runs now."
@@ -114,7 +117,8 @@ A step has the place of the garzone it happens to, among those opened."
                     (sinopia-gen-one-of
                      (list tell tell tell tell
                            (funcall one 'open (sinopia-gen-element '(terminale testo))
-                                    (sinopia-gen-element '("/w/api/" "/w/web/")))
+                                    (sinopia-gen-element '("/w/api/" "/w/web/"))
+                                    (sinopia-gen-element '(nil nil "/w/api.ponteggio/pdf/")))
                            (funcall one 'rename (sinopia-gen-element '("fattura" "review" "quiet")))
                            (funcall one 'again)
                            (funcall one 'close)))))))))
@@ -122,8 +126,8 @@ A step has the place of the garzone it happens to, among those opened."
 (defun ponteggio-garzone-test--step (ids step)
   "Make STEP happen, and give the ids of the garzoni opened so far, IDS or one more."
   (pcase-exhaustive step
-    (`(open ,_ ,channel ,folder)
-     (append ids (list (ponteggio-garzone-test--open channel folder))))
+    (`(open ,_ ,channel ,folder . ,worktree)
+     (append ids (list (ponteggio-garzone-test--open channel folder (car worktree)))))
     (`(,what ,place . ,rest)
      (when-let* ((buffer (ponteggio-garzone-test--get (nth (% place (length ids)) ids))))
        (pcase-exhaustive what
@@ -176,7 +180,7 @@ HOLDS takes their ids, one of them that is open, and what GENS generate."
   (list
    (sinopia-law
     'garzone-is-who-was-opened
-    "Whatever happens, its id, agent, space and channel are those it was opened with.
+    "Whatever happens, its id, agent, space, channel and worktree are those of its opening.
 Each has an id of its own, and only the agent gives the conversation."
     (list (ponteggio-garzone-test--gen-steps))
     (lambda (steps)
@@ -188,14 +192,37 @@ Each has an id of its own, and only the agent gives the conversation."
                 (null (seq-difference (seq-map #'ponteggio-garzone-id (ponteggio-garzone-test--all))
                                       ids))
                 (seq-every-p #'identity
-                             (seq-mapn (pcase-lambda (id `(open ,_ ,channel ,folder))
+                             (seq-mapn (pcase-lambda (id `(open ,_ ,channel ,folder . ,worktree))
                                          (or (null (ponteggio-garzone-test--get id))
                                              (equal (nth 1 (ponteggio-garzone-test--who id))
                                                     (list 'garzone id 'quiet folder
                                                           (pcase-exhaustive channel
                                                             ('terminale '(terminal))
-                                                            ('testo '(text "s-1")))))))
+                                                            ('testo '(text "s-1")))
+                                                          (car worktree)))))
                                        ids opened))))))))
+   (sinopia-law
+    'garzone-works-in-its-worktree
+    "A garzone works in its worktree, if it has one, and otherwise in its space.
+Also started again; and its programs are those of the space, whatever its worktree is."
+    (list (ponteggio-garzone-test--gen-steps))
+    (lambda (steps)
+      (let ((asked nil))
+        (cl-letf (((symbol-function 'ponteggio-garzone-environment-of)
+                   (lambda (directory) (push directory asked) nil)))
+          (ponteggio-garzone-test--after
+           steps
+           (lambda (ids)
+             (and (seq-every-p
+                   (lambda (id)
+                     (or (null (ponteggio-garzone-test--get id))
+                         (pcase-let ((`(garzone ,_ ,_ ,space ,_ ,worktree)
+                                      (nth 1 (ponteggio-garzone-test--who id))))
+                           (equal (buffer-local-value 'default-directory (ponteggio-garzone-test--get id))
+                                  (or worktree space)))))
+                   ids)
+                  asked
+                  (null (seq-difference asked '("/w/api/" "/w/web/"))))))))))
    (sinopia-law
     'garzone-rename-changes-only-the-name
     "Renaming a garzone changes its name and nothing else; before or after an event is the same."
@@ -273,7 +300,7 @@ Each has an id of its own, and only the agent gives the conversation."
                                (seq-map (lambda (id)
                                           (pcase (ponteggio-garzone-test--see id)
                                             ('nil 'closed)
-                                            (`((,_ (garzone ,_ ,_ ,_ (,channel . ,_))) (,state . ,_) . ,_) (list channel state))))
+                                            (`((,_ (garzone ,_ ,_ ,_ (,channel . ,_) ,_)) (,state . ,_) . ,_) (list channel state))))
                                         ids))))))
                 (number-sequence 1 100))))
     (seq-do (lambda (case) (should (>= (seq-count (lambda (one) (equal one case)) seen) 5)))

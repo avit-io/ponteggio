@@ -200,9 +200,9 @@ says its goals; and its text, to which what the event shows is added."
       (ponteggio-state-tell buffer (list event))
       (pcase event
         (`(ready ,id ,modes)
-         (pcase-let ((`(garzone ,who ,agent ,space ,_) ponteggio-buffer-what))
+         (pcase-let ((`(garzone ,who ,agent ,space ,_ ,worktree) ponteggio-buffer-what))
            (setq-local ponteggio-buffer-what
-                       (ponteggio-what-garzone who agent space (ponteggio-channel-text id)))
+                       (ponteggio-what-garzone who agent space (ponteggio-channel-text id) worktree))
            (setq-local ponteggio-sessione-modes modes))
          ;; What it was opened to be told, it is told as soon as it can hear, and in the mode
          ;; it was opened to be in: if it cannot be, it is not told.
@@ -266,11 +266,10 @@ One does not write in it: its keys are commands.
 The buffer says what it is, as `ponteggio-snapshot-read' reads it.  FIRST, if
 given, is said as soon as the session has begun, and in MODE, if given: if the
 agent cannot be in it, FIRST is not said."
-  (pcase-let* ((`(garzone ,_ ,_ ,space ,_) what)
-               (buffer (generate-new-buffer name)))
+  (let ((buffer (generate-new-buffer name)))
     (with-current-buffer buffer
       ;; Its directory before its mode: what turns on with the mode is of that directory.
-      (setq-local default-directory space)
+      (setq-local default-directory (ponteggio-folder what))
       (ponteggio-sessione-mode)
       (ponteggio-pontata-mark what)
       (setq-local ponteggio-sessione-first first)

@@ -126,7 +126,7 @@ q leaves it as it is."
                           (if (ponteggio-sessione-option request 'always) "a always, " "")))
       (let ((inhibit-read-only t))
         (erase-buffer)
-        (insert (ponteggio-question ask (or (ponteggio-space-of buffer) ""))))
+        (insert (ponteggio-question ask (ponteggio-folder-of buffer))))
       (goto-char (point-min)))
     (pop-to-buffer question)))
 

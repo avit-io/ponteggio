@@ -441,7 +441,7 @@ where an agent is started.  It finds in its environment what its hooks need,
 and the buffer has the token they say.  For an agent that tells, Emacs has to
 be a server.  SHOW, if given, is called with the buffer before the terminal
 starts, to show it: the terminal is born as large as the window it is in."
-  (pcase-let* ((`(garzone ,_ ,agent ,space ,_) what)
+  (pcase-let* ((`(garzone ,_ ,agent ,space . ,_) what)
                (`(agent ,command ,launch ,codec ,_)
                 (or (ponteggio-garzone--agent what)
                     (user-error "No agent named %s in `ponteggio-agents'" agent)))
@@ -458,7 +458,7 @@ starts, to show it: the terminal is born as large as the window it is in."
                                     (ponteggio-garzone--environment token space)))
                (buffer (generate-new-buffer name)))
     (with-current-buffer buffer
-      (setq-local default-directory space))
+      (setq-local default-directory (ponteggio-folder what)))
     (when show
       (funcall show buffer))
     ;; Where it is shown, or here: a terminal takes its size from the selected window, once,
@@ -506,7 +506,7 @@ with a prefix argument it asks which agent too."
   (let ((space (file-name-as-directory (expand-file-name directory))))
     (seq-find (lambda (buffer)
                 (and (equal (cddr (buffer-local-value 'ponteggio-buffer-what buffer))
-                            (list 'shell space (ponteggio-channel-terminal)))
+                            (list 'shell space (ponteggio-channel-terminal) nil))
                      (get-buffer-process buffer)))
               (buffer-list))))
 

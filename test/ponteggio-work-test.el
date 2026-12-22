@@ -269,12 +269,12 @@ that waits, which would take it for the answer; nor to one in text in its turn."
                       (prog1 (cddr (buffer-local-value 'ponteggio-buffer-what (window-buffer)))
                         (set-window-buffer nil "*Ponteggio*"))))
             (ponteggio-garzone-agent 'quiet))
-       (should (equal (funcall opened (car ids) ?t) '(quiet "/w/api/" (terminal))))
-       (should (equal (funcall opened "/w/web/" ?x) '(quiet "/w/web/" (text "s-1"))))
+       (should (equal (funcall opened (car ids) ?t) '(quiet "/w/api/" (terminal) nil)))
+       (should (equal (funcall opened "/w/web/" ?x) '(quiet "/w/web/" (text "s-1") nil)))
        (should (equal (seq-uniq asked) '("A quiet in web" "A quiet in api")))
        ;; One that has no terminal is asked nothing.
        (let ((ponteggio-agents (list (cons 'quiet (ponteggio-agent nil nil nil '(quiet))))))
-         (should (equal (funcall opened (car ids) ?t) '(quiet "/w/api/" (text "s-1")))))
+         (should (equal (funcall opened (car ids) ?t) '(quiet "/w/api/" (text "s-1") nil))))
        (should (equal (length asked) 2))))))
 
 (ert-deftest ponteggio-acts-show-the-whole-question ()
