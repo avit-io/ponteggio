@@ -37,7 +37,7 @@ renamed only to translate it.
 
 - Ponteggio decides which buffer, never where: no windows, no tabs.
 - For someone who opens a file, Emacs is as it was.
-- Whoever changes the world asks first, and it is known by the constructor of the plan.
+- Whoever changes the world asks first, and what changes it Sinopia says (`sinopia-effect-kind`).
 - A garzone is known by its id, never by the name of its buffer.
 - Where Emacs has a convention, it is that one.
 

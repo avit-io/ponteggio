@@ -396,7 +396,7 @@ named, in the mode it begins in: it asks the user itself what it must."
    ponteggio-harness-tools-gestures)
   "The foreman: it opens garzoni, tells them their work, and follows the goals.")
 
-;;;; Leave, by the constructor
+;;;; Leave, by the kind of the effect
 
 (defun ponteggio-harness--word (word)
   "WORD of a command as it is read in a question: one word, whatever is in it.
@@ -407,13 +407,29 @@ In double quotes if it is empty or has a space, a quote or what does not show."
           (print-escape-control-characters t))
       (prin1-to-string (substring-no-properties word)))))
 
+(defun ponteggio-harness--through (effect function)
+  "EFFECT, with the plan it goes on with, if it does, passed through FUNCTION.
+Whether it does Sinopia says, in `sinopia-effect-kinds'."
+  (pcase (assq (car effect) sinopia-effect-kinds)
+    (`(,tag ,_ k)
+     (pcase-let ((`(,_ ,what ,k) effect))
+       (list tag what (lambda (answer) (funcall function (funcall k answer))))))
+    (_ effect)))
+
 (defun ponteggio-harness-question (effect)
-  "What the user is asked before EFFECT, a write or a command: a line.
-Two commands are never the same line: what always is said to is known by it."
-  (pcase-exhaustive effect
+  "What the user is asked before EFFECT, one that changes the world: a line.
+Two commands are never the same line: what always is said to is known by it.  Of
+a change that is neither a write nor a command, all that it is given is said."
+  (pcase effect
     (`(write ,path ,_) (format "write %s" path))
     (`(,(or 'run 'live) ,command ,_)
-     (concat "run " (mapconcat #'ponteggio-harness--word (sinopia-effect--argv command) " ")))))
+     (concat "run " (mapconcat #'ponteggio-harness--word (sinopia-effect--argv command) " ")))
+    (`(,tag . ,given)
+     (let ((given (if (memq 'k (assq tag sinopia-effect-kinds)) (butlast given) given))
+           (print-escape-newlines t))
+       (mapconcat (lambda (one)
+                    (if (stringp one) (ponteggio-harness--word one) (prin1-to-string one)))
+                  (cons tag given) " ")))))
 
 (defconst ponteggio-harness-runners
   '("sh" "bash" "dash" "zsh" "ksh" "fish" "env" "sudo" "xargs" "nix" "python" "perl" "ruby"
@@ -422,54 +438,51 @@ Two commands are never the same line: what always is said to is known by it."
 
 (defun ponteggio-harness-always-of (question)
   "What saying always to QUESTION gives leave for: every write, or one program.
-Of a program that runs others, `ponteggio-harness-runners', only that command.
-QUESTION is as `ponteggio-harness-question' gives it."
+Of a program that runs others, `ponteggio-harness-runners', only that command;
+and of a change that is neither, only that change.  QUESTION is as
+`ponteggio-harness-question' gives it."
   ;; shortcut: the runners are a list, and one that is not there is a program like the others;
   ;; leave for the whole command, always, if the list is found short.
-  (if (string-prefix-p "write " question)
-      "write"
-    (pcase-let ((`(,_ ,program . ,_) (split-string-and-unquote question " +")))
-      (if (member (string-trim-right (file-name-nondirectory program) "[0-9.]+")
-                  ponteggio-harness-runners)
-          question
-        (concat "run " (ponteggio-harness--word program))))))
+  (cond ((string-prefix-p "write " question) "write")
+        ((string-prefix-p "run " question)
+         (pcase-let ((`(,_ ,program . ,_) (split-string-and-unquote question " +")))
+           (if (member (string-trim-right (file-name-nondirectory program) "[0-9.]+")
+                       ponteggio-harness-runners)
+               question
+             (concat "run " (ponteggio-harness--word program)))))
+        (t question)))
 
 (defun ponteggio-harness-guard (plan always)
   "PLAN, with a question to the user before each change it makes.
-A `write', a `run' or a `live' is done after a yes; after a no it is not, and
-the model is told.  ALWAYS is what the user said always to, as
-`ponteggio-harness-always-of' gives it: that is done without asking, and so is
-what the user says always to on the way."
+What a change is Sinopia says, with `sinopia-effect-kind': so none is let
+through because a list here forgot it, and what is not an effect is refused.  A
+change is done after a yes; after a no it is not, and the model is told.  ALWAYS
+is what the user said always to, as `ponteggio-harness-always-of' gives it: that
+is done without asking, and so is what the user says always to on the way."
   ;; shortcut: what is said always to inside what a reading goes on with is not known to what
   ;; follows that reading: it is asked again, never less; when a tool needs it.
   (pcase plan
     ('nil nil)
-    (`((,(or 'write 'run 'live) . ,_) . ,rest)
-     (let* ((question (ponteggio-harness-question (car plan)))
-            (key (ponteggio-harness-always-of question))
-            ;; What a command goes on with is guarded too: a change after it is asked.
-            (effect (lambda (always)
-                      (pcase (car plan)
-                        (`(,(and tag (or 'run 'live)) ,command ,k)
-                         (list tag command
-                               (lambda (result) (ponteggio-harness-guard (funcall k result) always))))
-                        (write write)))))
-       (if (member key always)
-           (cons (funcall effect always) (ponteggio-harness-guard rest always))
-         (list (sinopia-effect-prompt
-                (concat question "\n")
-                (lambda (answer)
-                  (pcase answer
-                    (`(ok "y") (cons (funcall effect always) (ponteggio-harness-guard rest always)))
-                    (`(ok "a") (let ((always (cons key always)))
-                                 (cons (funcall effect always)
-                                       (ponteggio-harness-guard rest always))))
-                    (_ (cons (sinopia-effect-out (format "The user said no to: %s\n" question))
-                             (ponteggio-harness-guard rest always))))))))))
-    (`((,(and tag (or 'read 'ask 'prompt)) ,what ,k) . ,rest)
-     (cons (list tag what (lambda (result) (ponteggio-harness-guard (funcall k result) always)))
-           (ponteggio-harness-guard rest always)))
-    (`(,effect . ,rest) (cons effect (ponteggio-harness-guard rest always)))))
+    (`(,effect . ,rest)
+     ;; What an effect goes on with is guarded too: a change after it is asked.
+     (let ((done (lambda (always)
+                   (cons (ponteggio-harness--through
+                          effect (lambda (plan) (ponteggio-harness-guard plan always)))
+                         (ponteggio-harness-guard rest always)))))
+       (if (not (eq (sinopia-effect-kind effect) 'changes))
+           (funcall done always)
+         (let* ((question (ponteggio-harness-question effect))
+                (key (ponteggio-harness-always-of question)))
+           (if (member key always)
+               (funcall done always)
+             (list (sinopia-effect-prompt
+                    (concat question "\n")
+                    (lambda (answer)
+                      (pcase answer
+                        (`(ok "y") (funcall done always))
+                        (`(ok "a") (funcall done (cons key always)))
+                        (_ (cons (sinopia-effect-out (format "The user said no to: %s\n" question))
+                                 (ponteggio-harness-guard rest always))))))))))))))
 
 ;;;; The language of the model
 
@@ -776,7 +789,7 @@ a turn stopped in between leaves no call without its answer."
 (defun ponteggio-harness--ask (buffer turn then)
   "Ask the user, in BUFFER, what the plan of TURN said last; THEN takes the answer.
 The question is a request like those of an agent: the garzone waits, the line
-says so, and y, a or n answer it."
+says so, and one answers it as any other."
   (when (ponteggio-harness--ours buffer turn)
     (let ((id (format "ask-%x" (random most-positive-fixnum)))
           (question (buffer-local-value 'ponteggio-harness-said buffer)))

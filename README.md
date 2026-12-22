@@ -181,10 +181,11 @@ lettura: ci si cerca e ci si muove come in ogni altro, e i suoi tasti sono coman
 |-------------|--------------------------------------------------------------------------|
 | `RET`       | apre un buffer in cui scrivere: `C-c C-c` lo dice, `C-c C-k` lo lascia  |
 | `s`         | dice una riga, dal minibuffer                                            |
-| `y` `a` `n` | rispondono a un permesso: sì, sì sempre (se l'agente lo offre), no       |
+| `r`         | mostra la domanda intera; lì `y` sì, `!` sempre (se l'agente lo offre), `n` no |
+| `n` `p`     | alla cosa che hai detto dopo, e a quella prima                           |
 | `m`         | sceglie la modalità dell'agente, fra quelle che dà                       |
-| `d`         | la revisione: le modifiche del turno, come un diff; con `C-u`, tutte     |
-| `o`         | dà un obiettivo al garzone                                               |
+| `=`         | la revisione: le modifiche del turno, come un diff; con `C-u`, tutte     |
+| `+`         | dà un obiettivo al garzone                                               |
 | `C-c C-c`   | ferma il turno                                                           |
 
 ```
@@ -198,7 +199,7 @@ Mette garzoni in Emacs, e dice chi ti aspetta.
 > aggiungi una riga al README
 
 [Edit] {"file_path":"README.md","old_string":"…"}
-  ? Edit asks leave: y, a for always, or n
+  ? Edit asks leave: r shows it, to answer
   = yes
   + README.md
 ```
@@ -216,12 +217,12 @@ modalità «auto», che non chiede niente: con `m` si sceglie quella che chiede 
 **La ripresa.** Un garzone in testo ha la sua conversazione, con l'id che le dà l'agente, e
 `C-c p G` la riprende nello stesso buffer quando l'agente è uscito.
 
-**Gli obiettivi e gli strumenti.** Con `o` si dà un obiettivo al garzone, e la riga in cima al
+**Gli obiettivi e gli strumenti.** Con `+` si dà un obiettivo al garzone, e la riga in cima al
 buffer dice quali sono e quali raggiunti. Ogni garzone in testo riceve degli strumenti di
 Ponteggio, in MCP, che sono i tuoi gesti: `projects`, i progetti che Emacs conosce, `open-agent`,
 che apre un garzone come lui, nella sua modalità, in un progetto e gli dice che cosa fare, `tell`,
 che dice altro a un garzone come lui, e `goals` e `goal-reached`, con cui l'agente legge gli
-obiettivi e dice quando uno è raggiunto (è la sua parola: `d` mostra che cosa ha fatto). Così un
+obiettivi e dice quando uno è raggiunto (è la sua parola: `=` mostra che cosa ha fatto). Così un
 garzone può guardare le tue issue e chiederti su quale lavorare: basta chiederglielo. Attraverso
 Ponteggio un garzone non ha più permessi di quanti ne abbia da solo: non scrive nei terminali, e
 chi apre è come lui. Serve che Emacs sia un server, e il pacchetto
@@ -252,8 +253,9 @@ sempre. Oggi ci sono due harness:
   `ponteggio-agents`, anche Claude Code, nella modalità con cui comincia, e dice solo ai garzoni
   che ha aperto lui.
 
-Ciò che cambia il mondo si riconosce dal costruttore del piano: prima di ogni scrittura e di ogni
-comando il garzone chiede (`y`, `a`, `n`), la riga dice `!`, e `C-c p n` ti ci porta. «Sempre» vale
+Che cosa cambia il mondo lo dice Sinopia, per ogni effetto di un piano: prima di ogni scrittura e
+di ogni comando il garzone chiede, la riga dice `!`, e `C-c p n` ti ci porta: `r` mostra la domanda,
+e lì `y` è sì, `!` sempre, `n` no. «Sempre» vale
 finché il garzone vive: per una scrittura, tutte le scritture; per un comando, quel programma
 (`make`, non ogni comando). Un no non fa niente, e il modello lo sa. Un percorso fuori dal cantiere,
 o su un'altra macchina (`/ssh:`), è un errore che torna al modello. Il prompt è corto (sotto i 600 token, contro gli

@@ -355,6 +355,17 @@ sempre =run=, anche se legge soltanto: chi lo scrive non lo può garantire.
 =list_files= e =search= hanno comandi fissi, scritti qui, e per questo sono
 =ask=.
 
+** Che cosa cambia il mondo lo dice Sinopia (2026-12-22)
+
+Il ciclo aveva un elenco suo dei costruttori che chiedono, =write=, =run= e
+=live=, e lasciava passare ogni altro. Uno aggiunto a Sinopia, che cancella un
+file o lo sposta, sarebbe passato senza chiedere. Ora si legge da Sinopia, che lo
+dice in un posto solo, e la legge ci prova con effetti che non esistono.
+
+Un cambiamento che qui non si conosce si chiede con tutto ciò che gli è dato, e
+«sempre» vale solo per quello: di che cosa sarebbe il permesso, più in largo, non
+lo si sa.
+
 ** Il confine si guarda prima dal nome (2026-12-22)
 
 Per sapere se un percorso era nel cantiere si seguivano i suoi link, e per

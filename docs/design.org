@@ -409,18 +409,21 @@ Con Claude Code e Qwen Code che cosa vuole un permesso lo decide l'agente,
 con le sue regole e la sua modalità. Ponteggio ti chiede ciò che gli viene
 chiesto, e non aggiunge regole.
 
-Col ciclo decide Ponteggio, e lo riconosce dal costruttore del piano:
+Col ciclo decide Ponteggio, dagli effetti del piano. Quali cambiano il mondo lo
+dice Sinopia, per ogni effetto che ha (=sinopia-effect-kind=): qui non c'è un
+elenco che possa dimenticarne uno.
 
-| Il piano               | Cambia il mondo | Chiede            |
-|------------------------+-----------------+-------------------|
-| =read=, =ask=, =out=   | no              | mai               |
-| =write=, =run=, =live= | sì              | prima, ogni volta |
+| L'effetto                                             | Cambia il mondo | Chiede            |
+|-------------------------------------------------------+-----------------+-------------------|
+| =read=, =ask=, =prompt=, =out=, =say=, =exit=         | no              | mai               |
+| =write=, =run=, =live=, e ogni altro che Sinopia dirà | sì              | prima, ogni volta |
 
 - Vale per ogni strumento, chiunque l'abbia scritto: un harness sceglie
   gli strumenti, non che cosa passa senza chiedere.
 - *Sempre* vale finché il garzone vive: per una scrittura, ogni scrittura;
   per un comando, quel programma. Di un programma che ne lancia altri
-  (=sh=, =python=), solo quel comando preciso.
+  (=sh=, =python=), solo quel comando preciso; e per un cambiamento che non è né una
+  scrittura né un comando, solo quello.
 - *No* non fa niente, e il modello lo sa.
 - La domanda dice proprio quel comando: due comandi diversi non si leggono
   uguali, spazi e a capo compresi. Il «sempre» si riconosce da lì.
@@ -575,13 +578,14 @@ sezione: una legge nominata qui è un test, o [[file:passi.org][passi]] dice che
 
 ** I permessi e gli strumenti
 
-| Legge                                | Che cosa dice                                        |
-|--------------------------------------+------------------------------------------------------|
-| =permission-reading-asks-nothing=    | un piano che non cambia il mondo non chiede          |
-| =permission-no-change-without-a-yes= | ogni scrittura e ogni comando viene dopo un sì       |
-| =permission-always-is-no-wider=      | dopo un «sempre» passa solo ciò che quel sempre dice |
-| =space-is-the-boundary=              | nessun percorso fuori dal cantiere diventa un piano  |
-| =tell-reaches-only-who-it-may=       | si scrive solo a chi le regole qui sopra permettono  |
+| Legge                                | Che cosa dice                                                                                        |
+|--------------------------------------+------------------------------------------------------------------------------------------------------|
+| =permission-reading-asks-nothing=    | un piano che non cambia il mondo non chiede                                                          |
+| =permission-no-change-without-a-yes= | ogni scrittura e ogni comando viene dopo un sì                                                       |
+| =permission-goes-by-the-kind=        | chiede per ogni effetto che cambia il mondo, anche uno che Sinopia ancora non ha, e per nessun altro |
+| =permission-always-is-no-wider=      | dopo un «sempre» passa solo ciò che quel sempre dice                                                 |
+| =space-is-the-boundary=              | nessun percorso fuori dal cantiere diventa un piano                                                  |
+| =tell-reaches-only-who-it-may=       | si scrive solo a chi le regole qui sopra permettono                                                  |
 
 ** Emacs
 
