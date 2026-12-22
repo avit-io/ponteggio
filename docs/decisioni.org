@@ -260,6 +260,23 @@ verde. Un difetto comincia dalla legge che lo vede.
 
 ** Il dominio in italiano, la meccanica in inglese (2026-12-21)
 
+Superata il giorno dopo da «Il codice è in inglese».
+
 Le parole del glossario restano quelle anche nel codice, stati compresi,
 così disegno, guida e codice si leggono insieme. =open=, =read=, =show= sono
 la lingua di Emacs.
+
+** Il codice è in inglese (2026-12-22)
+
+Tradurre i nomi del codice nelle parole del glossario era un lavoro senza
+fine, e non cambiava niente per chi usa Ponteggio. L'italiano è del
+disegno, della guida e di ciò che si legge nell'elenco; il glossario dice
+come si chiama ogni cosa nel codice. I nomi italiani che ci sono restano:
+non si fa una PR per tradurre.
+
+** Dove Emacs ha una convenzione, è quella (2026-12-22)
+
+=C-c p s= aveva un ordine suo, con prima i garzoni che non si vedono. Emacs
+sa già chiedere un buffer: =read-buffer=, come =C-x b=, propone l'ultimo
+visto che non si vede e rispetta il completamento che hai scelto. Il
+giudice della legge è Emacs stesso, con =other-buffer=.

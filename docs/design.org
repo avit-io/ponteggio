@@ -34,56 +34,65 @@ Ne vengono tre regole.
 
 * Il glossario
 
-Un termine per ogni concetto, e un significato per ogni termine: qui,
-nella guida, nei messaggi e nel codice.
+Un termine per ogni concetto, e un significato per ogni termine, qui e
+nella guida. Il codice è in inglese: più sotto, come si chiama lì.
 
-| Termine         | Che cos'è                                                                                         |
-|-----------------+---------------------------------------------------------------------------------------------------|
-| *agente*        | un programma che sa lavorare da sé (Claude Code, Qwen Code), o un modello con un harness          |
-| *harness*       | ciò che fa di un modello un agente: un prompt e degli strumenti                                   |
-| *garzone*       | un agente al lavoro: aperto da te, in un cantiere, nel suo buffer. È l'unità di Ponteggio          |
-| *nome*          | come si chiama un garzone: il nome del suo buffer. Dice che cosa fa, e lo cambi quando vuoi       |
-| *cantiere*      | la cartella in cui un garzone lavora. Si fissa quando si apre, e non cambia                       |
-| *canale*        | come gli parli: /terminale/, con l'interfaccia dell'agente, o /testo/, in un buffer di Emacs       |
-| *fonte*         | da dove arrivano i suoi eventi: gli hook, ACP, o il ciclo di Ponteggio                            |
-| *evento*        | una cosa che un garzone racconta: un permesso chiesto, un turno finito                            |
-| *stato*         | come sta: /fermo/, /lavora/, /aspetta/, /uscito/                                                  |
-| *attesa*        | un garzone che aspetta te, e che cosa chiede                                                      |
-| *turno*         | da ciò che gli dici a quando ha finito                                                            |
-| *avvio*         | una volta che l'agente è partito. Rilanciare un garzone è un avvio nuovo dello stesso garzone     |
-| *conversazione* | ciò che l'agente ricorda, e che nel canale testo riprende al rilancio                             |
-| *aiutante*      | chi l'agente manda a fare una parte del lavoro                                                    |
-| *obiettivo*     | ciò che vuoi da un garzone, e che lui dice raggiunto                                              |
-| *istantanea*    | ciò che un comando sa dei garzoni e delle finestre, come valore                                   |
-| *riga*          | il colpo d'occhio sempre visibile: quanti ti aspettano                                            |
-| *elenco*        | il colpo d'occhio intero, quando lo chiedi: un garzone per riga                                   |
+| Termine         | Che cos'è                                                                                            |
+|-----------------+------------------------------------------------------------------------------------------------------|
+| *agente*        | un programma che sa lavorare da sé (Claude Code, Qwen Code), o un modello con un harness             |
+| *harness*       | ciò che fa di un modello un agente: un prompt e degli strumenti                                      |
+| *garzone*       | un agente al lavoro: aperto da te, in un cantiere, nel suo buffer. È l'unità di Ponteggio            |
+| *nome*          | come si chiama un garzone: il nome del suo buffer. Dice che cosa fa, e lo cambi quando vuoi          |
+| *cantiere*      | la cartella in cui un garzone lavora. Si fissa quando si apre, e non cambia                          |
+| *canale*        | come gli parli: /terminale/, con l'interfaccia dell'agente, o /testo/, in un buffer di Emacs         |
+| *fonte*         | da dove arrivano i suoi eventi: gli hook, ACP, o il ciclo di Ponteggio                               |
+| *evento*        | una cosa che un garzone racconta: un permesso chiesto, un turno finito                               |
+| *stato*         | come sta: /fermo/, /lavora/, /aspetta/, /uscito/                                                     |
+| *attesa*        | un garzone che aspetta te, e che cosa chiede                                                         |
+| *turno*         | da ciò che gli dici a quando ha finito                                                               |
+| *avvio*         | una volta che l'agente è partito. Rilanciare un garzone è un avvio nuovo dello stesso garzone        |
+| *conversazione* | ciò che l'agente ricorda, e che nel canale testo riprende al rilancio                                |
+| *aiutante*      | chi l'agente manda a fare una parte del lavoro                                                       |
+| *obiettivo*     | ciò che vuoi da un garzone, e che lui dice raggiunto                                                 |
+| *istantanea*    | ciò che un comando sa dei garzoni e delle finestre, come valore                                      |
+| *riga*          | il colpo d'occhio sempre visibile: quanti ti aspettano                                               |
+| *elenco*        | il colpo d'occhio intero, quando lo chiedi: un garzone per riga                                      |
 | *terminale*     | una shell, o un altro programma, in una cartella. Non è un garzone: non ha stato, né riga, né elenco |
 
 Il garzone è quello di bottega: lavora lui, e il gusto resta del maestro.
 
-Il codice usa queste parole, in italiano, per ciò che è di Ponteggio; la
-meccanica è in inglese, come in Emacs (=open=, =read=, =show=, =next=). Così
-=ponteggio-garzone-open=, =ponteggio-istantanea-read=.
+Nel codice /garzone/ resta: è il nome della cosa, come Ponteggio. Gli
+altri sono parole inglesi:
 
-Non si dice: spazio (cantiere), sessione (garzone nel canale testo;
-/session/ resta solo dove si parla ACP), pontata, tessera, spia, riserva.
+| Qui      | Nel codice            | Qui        | Nel codice |
+|----------+-----------------------+------------+------------|
+| cantiere | =space=               | istantanea | =snapshot= |
+| stato    | =state=               | riga       | =line=     |
+| evento   | =event=, =told=       | elenco     | =list=     |
+| attesa   | =waiting=             | aiutante   | =helper=   |
+| avvio    | =token=, il suo segno | obiettivo  | =goal=     |
+
+Qualche nome più vecchio è italiano (=ponteggio-sessione=, il canale testo;
+=ponteggio-canale-=, i gesti di una fonte; =ponteggio-strumenti=): resta
+com'è. Un nome nuovo è in inglese, e uno vecchio non si traduce per
+tradurlo.
 
 * I valori
 
 ** Il garzone
 
 #+begin_example
-Garzone = (garzone id agente cantiere canale)
-Canale  = (terminale) | (testo conversazione)     ; conversazione: l'id che dà l'agente, o niente
+Garzone = (garzone id agent space channel)
+Channel = (terminal) | (text conversation)     ; conversation: l'id che dà l'agente, o niente
 #+end_example
 
 Il buffer di un garzone dice tre cose, e tutto il resto si ricava:
 
-| Che cosa          | Chi lo cambia                                               |
-|-------------------+-------------------------------------------------------------|
-| chi è: =Garzone=  | nessuno; solo l'agente dà l'id della conversazione           |
-| come sta: =Stato= | i suoi eventi, e nient'altro                                |
-| come si chiama    | tu, con =C-x x r=, come ogni buffer                         |
+| Che cosa          | Chi lo cambia                                      |
+|-------------------+----------------------------------------------------|
+| chi è: =Garzone=  | nessuno; solo l'agente dà l'id della conversazione |
+| come sta: =State= | i suoi eventi, e nient'altro                       |
+| come si chiama    | tu, con =C-x x r=, come ogni buffer                |
 
 *L'identità è l'id, non il nome.* L'id si dà quando il garzone si apre e
 non cambia: né rinominandolo né rilanciandolo. Chi deve ritrovare un
@@ -97,40 +106,40 @@ passato non conta.
 ** Lo stato
 
 #+begin_example
-Stato = (fermo) | (lavora) | (aspetta richiesta) | (uscito)
+State = (idle) | (working) | (waiting request) | (gone)
 #+end_example
 
-| Stato     | Segno   | Vuol dire                              |
-|-----------+---------+----------------------------------------|
-| =fermo=   | niente  | ha finito, o non ha cominciato         |
-| =lavora=  | =*=     | lascialo fare                          |
-| =aspetta= | =!=     | senza di te non va avanti              |
-| =uscito=  | =~=     | il processo non c'è più, il buffer sì  |
+| Stato     | Si legge | Segno  | Vuol dire                             |
+|-----------+----------+--------+---------------------------------------|
+| =idle=    | fermo    | niente | ha finito, o non ha cominciato        |
+| =working= | lavora   | =*=    | lascialo fare                         |
+| =waiting= | aspetta  | =!=    | senza di te non va avanti             |
+| =gone=    | uscito   | =~=    | il processo non c'è più, il buffer sì |
 
 ** Gli eventi
 
 Una lingua sola, qualunque sia l'agente e qualunque sia la fonte.
 
-| Evento                            | Che cosa è successo                              |
-|-----------------------------------+--------------------------------------------------|
-| =(pronto conversazione modalita)= | l'avvio è andato: si può parlargli               |
-| =(detto testo)=                   | gli hai parlato: comincia un turno               |
-| =(dice testo)=                    | un pezzo della sua risposta                      |
-| =(usa strumento input)=           | usa uno strumento                                |
-| =(esito bene testo)=              | che cosa ha dato lo strumento                    |
-| =(cambia file patch)=             | un file è cambiato                               |
-| =(chiede id strumento richiesta)= | vuole un permesso                                |
-| =(risposto id si)=                | gli hai risposto: sì, sempre, no                 |
-| =(finito bene)=                   | il turno è finito                                |
-| =(uscito)=                        | il processo non c'è più                          |
-| =(modalita id)=                   | l'agente è in questa modalità                    |
-| =(piano voci)=                    | che cosa intende fare                            |
-| =(aiutante id cosa)=              | ha mandato un aiutante                           |
-| =(aiutante-racconta id evento)=   | è successo all'aiutante                          |
-| =(aiutante-torna id bene testo)=  | l'aiutante è tornato                             |
-| =(obiettivo testo)=               | gli hai dato un obiettivo                        |
-| =(raggiunto testo)=               | dice che è raggiunto                             |
-| =(nota testo)=                    | Ponteggio ha qualcosa da dire                    |
+| Evento                  | Che cosa è successo                |
+|-------------------------+------------------------------------|
+| =(ready id mode)=       | l'avvio è andato: si può parlargli |
+| =(said text)=           | gli hai parlato: comincia un turno |
+| =(reply text)=          | un pezzo della sua risposta        |
+| =(use tool input)=      | usa uno strumento                  |
+| =(result ok text)=      | che cosa ha dato lo strumento      |
+| =(change file patch)=   | un file è cambiato                 |
+| =(ask id tool request)= | vuole un permesso                  |
+| =(answered id ok)=      | gli hai risposto: sì, sempre, no   |
+| =(done ok)=             | il turno è finito                  |
+| =(end)=                 | il processo non c'è più            |
+| =(mode id)=             | l'agente è in questa modalità      |
+| =(plan entries)=        | che cosa intende fare              |
+| =(helper id what)=      | ha mandato un aiutante             |
+| =(aside id event)=      | è successo all'aiutante            |
+| =(helped id ok text)=   | l'aiutante è tornato               |
+| =(goal text)=           | gli hai dato un obiettivo          |
+| =(reached text)=        | dice che è raggiunto               |
+| =(note text)=           | Ponteggio ha qualcosa da dire      |
 
 Non ogni agente li dice tutti: la sua fonte dice quali.
 
@@ -138,19 +147,19 @@ Lo stato dopo un evento è una funzione pura, che tiene anche ciò che è
 *aperto*: il turno, le richieste senza risposta, gli aiutanti via.
 
 #+begin_example
-ponteggio-stato-after : (Stato . aperto) × Evento → (Stato . aperto)
+ponteggio-sessione-after : (State . open) × Event → (State . open)
 #+end_example
 
 ** L'istantanea
 
 #+begin_example
-Istantanea = garzoni, mostrati, scelto
-             ; garzoni: per ognuno Garzone, nome, Stato; mostrati e scelto sono id
+Snapshot = all, selected
+           ; all: per ognuno id, nome, cantiere, stato; selected: l'id di quello su cui sei
 
-ponteggio-istantanea-read   : → Istantanea             ; il solo punto dove si leggono buffer e finestre
-ponteggio-istantanea-attese : Istantanea → List id     ; chi aspetta, da dopo lo scelto e in giro
-ponteggio-istantanea-riga   : Istantanea → String      ; "! 2", o niente
-ponteggio-istantanea-elenco : Istantanea → List voce   ; id, cantiere, nome, stato, che cosa chiede
+ponteggio-snapshot-read    : → Snapshot             ; il solo punto dove si leggono i garzoni
+ponteggio-snapshot-waiting : Snapshot → List id     ; chi aspetta, da dopo quello su cui sei e in giro
+ponteggio-snapshot-line    : Snapshot → String      ; "! 2", o niente
+ponteggio-snapshot-entries : Snapshot → List row    ; id, cantiere, nome, stato, che cosa chiede
 #+end_example
 
 L'ordine dei garzoni è uno, per cantiere e poi per nome, e non dipende da
@@ -184,13 +193,16 @@ rilanciato. Il cursore resta sul garzone su cui era.
 
 ** I comandi
 
-| =C-c p g= | un garzone nel canale terminale       | =C-c p n= | al prossimo che ti aspetta    |
-| =C-c p S= | un garzone nel canale testo           | =C-c p s= | a un garzone, per nome        |
-| =C-c p G= | rilancia quello uscito                | =C-c p e= | l'elenco                      |
-| =C-c p t= | il terminale del progetto             | =C-c p l= | la riga, o la regione, al terminale |
+| =C-c p g= | un garzone nel canale terminale | =C-c p n= | al prossimo che ti aspetta          |
+| =C-c p S= | un garzone nel canale testo     | =C-c p s= | a un garzone, per nome              |
+| =C-c p G= | rilancia quello uscito          | =C-c p e= | l'elenco                            |
+| =C-c p t= | il terminale del progetto       | =C-c p l= | la riga, o la regione, al terminale |
 
 Andare a un garzone è il gesto di =C-x b=: dove si vede già, o nella
-finestra in cui sei. Vale anche per un garzone appena aperto. Ciò che è
+finestra in cui sei. Vale anche per un garzone appena aperto. Anche
+=C-c p s= chiede come =C-x b=, fra i soli garzoni e terminali: propone
+l'ultimo che hai visto e che ora non si vede, e l'ordine e il
+completamento sono quelli che hai scelto tu per i buffer. Ciò che è
 accessorio (l'elenco, ciò che gli scrivi, le modifiche) va dove Emacs
 mette un aiuto o il messaggio di un commit. =display-buffer-alist= ha
 l'ultima parola: i garzoni e i terminali sono della categoria =ponteggio=.
@@ -212,10 +224,10 @@ Rilanciarlo apre una conversazione nuova.
 lettura. Il buffer è gli eventi mostrati uno dopo l'altro: si cerca e ci
 si muove come in ogni altro, e i tasti sono comandi.
 
-| =RET=       | scrivergli, in un buffer a parte | =m=       | la sua modalità             |
-| =s=         | dirgli una riga                  | =o=       | un obiettivo                |
-| =y= =a= =n= | sì, sempre, no a un permesso     | =d=       | le modifiche del turno, diff |
-| =C-c C-c=   | ferma il turno                   |           |                             |
+| =RET=       | scrivergli, in un buffer a parte | =m= | la sua modalità              |
+| =s=         | dirgli una riga                  | =o= | un obiettivo                 |
+| =y= =a= =n= | sì, sempre, no a un permesso     | =d= | le modifiche del turno, diff |
+| =C-c C-c=   | ferma il turno                   |     |                              |
 
 Un turno alla volta; se chiede più cose insieme, rispondi alla prima.
 Rilanciarlo riprende la conversazione, nello stesso
@@ -233,16 +245,16 @@ lo dà Ponteggio al lancio, senza scrivere nei file dell'agente: consegna
 il JSON a Emacs con =emacsclient=, finisce sempre bene e non decide niente.
 Per questo Emacs dev'essere un server.
 
-| Hook                                                 | Si legge come                                 |
-|------------------------------------------------------+-----------------------------------------------|
-| =SessionStart=                                       | =pronto=                                      |
-| =UserPromptSubmit=                                   | =detto=                                       |
-| =PermissionRequest=                                  | =chiede=                                      |
-| =Notification= che chiede                            | =chiede=, se non chiedeva già                 |
-| =Notification= d'altro tipo                          | niente                                        |
-| =PostToolUse=, =PostToolUseFailure=, =PostToolBatch= | =esito=                                       |
-| =Stop=, =StopFailure=, =Interrupt=                   | =finito=                                      |
-| =SessionEnd=                                         | =uscito=                                      |
+| Hook                                                 | Si legge come              |
+|------------------------------------------------------+----------------------------|
+| =SessionStart=                                       | =ready=                    |
+| =UserPromptSubmit=                                   | =said=                     |
+| =PermissionRequest=                                  | =ask=                      |
+| =Notification= che chiede                            | =ask=, se non chiedeva già |
+| =Notification= d'altro tipo                          | niente                     |
+| =PostToolUse=, =PostToolUseFailure=, =PostToolBatch= | =result=                   |
+| =Stop=, =StopFailure=, =Interrupt=                   | =done=                     |
+| =SessionEnd=                                         | =end=                      |
 
 L'agente non dice quando gli rispondi: il primo hook che non è una
 notifica chiude anche ciò che era chiesto.
@@ -256,10 +268,10 @@ evento, o non è ben fatto, non è niente.
 
 Due eventi non arrivano da tutti e due gli agenti:
 
-| Evento                                            | Claude Code | Qwen Code |
-|---------------------------------------------------+-------------+-----------|
-| =piano=: la lista di ciò che intende fare         | no          | sì        |
-| =aiutante=: ha mandato un altro agente a lavorare | sì          | no        |
+| Evento                                          | Claude Code | Qwen Code |
+|-------------------------------------------------+-------------+-----------|
+| =plan=: la lista di ciò che intende fare        | no          | sì        |
+| =helper=: ha mandato un altro agente a lavorare | sì          | no        |
 
 ** Il ciclo: un modello con un harness
 
@@ -273,13 +285,13 @@ il comando che gira e lascia il resto.
 
 Al canale testo servono cinque gesti, e ogni fonte dice come li fa:
 
-| Gesto    | Quando                 | ACP                  | Il ciclo                   |
-|----------+------------------------+----------------------+----------------------------|
-| =run=    | si apre, si rilancia   | avvia il processo    | comincia la conversazione  |
-| =say=    | gli parli              | =session/prompt=     | chiama il modello          |
-| =answer= | rispondi a un permesso | risponde alla richiesta | manda avanti il piano   |
-| =stop=   | fermi il turno         | =session/cancel=     | lascia ciò che aspetta     |
-| =mode=   | scegli una modalità    | =session/set_mode=   | non ne ha, e lo dice       |
+| Gesto    | Quando                 | ACP                     | Il ciclo                  |
+|----------+------------------------+-------------------------+---------------------------|
+| =run=    | si apre, si rilancia   | avvia il processo       | comincia la conversazione |
+| =say=    | gli parli              | =session/prompt=        | chiama il modello         |
+| =answer= | rispondi a un permesso | risponde alla richiesta | manda avanti il piano     |
+| =stop=   | fermi il turno         | =session/cancel=        | lascia ciò che aspetta    |
+| =mode=   | scegli una modalità    | =session/set_mode=      | non ne ha, e lo dice      |
 
 * I permessi
 
@@ -289,10 +301,10 @@ chiesto, e non aggiunge regole.
 
 Col ciclo decide Ponteggio, e lo riconosce dal costruttore del piano:
 
-| Il piano                 | Cambia il mondo | Chiede               |
-|--------------------------+-----------------+----------------------|
-| =read=, =ask=, =out=     | no              | mai                  |
-| =write=, =run=, =live=   | sì              | prima, ogni volta    |
+| Il piano               | Cambia il mondo | Chiede            |
+|------------------------+-----------------+-------------------|
+| =read=, =ask=, =out=   | no              | mai               |
+| =write=, =run=, =live= | sì              | prima, ogni volta |
 
 - Vale per ogni strumento, chiunque l'abbia scritto: un harness sceglie
   gli strumenti, non che cosa passa senza chiedere.
@@ -307,11 +319,11 @@ Col ciclo decide Ponteggio, e lo riconosce dal costruttore del piano:
 
 Un garzone in testo riceve i tuoi gesti, e niente di più:
 
-| =projects=      | i progetti che Emacs conosce                              |
-| =open-agent=    | apre un garzone in un progetto, e gli dice che cosa fare  |
-| =tell=          | dice altro a un garzone                                   |
-| =goals=         | gli obiettivi che gli hai dato                            |
-| =goal-reached=  | dice che uno è raggiunto                                  |
+| =projects=     | i progetti che Emacs conosce                             |
+| =open-agent=   | apre un garzone in un progetto, e gli dice che cosa fare |
+| =tell=         | dice altro a un garzone                                  |
+| =goals=        | gli obiettivi che gli hai dato                           |
+| =goal-reached= | dice che uno è raggiunto                                 |
 
 *Attraverso Ponteggio nessuno può più di quanto può da solo.*
 
@@ -326,16 +338,16 @@ Un garzone in testo riceve i tuoi gesti, e niente di più:
 * L'harness
 
 #+begin_example
-Harness   = (harness prompt strumenti)
-Strumento = (strumento nome descrizione schema piano)   ; piano: argomenti × cantiere → piano | errore
-Modello   = (modello url nome harness)                  ; una voce di ponteggio-agents
+Harness = (harness prompt tools)
+Tool    = (tool name description schema plan)   ; plan: argomenti × cantiere → piano | errore
+Model   = (model url name harness)              ; una voce di ponteggio-agents
 #+end_example
 
-| Harness        | Strumenti                                        | Che cosa fa                              |
-|----------------+--------------------------------------------------+------------------------------------------|
-| =lettore=      | =read_file=, =list_files=, =search=              | risponde sul codice, e non chiede mai    |
-| =operaio=      | quelli del lettore, =write_file=, =edit_file=, =run= | lavora nel cantiere, chiedendo       |
-| =capocantiere= | i tuoi gesti                                     | apre garzoni e dà loro i compiti         |
+| Harness        | Strumenti                                            | Che cosa fa                           |
+|----------------+------------------------------------------------------+---------------------------------------|
+| =lettore=      | =read_file=, =list_files=, =search=                  | risponde sul codice, e non chiede mai |
+| =operaio=      | quelli del lettore, =write_file=, =edit_file=, =run= | lavora nel cantiere, chiedendo        |
+| =capocantiere= | i tuoi gesti                                         | apre garzoni e dà loro i compiti      |
 
 Lo strumento è una funzione pura, dagli argomenti a un piano di Sinopia:
 si prova senza modello e senza disco. Un comando è una lista di
@@ -353,76 +365,78 @@ sezione: una legge nominata qui è un test, o [[file:passi.org][passi]] dice che
 
 ** Il garzone
 
-| Legge                                    | Che cosa dice                                                              |
-|------------------------------------------+----------------------------------------------------------------------------|
-| =garzone-rename-changes-only-the-name=   | rinominare cambia il nome e nient'altro, prima o dopo un evento è lo stesso |
-| =garzone-again-keeps-who-it-is=          | rilanciare conserva id, nome, agente, cantiere e canale                     |
-| =garzone-old-avvio-tells-nothing=        | un evento di un avvio passato non cambia niente                            |
-| =garzone-tells-only-of-itself=           | l'evento di un garzone non cambia gli altri                                |
+| Legge                                  | Che cosa dice                                                               |
+|----------------------------------------+-----------------------------------------------------------------------------|
+| =garzone-rename-changes-only-the-name= | rinominare cambia il nome e nient'altro, prima o dopo un evento è lo stesso |
+| =garzone-again-keeps-who-it-is=        | rilanciare conserva id, nome, agente, cantiere e canale                     |
+| =garzone-old-run-tells-nothing=        | un evento di un avvio passato non cambia niente                             |
+| =garzone-tells-only-of-itself=         | l'evento di un garzone non cambia gli altri                                 |
 
 ** Lo stato
 
-| Legge                                    | Che cosa dice                                                              |
-|------------------------------------------+----------------------------------------------------------------------------|
-| =stato-aspetta-when-something-is-asked=  | aspetta quando qualcosa è chiesto e senza risposta, e solo allora          |
-| =stato-lavora-while-an-aiutante-does=    | non è fermo finché un aiutante non è tornato                               |
-| =stato-turno-is-from-detto-to-finito=    | un turno va da ciò che dici alla sua fine, uno alla volta                  |
-| =stato-pronto-begins-again=              | dopo =pronto= è fermo, e niente è aperto                                   |
-| =stato-uscito-closes-everything=         | dopo =uscito= niente è aperto                                              |
+| Legge                                                          | Che cosa dice                                                     |
+|----------------------------------------------------------------+-------------------------------------------------------------------|
+| =ponteggio-sessione-waits-when-something-is-asked=             | aspetta quando qualcosa è chiesto e senza risposta, e solo allora |
+| =ponteggio-sessione-is-not-idle-while-a-helper-works=          | non è fermo finché un aiutante non è tornato                      |
+| =ponteggio-sessione-is-in-a-turn-from-what-you-say-to-its-end= | un turno va da ciò che dici alla sua fine, uno alla volta         |
+| =state-ready-begins-again=                                     | dopo =ready= è fermo, e niente è aperto                           |
+| =state-gone-closes-everything=                                 | dopo =end= niente è aperto                                        |
 
 ** Le fonti
 
-| Legge                                    | Che cosa dice                                                              |
-|------------------------------------------+----------------------------------------------------------------------------|
-| =hook-reads-what-it-writes=              | un hook scritto e riletto è lo stesso                                      |
-| =hook-tells-the-stato=                   | da ogni sequenza di hook, lo stato è quello della tabella qui sopra        |
-| =acp-patch-gives-the-new-text=           | la patch di una modifica, applicata al vecchio, dà il nuovo                |
+| Legge                                         | Che cosa dice                                                       |
+|-----------------------------------------------+---------------------------------------------------------------------|
+| =ponteggio-event-codec-there-and-back=        | un hook scritto e riletto è lo stesso                               |
+| =ponteggio-event-codec-settles=               | un hook riscritto una volta non cambia più                          |
+| =hook-tells-the-state=                        | da ogni sequenza di hook, lo stato è quello della tabella qui sopra |
+| =ponteggio-sessione-patch-gives-the-new-text= | la patch di una modifica, applicata al vecchio, dà il nuovo         |
 
 ** La riga e l'elenco
 
-| Legge                                    | Che cosa dice                                                              |
-|------------------------------------------+----------------------------------------------------------------------------|
-| =riga-counts-the-attese=                 | la riga conta quanti nell'elenco aspettano                                 |
-| =next-goes-to-every-attesa=              | andare al prossimo, ancora e ancora, passa da tutti                        |
-| =elenco-has-each-garzone-once=           | una voce per garzone, e nessun terminale                                   |
-| =elenco-keeps-a-cantiere-together=       | i garzoni di un cantiere stanno vicini                                     |
-| =elenco-order-is-its-own=                | l'ordine non dipende da che cosa guardi                                    |
-| =elenco-only-who-aspetta-asks=           | «Chiede» è vuoto per chi non aspetta                                       |
-| =elenco-voce-is-a-line=                  | una voce è una riga, qualunque cosa sia chiesta                            |
+| Legge                         | Che cosa dice                                       |
+|-------------------------------+-----------------------------------------------------|
+| =line-counts-who-waits=       | la riga conta quanti nell'elenco aspettano          |
+| =next-goes-to-all-who-wait=   | andare al prossimo, ancora e ancora, passa da tutti |
+| =list-has-each-garzone-once=  | una voce per garzone, e nessun terminale            |
+| =list-keeps-a-space-together= | i garzoni di un cantiere stanno vicini              |
+| =list-order-is-its-own=       | l'ordine non dipende da che cosa guardi             |
+| =list-only-who-waits-asks=    | «Chiede» è vuoto per chi non aspetta                |
+| =list-row-is-a-line=          | una voce è una riga, qualunque cosa sia chiesta     |
 
 ** Il buffer dell'elenco
 
-| Legge                                    | Che cosa dice                                                              |
-|------------------------------------------+----------------------------------------------------------------------------|
-| =elenco-shows-the-istantanea=            | dopo qualunque sequenza di gesti, mostra ciò che l'istantanea dice         |
-| =elenco-ret-makes-no-buffer=             | =RET= va a un garzone o lo rifiuta, e non crea mai un buffer                |
-| =elenco-keeps-the-garzone-one-is-on=     | aggiornarsi non sposta il cursore su un altro garzone                      |
+| Legge                              | Che cosa dice                                                      |
+|------------------------------------+--------------------------------------------------------------------|
+| =list-shows-the-snapshot=          | dopo qualunque sequenza di gesti, mostra ciò che l'istantanea dice |
+| =list-ret-makes-no-buffer=         | =RET= va a un garzone o lo rifiuta, e non crea mai un buffer       |
+| =list-keeps-the-garzone-one-is-on= | aggiornarsi non sposta il cursore su un altro garzone              |
 
 ** Il canale testo
 
-| Legge                                    | Che cosa dice                                                              |
-|------------------------------------------+----------------------------------------------------------------------------|
-| =testo-shows-every-evento=               | ogni evento si mostra come testo, qualunque cosa sia venuta prima          |
-| =testo-a-reply-is-its-pieces=            | una risposta a pezzi si legge come intera                                  |
-| =testo-brief-is-a-line=                  | il riassunto di un testo è una riga                                        |
-| =testo-obiettivi-are-yours=              | sono quanti ne dai, e mai più raggiunti di quanti l'agente ne dice         |
+| Legge                                      | Che cosa dice                                                      |
+|--------------------------------------------+--------------------------------------------------------------------|
+| =ponteggio-sessione-shows-every-event=     | ogni evento si mostra come testo, qualunque cosa sia venuta prima  |
+| =ponteggio-sessione-a-reply-is-its-pieces= | una risposta a pezzi si legge come intera                          |
+| =ponteggio-sessione-brief-is-a-line=       | il riassunto di un testo è una riga                                |
+| =ponteggio-sessione-goals-are-yours=       | sono quanti ne dai, e mai più raggiunti di quanti l'agente ne dice |
 
 ** I permessi e gli strumenti
 
-| Legge                                    | Che cosa dice                                                              |
-|------------------------------------------+----------------------------------------------------------------------------|
-| =permesso-reading-asks-nothing=          | un piano che non cambia il mondo non chiede                                |
-| =permesso-no-change-without-a-yes=       | ogni scrittura e ogni comando viene dopo un sì                             |
-| =permesso-sempre-is-no-wider=            | dopo un «sempre» passa solo ciò che quel sempre dice                       |
-| =cantiere-is-the-boundary=               | nessun percorso fuori dal cantiere diventa un piano                        |
-| =tell-reaches-only-who-it-may=           | si scrive solo a chi le regole qui sopra permettono                        |
+| Legge                                | Che cosa dice                                        |
+|--------------------------------------+------------------------------------------------------|
+| =permission-reading-asks-nothing=    | un piano che non cambia il mondo non chiede          |
+| =permission-no-change-without-a-yes= | ogni scrittura e ogni comando viene dopo un sì       |
+| =permission-always-is-no-wider=      | dopo un «sempre» passa solo ciò che quel sempre dice |
+| =space-is-the-boundary=              | nessun percorso fuori dal cantiere diventa un piano  |
+| =tell-reaches-only-who-it-may=       | si scrive solo a chi le regole qui sopra permettono  |
 
 ** Emacs
 
-| Legge                                    | Che cosa dice                                                              |
-|------------------------------------------+----------------------------------------------------------------------------|
-| =emacs-is-emacs-for-a-file=              | aprire un file è come senza Ponteggio: finestre, modi, hook, tasti         |
-| =emacs-windows-are-yours=                | andare a un garzone non cambia altra finestra che quella in cui sei        |
+| Legge                         | Che cosa dice                                                       |
+|-------------------------------+---------------------------------------------------------------------|
+| =emacs-is-emacs-for-a-file=   | aprire un file è come senza Ponteggio: finestre, modi, hook, tasti  |
+| =emacs-windows-are-yours=     | andare a un garzone non cambia altra finestra che quella in cui sei |
+| =show-proposes-as-emacs-does= | fra i garzoni, =C-c p s= propone ciò che proporrebbe =C-x b=        |
 
 ** Che cosa una legge non prova
 
@@ -439,27 +453,26 @@ prima di un push.
 * I pezzi
 
 #+begin_example
-ponteggio                 la porta
-ponteggio-garzone         garzone, stato, eventi: valori, e il buffer che li porta
-  └ ponteggio-istantanea  la riga, l'elenco, andare a un garzone
-  └ ponteggio-terminale   il canale terminale, i suoi hook, e i terminali
-  └ ponteggio-testo       il canale testo: il buffer e i comandi
-      └ ponteggio-acp     la fonte di chi parla ACP
-      └ ponteggio-harness la fonte di un modello
-ponteggio-strumenti       i tuoi gesti, dati a un garzone
+ponteggio                la porta
+ponteggio-pontata        garzone e stato, il buffer che li porta; la riga, l'elenco, andare a un garzone
+  └ ponteggio-garzone    il canale terminale, i suoi hook, e i terminali
+  └ ponteggio-sessione   il canale testo: gli eventi, il buffer e i comandi
+      └ ponteggio-acp        la fonte di chi parla ACP
+      └ ponteggio-harness    la fonte di un modello
+ponteggio-strumenti      i tuoi gesti, dati a un garzone
 #+end_example
 
 Le frecce vanno in un verso solo. I punti dove si tocca il mondo sono
 pochi, e ognuno è uno:
 
-| Che cosa                         | Dove                            |
-|----------------------------------+---------------------------------|
-| si leggono buffer e finestre     | =ponteggio-istantanea-read=     |
-| cambia lo stato di un garzone    | =ponteggio-garzone-event=       |
-| si va a un buffer                | =ponteggio-go=                  |
+| Che cosa                      | Dove                      |
+|-------------------------------+---------------------------|
+| si leggono i garzoni          | =ponteggio-snapshot-read= |
+| cambia lo stato di un garzone | =ponteggio-state-set=     |
+| si va a un buffer             | =ponteggio-go=            |
 
 Chi vuole sapere quando uno stato cambia si aggiunge a
-=ponteggio-stato-functions=: il messaggio nell'echo area e l'elenco fanno
+=ponteggio-state-functions=: il messaggio nell'echo area e l'elenco fanno
 così. L'elenco, finché esiste, sente anche quando un buffer si apre, si
 chiude o cambia nome; senza elenco Ponteggio non ascolta i buffer.
 

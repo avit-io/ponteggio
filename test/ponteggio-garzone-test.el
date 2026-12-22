@@ -55,13 +55,13 @@
      ('terminale (ponteggio-garzone-open "quiet" (ponteggio-what-garzone 'quiet folder)))
      ('testo (ponteggio-sessione-open "quiet" (ponteggio-what-sessione 'quiet folder nil))))))
 
-(defun ponteggio-garzone-test--tell (avvio channel event)
-  "Tell EVENT as the source of CHANNEL does for what AVVIO began.
+(defun ponteggio-garzone-test--tell (token channel event)
+  "Tell EVENT as the source of CHANNEL does for what TOKEN began.
 EVENT is a pair: what is told in a terminal, and in text."
   (pcase-exhaustive channel
     ('terminale (ponteggio-garzone-event
-                 avvio (base64-encode-string (sinopia-codec-show ponteggio-event-codec (car event)) t)))
-    ('testo (ponteggio-sessione-event (ponteggio-garzone-of-avvio avvio) (cdr event)))))
+                 token (base64-encode-string (sinopia-codec-show ponteggio-event-codec (car event)) t)))
+    ('testo (ponteggio-sessione-event (ponteggio-garzone-of-token token) (cdr event)))))
 
 (defun ponteggio-garzone-test--channel (buffer)
   "The channel of the garzone in BUFFER."
@@ -71,7 +71,7 @@ EVENT is a pair: what is told in a terminal, and in text."
 
 (defun ponteggio-garzone-test--told (buffer event)
   "Have the garzone in BUFFER tell EVENT, as it runs now."
-  (ponteggio-garzone-test--tell (buffer-local-value 'ponteggio-garzone-avvio buffer)
+  (ponteggio-garzone-test--tell (buffer-local-value 'ponteggio-garzone-token buffer)
                                 (ponteggio-garzone-test--channel buffer) event))
 
 ;;;; What happens to them
@@ -186,24 +186,24 @@ HOLDS takes their ids, one of them that is open, and what GENS generate."
              (equal (funcall unnamed (funcall after rename)) (funcall unnamed (funcall after)))))))
    (ponteggio-garzone-test--law
     'garzone-again-keeps-who-it-is
-    "Started again a garzone is the one it was: its id, name, agent, cantiere and channel."
+    "Started again a garzone is the one it was: its id, name, agent, space and channel."
     nil
     (lambda (ids id)
       (let ((before (seq-map #'ponteggio-garzone-test--who ids))
-            (avvio (buffer-local-value 'ponteggio-garzone-avvio (ponteggio-garzone-test--get id))))
+            (token (buffer-local-value 'ponteggio-garzone-token (ponteggio-garzone-test--get id))))
         (ponteggio-garzone-test--told (ponteggio-garzone-test--get id) '((end) . (end)))
         (with-current-buffer (ponteggio-garzone-test--get id) (ponteggio-garzone-again))
         (and (equal (seq-map #'ponteggio-garzone-test--who ids) before)
-             (not (equal (buffer-local-value 'ponteggio-garzone-avvio (ponteggio-garzone-test--get id))
-                         avvio))))))
+             (not (equal (buffer-local-value 'ponteggio-garzone-token (ponteggio-garzone-test--get id))
+                         token))))))
    (ponteggio-garzone-test--law
-    'garzone-old-avvio-tells-nothing
-    "What is told by an avvio that is past changes nothing."
+    'garzone-old-run-tells-nothing
+    "What is told by a run that is past changes nothing."
     (list (ponteggio-garzone-test--gen-event))
     (lambda (ids id event)
       (let* ((buffer (ponteggio-garzone-test--get id))
              (channel (ponteggio-garzone-test--channel buffer))
-             (old (buffer-local-value 'ponteggio-garzone-avvio buffer)))
+             (old (buffer-local-value 'ponteggio-garzone-token buffer)))
         (ponteggio-garzone-test--told buffer '((end) . (end)))
         (with-current-buffer buffer (ponteggio-garzone-again))
         (let ((before (seq-map #'ponteggio-garzone-test--see ids)))
@@ -243,7 +243,7 @@ HOLDS takes their ids, one of them that is open, and what GENS generate."
               (garzone waiting) (garzone gone) (garzone working)
               (sessione waiting) (sessione gone) (sessione working)))))
 
-(ert-deftest ponteggio-acp-hears-no-old-avvio ()
+(ert-deftest ponteggio-acp-hears-no-old-run ()
   "What an agent that speaks ACP told, or failed to, before it was started again is not heard.
 The laws above have a source made here; this is that of ACP, with its library kept still."
   (ponteggio-garzone-test--in-a-yard
@@ -269,7 +269,7 @@ The laws above have a source made here; this is that of ACP, with its library ke
                  ((symbol-function 'ponteggio-acp--client) (lambda () 'client))
                  ((symbol-function 'get-buffer-process) #'ignore))
          (with-current-buffer buffer
-           (ponteggio-acp--listen 'client ponteggio-garzone-avvio)
+           (ponteggio-acp--listen 'client ponteggio-garzone-token)
            (cl-letf (((symbol-function 'get-buffer-process) (lambda (_) t)))
              (ponteggio-canale-say '(session ("x") nil) buffer "hello"))
            (ponteggio-canale-mode '(session ("x") nil) buffer "plan" #'ignore)

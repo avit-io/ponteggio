@@ -343,13 +343,13 @@ header says, and its text, to which what the event shows is added."
 (defun ponteggio-sessione-run (buffer)
   "Begin the session that BUFFER is, in BUFFER, and give BUFFER.
 If it has an id it is taken up again, and what was read stays; otherwise it is
-new, and the agent gives it its id.  It is an avvio: what an old one still
+new, and the agent gives it its id.  It is a new run: what an old one still
 tells is not heard."
   (with-current-buffer buffer
     (when (assq 'said ponteggio-sessione-pending)
       (user-error "The agent is in a turn: C-c C-c stops it"))
     (let ((channel (ponteggio-sessione-channel ponteggio-buffer-what)))
-      (setq-local ponteggio-garzone-avvio (ponteggio-garzone-new-token))
+      (setq-local ponteggio-garzone-token (ponteggio-garzone-new-token))
       (ponteggio-canale-run channel buffer)))
   buffer)
 
@@ -379,7 +379,7 @@ One does not write in it: its keys are commands.
 
 (defun ponteggio-sessione-open (name what &optional first mode)
   "Open WHAT, a session, in a buffer named NAME, and give the buffer.
-The buffer says what it is, as `ponteggio-istantanea-read' reads it.  FIRST, if
+The buffer says what it is, as `ponteggio-snapshot-read' reads it.  FIRST, if
 given, is said as soon as the session has begun, and in MODE, if given: if the
 agent cannot be in it, FIRST is not said."
   (pcase-let* ((`(sessione ,_ ,directory ,_) what)

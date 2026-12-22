@@ -11,8 +11,8 @@ Dopo il prefisso che hai scelto (qui =C-c p=), in =ponteggio-command-map=:
 | =S= | =ponteggio-sessione=       | un garzone nel canale testo, dove sei; col prefisso, quale agente |
 | =G= | =ponteggio-garzone-again=  | rilancia il garzone uscito; in testo riprende la conversazione |
 | =n= | =ponteggio-next=           | il prossimo garzone che ti aspetta, in qualunque cantiere |
-| =s= | =ponteggio-show=           | va a un garzone, di qualunque cantiere: prima quelli che non si vedono |
-| =e= | =ponteggio-elenco=         | l'elenco dei garzoni, =*Ponteggio*=: =RET= ci va, =g= aggiorna, =q= chiude |
+| =s= | =ponteggio-show=           | va a un garzone, di qualunque cantiere; chiede come =C-x b= |
+| =e= | =ponteggio-list=           | l'elenco dei garzoni, =*Ponteggio*=: =RET= ci va, =g= aggiorna, =q= chiude |
 
 Nessuno di questi dispone le finestre: tutto compare come con =C-x b=,
 dove si vede già o nella finestra in cui sei.

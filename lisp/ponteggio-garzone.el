@@ -192,12 +192,12 @@ An agent without a codec tells nothing: nobody reads what is handed for it."
                                    (ponteggio-state-idle))
                                event)))
 
-(defun ponteggio-garzone-event (avvio payload)
-  "Take an event from the garzone AVVIO started: PAYLOAD is its JSON, in base64.
+(defun ponteggio-garzone-event (token payload)
+  "Take an event from the garzone TOKEN started: PAYLOAD is its JSON, in base64.
 This is where the state of a garzone changes, and only here.  It is what the
-hooks call, with emacsclient.  An event that is not read, or of an avvio that is
+hooks call, with emacsclient.  An event that is not read, or of a run that is
 past, changes nothing.  The answer is nil: a hook has nothing to hear."
-  (when-let* ((buffer (ponteggio-garzone-of-avvio avvio)))
+  (when-let* ((buffer (ponteggio-garzone-of-token token)))
     (pcase (ponteggio-garzone--told buffer payload)
       (`(ok ,event) (ponteggio-garzone--advance buffer event))))
   nil)
@@ -205,9 +205,9 @@ past, changes nothing.  The answer is nil: a hook has nothing to hear."
 ;;;; What the agent is given
 
 (defconst ponteggio-garzone-hook-command
-  (concat "[ -z \"$PONTEGGIO_AVVIO\" ] || "
+  (concat "[ -z \"$PONTEGGIO_TOKEN\" ] || "
           "\"${PONTEGGIO_EMACSCLIENT:-emacsclient}\" --eval "
-          "\"(ponteggio-garzone-event \\\"$PONTEGGIO_AVVIO\\\" \\\"$(base64 | tr -d '\\n')\\\")\" "
+          "\"(ponteggio-garzone-event \\\"$PONTEGGIO_TOKEN\\\" \\\"$(base64 | tr -d '\\n')\\\")\" "
           "> /dev/null 2>&1 || true")
   "The command of every hook: it hands the event to Emacs, and says nothing.
 The event comes on the standard input and goes in base64, where no character
@@ -331,14 +331,14 @@ agent too, and Ponteggio need not know what it is."
           process-environment)
       (kill-buffer buffer))))
 
-(defun ponteggio-garzone--environment (avvio directory)
-  "The environment of a garzone in DIRECTORY that AVVIO starts.
+(defun ponteggio-garzone--environment (token directory)
+  "The environment of a garzone in DIRECTORY that TOKEN starts.
 It is the environment of a buffer there, with what a hook needs to reach this
 Emacs, and what `ponteggio-garzone-environment' changes.  Where to find this
 Emacs is said only if it is a server; and then an emacsclient started in the
 terminal, as an editor is by a program, finds this Emacs too."
   (append ponteggio-garzone-environment
-          (list (concat "PONTEGGIO_AVVIO=" avvio)
+          (list (concat "PONTEGGIO_TOKEN=" token)
                 (concat "PONTEGGIO_EMACSCLIENT=" (ponteggio-garzone--client)))
           (and server-process
                (list (if server-use-tcp
@@ -423,9 +423,9 @@ An agent tells that its session ends; one that is killed, or fails, does not."
 
 (defun ponteggio-garzone-open (name what &optional show id)
   "Open WHAT, a garzone, in a terminal named NAME, and give its buffer.
-The buffer says what it is, as `ponteggio-istantanea-read' reads it.  This is
+The buffer says what it is, as `ponteggio-snapshot-read' reads it.  This is
 where an agent is started.  It finds in its environment what its hooks need,
-and the buffer has the avvio they say.  For an agent that tells, Emacs has to
+and the buffer has the token they say.  For an agent that tells, Emacs has to
 be a server.  SHOW, if given, is called with the buffer before the terminal
 starts, to show it: the terminal is born as large as the window it is in.  ID
 is who the garzone is, when it is started again."
@@ -441,9 +441,9 @@ is who the garzone is, when it is started again."
                   (user-error
                    "Emacs is not a server, so the agent could not tell: M-x server-start"))
                  (t (funcall launch command))))
-               (avvio (ponteggio-garzone-new-token))
+               (token (ponteggio-garzone-new-token))
                (environment (append environment
-                                    (ponteggio-garzone--environment avvio directory)))
+                                    (ponteggio-garzone--environment token directory)))
                (buffer (generate-new-buffer name)))
     (with-current-buffer buffer
       (setq-local default-directory (file-name-as-directory directory)))
@@ -462,7 +462,7 @@ is who the garzone is, when it is started again."
                  (signal (car failure) (cdr failure))))
         ;; The text is of the program: Emacs marks a no-break space as in a file one edits.
         (setq-local nobreak-char-display nil)
-        (setq-local ponteggio-garzone-avvio avvio)
+        (setq-local ponteggio-garzone-token token)
         (ponteggio-pontata-mark what id)))
     ;; Only an agent that tells has a state: a terminal has none, and is no garzone.
     (when codec

@@ -17,14 +17,14 @@
 ;;
 ;; Nothing is kept here between one command and the next: Emacs keeps it.  What a buffer is and
 ;; its state are on the buffer; which ones are shown are the windows.  A command reads them into
-;; a value, `ponteggio-istantanea-read', and what it decides is a function of that value.
+;; a value, `ponteggio-snapshot-read', and what it decides is a function of that value.
 ;;
 ;; An agent's buffer says three things of itself: what it is, where it works, and how it is.
 ;; Where it works is its space: the directory where it was opened, fixed when the buffer is.
 ;; Its tools are those Emacs gives that directory, with envrc those of its flake: Ponteggio
 ;; does not choose them.  A file, or any other buffer, is Emacs's: it has no
 ;; space, and Ponteggio does not know it.  How each garzone is, is read from the agents, of
-;; every space: the line says how many wait for you, the elenco `*Ponteggio*' says them all, and
+;; every space: the line says how many wait for you, the list `*Ponteggio*' says them all, and
 ;; `ponteggio-next' goes to who waits.
 
 ;;; Code:
@@ -84,20 +84,20 @@ It changes where the events of its agent are taken, and only there.")
 It has it as it opens, and keeps it: renamed or started again, it is the same
 garzone.  Its name is for who reads.")
 
-(defvar-local ponteggio-garzone-avvio nil
-  "The token of the avvio of the garzone in the buffer: the time its agent started.
+(defvar-local ponteggio-garzone-token nil
+  "What tells the run of the agent in the buffer from the ones before it: a string.
 Started again it has another: so what a process that is past still tells is
 known, and is not of the one that runs now.")
 
 (defun ponteggio-garzone-new-token ()
-  "A string that was not given before, for a garzone or for its avvio."
+  "A string that was not given before, for a garzone or for a run of it."
   (format "%d-%s-%x" (emacs-pid) (format-time-string "%s%N") (random most-positive-fixnum)))
 
-(defun ponteggio-garzone-of-avvio (avvio)
-  "The buffer of the garzone that AVVIO started, or nil if AVVIO is past.
+(defun ponteggio-garzone-of-token (token)
+  "The buffer of the garzone that TOKEN started, or nil if TOKEN is past.
 Who tells of a garzone knows it by this, not by its buffer."
-  (and avvio
-       (seq-find (lambda (buffer) (equal (buffer-local-value 'ponteggio-garzone-avvio buffer) avvio))
+  (and token
+       (seq-find (lambda (buffer) (equal (buffer-local-value 'ponteggio-garzone-token buffer) token))
                  (buffer-list))))
 
 (defun ponteggio-garzone-of-id (id)
@@ -109,7 +109,7 @@ Who has to find a garzone again keeps its id: its name can change."
 
 ;; What a buffer is does not change with its mode.
 (put 'ponteggio-garzone-id 'permanent-local t)
-(put 'ponteggio-garzone-avvio 'permanent-local t)
+(put 'ponteggio-garzone-token 'permanent-local t)
 (put 'ponteggio-buffer-what 'permanent-local t)
 (put 'ponteggio-buffer-state 'permanent-local t)
 
@@ -206,91 +206,85 @@ nil for a buffer that is no agent: a file is Emacs's, and has none."
 
 ;;;; Reading
 
-(cl-defstruct (ponteggio-istantanea
-               (:constructor ponteggio-istantanea--make)
+(cl-defstruct (ponteggio-snapshot
+               (:constructor ponteggio-snapshot--make)
                (:copier nil))
   "What a command may know of the garzoni and of the windows, as a value.
-TUTTI are those who work, each (ID NAME CANTIERE STATO), in the one order
-there is: by cantiere and then by name.  A terminal is there too, with no
-stato.  MOSTRATI are the ids of those a window shows, and SCELTO that of the
-one one is on, or nil.  `ponteggio-istantanea' makes it."
-  (tutti nil :read-only t)
-  (mostrati nil :read-only t)
-  (scelto nil :read-only t))
+ALL are those who work, each (ID NAME SPACE STATE), in the one order there is:
+by space and then by name.  A terminal is there too, with no state.  SELECTED
+is the id of the one one is on, or nil.  `ponteggio-snapshot' makes it."
+  (all nil :read-only t)
+  (selected nil :read-only t))
 
-(defun ponteggio-istantanea--before-p (one other)
+(defun ponteggio-snapshot--before-p (one other)
   "Say whether ONE of those who work comes before OTHER.
-By the name of the cantiere, as it is read, and by the cantiere, as two can
+By the name of the space, as it is read, and by the space, as two can
 have one name; and then by its own name."
-  (let ((key (pcase-lambda (`(,_ ,name ,cantiere ,_))
-               (list (ponteggio-space-name cantiere) (or cantiere "") name))))
+  (let ((key (pcase-lambda (`(,_ ,name ,space ,_))
+               (list (ponteggio-space-name space) (or space "") name))))
     (named-let before ((a (funcall key one)) (b (funcall key other)))
       (and a (or (string< (car a) (car b))
                  (and (equal (car a) (car b)) (before (cdr a) (cdr b))))))))
 
-(cl-defun ponteggio-istantanea (&key tutti mostrati scelto)
-  "The istantanea of TUTTI, MOSTRATI and SCELTO, given in any order."
-  (ponteggio-istantanea--make :tutti (seq-sort #'ponteggio-istantanea--before-p tutti)
-                              :mostrati mostrati
-                              :scelto scelto))
+(cl-defun ponteggio-snapshot (&key all selected)
+  "The snapshot of ALL, given in any order, and SELECTED."
+  (ponteggio-snapshot--make :all (seq-sort #'ponteggio-snapshot--before-p all)
+                            :selected selected))
 
-(defun ponteggio-istantanea-read ()
-  "Read the garzoni, and the windows of the selected frame, into an istantanea.
-This is where the windows and the buffers are read, and only here."
+(defun ponteggio-snapshot-read ()
+  "Read the garzoni, and which one is on, into a snapshot."
   (let ((id (lambda (buffer) (and (buffer-local-value 'ponteggio-buffer-what buffer)
                                   (buffer-local-value 'ponteggio-garzone-id buffer)))))
-    (ponteggio-istantanea
-     :tutti (seq-keep (lambda (buffer)
+    (ponteggio-snapshot
+     :all (seq-keep (lambda (buffer)
                         (and (funcall id buffer)
                              (list (funcall id buffer)
                                    (buffer-name buffer)
                                    (ponteggio-space-of buffer)
                                    (buffer-local-value 'ponteggio-buffer-state buffer))))
                       (buffer-list))
-     :mostrati (seq-keep (lambda (window) (funcall id (window-buffer window)))
-                         (window-list nil 'no-minibuffer))
-     :scelto (funcall id (window-buffer (selected-window))))))
+     :selected (funcall id (window-buffer (selected-window))))))
 
-(defun ponteggio-istantanea-garzoni (istantanea)
-  "The garzoni of ISTANTANEA, in its order: those with a stato.
+(defun ponteggio-snapshot-garzoni (snapshot)
+  "The garzoni of SNAPSHOT, in its order: those with a state.
 A terminal has none, and is not one."
-  (seq-filter (pcase-lambda (`(,_ ,_ ,_ ,stato)) stato) (ponteggio-istantanea-tutti istantanea)))
+  (seq-filter (pcase-lambda (`(,_ ,_ ,_ ,state)) state) (ponteggio-snapshot-all snapshot)))
 
-(defun ponteggio-istantanea-attese (istantanea)
-  "The ids of the garzoni of ISTANTANEA that wait for you.
+(defun ponteggio-snapshot-waiting (snapshot)
+  "The ids of the garzoni of SNAPSHOT that wait for you.
 In the one order, from the one after the one one is on, and around: so that
 going to the first, again and again, goes to them all."
-  (let* ((tutti (ponteggio-istantanea-tutti istantanea))
-         (at (seq-position (seq-map #'car tutti) (ponteggio-istantanea-scelto istantanea)))
-         (around (if at (append (seq-drop tutti (1+ at)) (seq-take tutti (1+ at))) tutti)))
-    (seq-keep (pcase-lambda (`(,id ,_ ,_ ,stato)) (and (eq (car stato) 'waiting) id)) around)))
+  (let* ((all (ponteggio-snapshot-all snapshot))
+         (at (seq-position (seq-map #'car all) (ponteggio-snapshot-selected snapshot)))
+         (around (if at (append (seq-drop all (1+ at)) (seq-take all (1+ at))) all)))
+    (seq-keep (pcase-lambda (`(,id ,_ ,_ ,state)) (and (eq (car state) 'waiting) id)) around)))
 
-(defun ponteggio-istantanea-riga (istantanea)
-  "How many garzoni of ISTANTANEA wait for you, as in \"! 2\"; empty if none does.
+(defun ponteggio-snapshot-line (snapshot)
+  "How many garzoni of SNAPSHOT wait for you, as in \"! 2\"; empty if none does.
 It is as short with twenty garzoni as with one, since what shares the line with
-it, as the tabs, needs the room.  How each is, the elenco says."
-  (pcase (length (ponteggio-istantanea-attese istantanea))
+it, as the tabs, needs the room.  How each is, the list says."
+  (pcase (length (ponteggio-snapshot-waiting snapshot))
     (0 "")
     (count (propertize (format "! %d" count) 'face 'ponteggio-waiting))))
 
-(defun ponteggio-istantanea-elenco (istantanea)
-  "The voci of the elenco of ISTANTANEA, as `tabulated-list-entries' wants them.
-One for each garzone, in the one order, each with its id: its cantiere, its
-name, its stato in words, and what it asks, if it waits.  A voce is a line,
+(defun ponteggio-snapshot-entries (snapshot)
+  "The rows of the list of SNAPSHOT, as `tabulated-list-entries' wants them.
+One for each garzone, in the one order, each with its id: its space, its
+name, its state in words, and what it asks, if it waits.  A row is a line,
 whatever is asked."
-  (seq-map (pcase-lambda (`(,id ,name ,cantiere ,stato))
+  (seq-map (pcase-lambda (`(,id ,name ,space ,state))
              (list id
-                   (vector (ponteggio-brief (ponteggio-space-name cantiere))
+                   (vector (ponteggio-brief (ponteggio-space-name space))
                            (ponteggio-brief name)
-                           (pcase stato
+                           (pcase state
                              (`(working) "* lavora")
                              (`(waiting ,_) (propertize "! aspetta" 'face 'ponteggio-waiting))
                              (`(gone) "~ uscito")
                              (_ "fermo"))
-                           (pcase stato
+                           (pcase state
                              (`(waiting ,(and tool (pred stringp))) (ponteggio-brief tool))
                              (_ "")))))
-           (ponteggio-istantanea-garzoni istantanea)))
+           (ponteggio-snapshot-garzoni snapshot)))
 
 ;;;; Commands
 ;;
@@ -305,64 +299,67 @@ buffers of Ponteggio at once, as with (category . ponteggio)."
   (pop-to-buffer buffer '((display-buffer-reuse-window display-buffer-same-window)
                           (category . ponteggio))))
 
-(defun ponteggio--names-table (names)
-  "A completion table of NAMES, names of buffers, which keeps them in their order.
-The order is the answer, so it is not sorted; and an agent is in a buffer, for
-whoever acts on what is completed."
-  (lambda (string predicate action)
-    (if (eq action 'metadata)
-        '(metadata (category . buffer)
-                   (display-sort-function . identity)
-                   (cycle-sort-function . identity))
-      (complete-with-action action names string predicate))))
+(defun ponteggio-show--proposed ()
+  "The agent C-x b would propose if there were only agents, or nil.
+The one seen last of those that no window shows, or else of the others."
+  (let ((others (seq-filter (lambda (buffer)
+                              (and (buffer-local-value 'ponteggio-buffer-what buffer)
+                                   (not (eq buffer (window-buffer)))))
+                            (buffer-list (selected-frame)))))
+    (or (seq-find (lambda (buffer) (not (get-buffer-window buffer 'visible))) others)
+        (car others))))
+
+(defun ponteggio-show--read ()
+  "Ask for an agent as Emacs asks for a buffer, and give its name.
+With `read-buffer', so that how one completes the name of a buffer, and in which
+order, is what one has chosen for C-x b."
+  (read-buffer "Agent: " (ponteggio-show--proposed) t
+               ;; A candidate is a name, or a name with its buffer.
+               (lambda (candidate)
+                 (when-let* ((buffer (get-buffer (if (consp candidate) (car candidate) candidate))))
+                   (and (buffer-local-value 'ponteggio-buffer-what buffer) t)))))
 
 ;;;###autoload
-(defun ponteggio-show (name)
-  "Go to the garzone, or the terminal, named NAME, as `ponteggio-go' does.
-Interactively it asks which: the ones no window shows come first."
+(defun ponteggio-show (buffer)
+  "Go to the agent in BUFFER, a buffer or its name, as `ponteggio-go' does.
+Interactively it asks which, as \\[switch-to-buffer] does, of the agents alone."
   (interactive
-   (let* ((istantanea (ponteggio-istantanea-read))
-          (tutti (ponteggio-istantanea-tutti istantanea))
-          (shown-p (lambda (one) (member (car one) (ponteggio-istantanea-mostrati istantanea))))
-          (names (seq-map #'cadr (append (seq-remove shown-p tutti) (seq-filter shown-p tutti)))))
-     (unless names
-       (user-error "No agent: C-c p g opens one"))
-     (list (completing-read (format-prompt "Agent" (car names))
-                            (ponteggio--names-table names)
-                            nil t nil nil (car names)))))
-  (ponteggio-go (or (get-buffer name) (user-error "No agent is named %s" name))))
+   (list (progn (unless (ponteggio-snapshot-all (ponteggio-snapshot-read))
+                  (user-error "No agent: C-c p g opens one"))
+                (ponteggio-show--read))))
+  (ponteggio-go (or (get-buffer buffer) (user-error "No agent is named %s" buffer))))
 
 ;;;###autoload
 (defun ponteggio-next ()
   "Go to the next agent that waits for you, in any space, and say so if none does.
 One goes to it as `ponteggio-go' does."
   (interactive)
-  (let ((istantanea (ponteggio-istantanea-read)))
-    (pcase (ponteggio-istantanea-attese istantanea)
+  (let ((snapshot (ponteggio-snapshot-read)))
+    (pcase (ponteggio-snapshot-waiting snapshot)
       ('nil (message "Nobody waits for you"))
       ;; The only one that waits is the one one is on: nothing would move, so it is said.
-      ((and `(,id) (guard (equal id (ponteggio-istantanea-scelto istantanea))))
+      ((and `(,id) (guard (equal id (ponteggio-snapshot-selected snapshot))))
        (message "Only this one waits for you"))
       (`(,id . ,_) (ponteggio-go (ponteggio-garzone-of-id id))))))
 
-;;;; The elenco
+;;;; The list
 ;;
-;; It is a buffer, `*Ponteggio*', and says what the istantanea does.  While a window shows it,
-;; it hears two things: that a stato changes, and that the buffers do, which Emacs says when one
+;; It is a buffer, `*Ponteggio*', and says what the snapshot does.  While a window shows it,
+;; it hears two things: that a state changes, and that the buffers do, which Emacs says when one
 ;; is opened, closed or renamed.  It hears them from when it is opened to when it is closed:
 ;; without it, nothing of Ponteggio listens to the buffers.
 
-(defvar-local ponteggio-elenco--written nil
-  "The voci the elenco has: if they are the same, nothing is written.")
+(defvar-local ponteggio-list--written nil
+  "The rows the list has: if they are the same, nothing is written.")
 
-(defun ponteggio-elenco--place (point)
-  "Where POINT is in the elenco: the id of its garzone, its line, its column."
+(defun ponteggio-list--place (point)
+  "Where POINT is in the list: the id of its garzone, its line, its column."
   (save-excursion
     (goto-char point)
     (list (tabulated-list-get-id) (line-number-at-pos) (current-column))))
 
-(defun ponteggio-elenco--line (line)
-  "The beginning of LINE of the elenco, or of its last voce if it is shorter."
+(defun ponteggio-list--line (line)
+  "The beginning of LINE of the list, or of its last row if it is shorter."
   (save-excursion
     (goto-char (point-min))
     (forward-line (1- line))
@@ -370,8 +367,8 @@ One goes to it as `ponteggio-go' does."
       (forward-line -1))
     (point)))
 
-(defun ponteggio-elenco--find (place)
-  "The point that is at PLACE, as `ponteggio-elenco--place' gave it.
+(defun ponteggio-list--find (place)
+  "The point that is at PLACE, as `ponteggio-list--place' gave it.
 On its garzone, wherever it is now; if it is closed, on the line where it was."
   (pcase-let ((`(,id ,line ,column) place))
     (save-excursion
@@ -380,80 +377,80 @@ On its garzone, wherever it is now; if it is closed, on the line where it was."
                             (cond ((equal (tabulated-list-get-id at) id) at)
                                   ((< at (point-max))
                                    (next (save-excursion (goto-char at) (forward-line) (point)))))))
-                     (ponteggio-elenco--line line)))
+                     (ponteggio-list--line line)))
       (move-to-column column)
       (point))))
 
-(defun ponteggio-elenco--write (voci)
-  "Write VOCI in the elenco one is on; each window stays on its garzone."
-  (let ((here (ponteggio-elenco--place (point)))
+(defun ponteggio-list--write (rows)
+  "Write ROWS in the list one is on; each window stays on its garzone."
+  (let ((here (ponteggio-list--place (point)))
         (there (seq-map (lambda (window)
                           (list window
-                                (ponteggio-elenco--place (window-point window))
+                                (ponteggio-list--place (window-point window))
                                 (line-number-at-pos (window-start window))))
                         (get-buffer-window-list nil nil t))))
-    (setq-local ponteggio-elenco--written voci)
+    (setq-local ponteggio-list--written rows)
     ;; A copy: sorted by a column, the list is changed in place.
-    (setq-local tabulated-list-entries (copy-sequence voci))
+    (setq-local tabulated-list-entries (copy-sequence rows))
     (tabulated-list-print)
-    (goto-char (ponteggio-elenco--find here))
+    (goto-char (ponteggio-list--find here))
     (seq-do (pcase-lambda (`(,window ,place ,top))
-              (set-window-start window (ponteggio-elenco--line top) t)
-              (set-window-point window (ponteggio-elenco--find place)))
+              (set-window-start window (ponteggio-list--line top) t)
+              (set-window-point window (ponteggio-list--find place)))
             there)))
 
-(defun ponteggio-elenco--revert (&rest _)
-  "Read the garzoni again into the elenco one is on."
-  (ponteggio-elenco--write (ponteggio-istantanea-elenco (ponteggio-istantanea-read))))
+(defun ponteggio-list--revert (&rest _)
+  "Read the garzoni again into the list one is on."
+  (ponteggio-list--write (ponteggio-snapshot-entries (ponteggio-snapshot-read))))
 
-(defun ponteggio-elenco-follow (&rest _)
-  "Write the elenco again, if a window shows it and it is not as it says.
+(defun ponteggio-list-follow (&rest _)
+  "Write the list again, if a window shows it and it is not as it says.
 For `ponteggio-state-functions' and `buffer-list-update-hook'."
-  (when-let* ((elenco (get-buffer "*Ponteggio*"))
-              ((eq (buffer-local-value 'major-mode elenco) 'ponteggio-elenco-mode))
-              ((get-buffer-window elenco t)))
-    (let ((voci (ponteggio-istantanea-elenco (ponteggio-istantanea-read))))
-      (unless (equal voci (buffer-local-value 'ponteggio-elenco--written elenco))
-        (with-current-buffer elenco (ponteggio-elenco--write voci))))))
+  (when-let* ((list (get-buffer "*Ponteggio*"))
+              ((eq (buffer-local-value 'major-mode list) 'ponteggio-list-mode))
+              ((get-buffer-window list t)))
+    (let ((rows (ponteggio-snapshot-entries (ponteggio-snapshot-read))))
+      (unless (equal rows (buffer-local-value 'ponteggio-list--written list))
+        (with-current-buffer list (ponteggio-list--write rows))))))
 
-(defun ponteggio-elenco--deaf ()
-  "Hear nothing more: the elenco is closed."
-  (remove-hook 'ponteggio-state-functions #'ponteggio-elenco-follow)
-  (remove-hook 'buffer-list-update-hook #'ponteggio-elenco-follow))
+(defun ponteggio-list--deaf ()
+  "Hear nothing more: the list is closed."
+  (remove-hook 'ponteggio-state-functions #'ponteggio-list-follow)
+  (remove-hook 'buffer-list-update-hook #'ponteggio-list-follow))
 
-(defun ponteggio-elenco-go ()
-  "Go to the garzone of the voce one is on, as `ponteggio-go' does."
+(defun ponteggio-list-go ()
+  "Go to the garzone of the row one is on, as `ponteggio-go' does."
   (interactive)
   (ponteggio-go (or (ponteggio-garzone-of-id (or (tabulated-list-get-id)
                                                  (user-error "No garzone on this line")))
                     (user-error "It is closed: g reads the garzoni again"))))
 
-(defvar-keymap ponteggio-elenco-mode-map
-  :doc "The keys of the elenco: RET goes to a garzone, g reads them again, q closes."
-  "RET" #'ponteggio-elenco-go)
+(defvar-keymap ponteggio-list-mode-map
+  :doc "The keys of the list: RET goes to a garzone, g reads them again, q closes."
+  "RET" #'ponteggio-list-go)
 
-(define-derived-mode ponteggio-elenco-mode tabulated-list-mode "Ponteggio"
+(define-derived-mode ponteggio-list-mode tabulated-list-mode "Ponteggio"
   "The garzoni, one for each line: where they work, how they are, what they ask.
-\\<ponteggio-elenco-mode-map>\\[ponteggio-elenco-go] goes to one, \\[revert-buffer] reads them again,
+\\<ponteggio-list-mode-map>\\[ponteggio-list-go] goes to one, \\[revert-buffer] reads them again,
 \\[quit-window] closes."
   (setq-local tabulated-list-format
               [("Cantiere" 12 t) ("Garzone" 28 t) ("Stato" 11 t) ("Chiede" 0 nil)])
   (setq-local tabulated-list-padding 1)
-  (setq-local revert-buffer-function #'ponteggio-elenco--revert)
+  (setq-local revert-buffer-function #'ponteggio-list--revert)
   (tabulated-list-init-header)
-  (add-hook 'ponteggio-state-functions #'ponteggio-elenco-follow)
-  (add-hook 'buffer-list-update-hook #'ponteggio-elenco-follow)
-  (add-hook 'kill-buffer-hook #'ponteggio-elenco--deaf nil t))
+  (add-hook 'ponteggio-state-functions #'ponteggio-list-follow)
+  (add-hook 'buffer-list-update-hook #'ponteggio-list-follow)
+  (add-hook 'kill-buffer-hook #'ponteggio-list--deaf nil t))
 
 ;;;###autoload
-(defun ponteggio-elenco ()
-  "Show the elenco of the garzoni, `*Ponteggio*', where Emacs shows a buffer."
+(defun ponteggio-list ()
+  "Show the list of the garzoni, `*Ponteggio*', where Emacs shows a buffer."
   (interactive)
   (let ((buffer (get-buffer-create "*Ponteggio*")))
     (with-current-buffer buffer
       ;; Already there, it keeps how it is sorted, and the garzone one was on.
-      (unless (derived-mode-p 'ponteggio-elenco-mode)
-        (ponteggio-elenco-mode))
+      (unless (derived-mode-p 'ponteggio-list-mode)
+        (ponteggio-list-mode))
       (revert-buffer))
     (pop-to-buffer buffer)))
 
@@ -461,9 +458,9 @@ For `ponteggio-state-functions' and `buffer-list-update-hook'."
   :doc "The commands of Ponteggio, to bind to a prefix."
   "n" #'ponteggio-next
   "s" #'ponteggio-show
-  "e" #'ponteggio-elenco)
+  "e" #'ponteggio-list)
 
-(defconst ponteggio--line '(:eval (ponteggio-istantanea-riga (ponteggio-istantanea-read)))
+(defconst ponteggio--line '(:eval (ponteggio-snapshot-line (ponteggio-snapshot-read)))
   "What `ponteggio-mode' adds to the mode line.")
 
 (defvar-keymap ponteggio-mode-map
