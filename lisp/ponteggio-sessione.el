@@ -484,11 +484,9 @@ session."
 AGENT is a name of `ponteggio-agents', and `ponteggio-garzone-agent' when it is
 not said.  FIRST, if given, is said to the agent as soon as the session has
 begun, as one would write it, and in the mode MODE, if given."
-  (let* ((directory (expand-file-name directory))
-         (agent (or agent ponteggio-garzone-agent))
-         (name (format "%s: %s" agent (file-name-nondirectory (directory-file-name directory))))
-         (what (ponteggio-garzone-new agent directory (ponteggio-channel-text nil))))
-    (ponteggio-sessione-open name what first mode)))
+  (let ((what (ponteggio-garzone-new (or agent ponteggio-garzone-agent) directory
+                                     (ponteggio-channel-text nil))))
+    (ponteggio-sessione-open (ponteggio-garzone-name what) what first mode)))
 
 ;;;###autoload
 (defun ponteggio-sessione (directory &optional agent)

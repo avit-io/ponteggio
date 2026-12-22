@@ -218,8 +218,8 @@ web  ~/src/web/
   detto, la richiesta intera, gli aiutanti, gli obiettivi, la modalità. Dice
   solo ciò che c'è.
 
-Si apre dove sei: sul garzone che hai davanti, o sul cantiere del tuo
-progetto. Finché si vede, segue ciò che succede: uno stato che cambia, un
+Si apre dove sei: sul garzone che hai davanti, o sul cantiere in cui è ciò
+che guardi; se sono due, uno nell'altro, quello più interno. Finché si vede, segue ciò che succede: uno stato che cambia, un
 garzone aperto, chiuso, rinominato o rilanciato. Il cursore resta sul
 garzone su cui era, e ciò che hai chiuso resta chiuso.
 
@@ -459,9 +459,9 @@ sezione: una legge nominata qui è un test, o [[file:passi.org][passi]] dice che
 | =line-counts-who-waits=         | la riga conta quanti nell'elenco aspettano                                         |
 | =next-goes-to-all-who-wait=     | andare al prossimo, ancora e ancora, passa da tutti                                |
 | =list-has-each-garzone-once=    | una voce per garzone, e nessun terminale                                           |
-| =list-keeps-a-space-together=   | i garzoni di un cantiere stanno vicini                                             |
+| =list-keeps-a-space-together=   | una sezione per cantiere, coi suoi, anche se due hanno lo stesso nome              |
 | =list-order-is-its-own=         | l'ordine non dipende da che cosa guardi                                            |
-| =list-only-who-waits-asks=      | «Chiede» è vuoto per chi non aspetta                                               |
+| =list-only-who-waits-asks=      | una richiesta si legge solo di chi aspetta                                         |
 | =list-row-is-a-line=            | una voce è una riga, qualunque cosa sia chiesta                                    |
 | =list-row-says-who-it-is=       | nome, agente e canale di una riga sono quelli del garzone, comunque l'hai chiamato |
 | =list-section-counts-who-waits= | ogni titolo conta chi aspetta lì, e insieme fanno la riga                          |
@@ -469,13 +469,13 @@ sezione: una legge nominata qui è un test, o [[file:passi.org][passi]] dice che
 
 ** Il buffer dell'elenco
 
-| Legge                              | Che cosa dice                                                                       |
-|------------------------------------+-------------------------------------------------------------------------------------|
-| =list-shows-the-snapshot=          | dopo qualunque sequenza di gesti, mostra ciò che l'istantanea dice                  |
-| =list-ret-makes-no-buffer=         | =RET= va a un garzone o lo rifiuta, e non crea mai un buffer                        |
-| =list-keeps-the-garzone-one-is-on= | aggiornarsi non sposta il cursore su un altro garzone                               |
-| =list-keeps-what-is-closed=        | aggiornarsi non apre e non chiude niente                                            |
-| =list-opens-where-one-is=          | =C-c p e= mette il cursore sul garzone che hai davanti, o sul cantiere del progetto |
+| Legge                              | Che cosa dice                                                                     |
+|------------------------------------+-----------------------------------------------------------------------------------|
+| =list-shows-the-snapshot=          | dopo qualunque sequenza di gesti, mostra ciò che l'istantanea dice                |
+| =list-ret-makes-no-buffer=         | =RET= va a un garzone o lo rifiuta, e non crea mai un buffer                      |
+| =list-keeps-the-garzone-one-is-on= | aggiornarsi non sposta il cursore su un altro garzone                             |
+| =list-keeps-what-is-closed=        | aggiornarsi non apre e non chiude niente                                          |
+| =list-opens-where-one-is=          | =C-c p e= mette il cursore sul garzone che hai davanti, o sul cantiere in cui sei |
 
 ** Agire dall'elenco
 
@@ -556,8 +556,6 @@ chiude o cambia nome; senza elenco Ponteggio non ascolta i buffer.
 
 - *Le finestre non hanno memoria*, perché in Emacs non ce l'hanno: dopo
   =C-x 1= le altre si rifanno a mano. Un tab ricorda le sue.
-- *Due cantieri con la stessa ultima cartella* si leggono uguali
-  nell'elenco, anche se restano due.
 - *Nel terminale la risposta a un permesso si vede tardi*: resta =!= finché
   lo strumento non ha finito.
 - *Più righe mandate a un agente nel terminale* sono più messaggi.

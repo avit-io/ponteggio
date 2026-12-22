@@ -30,6 +30,7 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'outline)
 (require 'seq)
 (require 'subr-x)
 (require 'sinopia-sum)
@@ -100,6 +101,12 @@ known, and is not of the one that runs now.")
 A value: `ponteggio-garzone-open' and `ponteggio-sessione-open' open it."
   (ponteggio-what-garzone (ponteggio-garzone-new-token) agent
                           (file-name-as-directory (expand-file-name directory)) channel))
+
+(defun ponteggio-garzone-name (what)
+  "The name Ponteggio gives the buffer of the garzone WHAT, as it opens it.
+You can change it, as that of every buffer."
+  (pcase-let ((`(garzone ,_ ,agent ,space ,_) what))
+    (format "%s: %s" agent (file-name-nondirectory (directory-file-name space)))))
 
 (defun ponteggio-garzone-id (buffer)
   "The id of the garzone in BUFFER, or nil if none is there."
@@ -265,32 +272,80 @@ going to the first, again and again, goes to them all."
     (seq-keep (pcase-lambda (`((garzone ,id . ,_) ,_ ,state)) (and (eq (car state) 'waiting) id))
               around)))
 
+(defun ponteggio-snapshot--count (garzoni)
+  "How many of GARZONI, as a snapshot has them, wait for you: \"! 2\", or nothing."
+  (pcase (seq-count (pcase-lambda (`(,_ ,_ ,state)) (eq (car state) 'waiting)) garzoni)
+    (0 "")
+    (count (propertize (format "! %d" count) 'face 'ponteggio-waiting))))
+
 (defun ponteggio-snapshot-line (snapshot)
   "How many garzoni of SNAPSHOT wait for you, as in \"! 2\"; empty if none does.
 It is as short with twenty garzoni as with one, since what shares the line with
 it, as the tabs, needs the room.  How each is, the list says."
-  (pcase (length (ponteggio-snapshot-waiting snapshot))
-    (0 "")
-    (count (propertize (format "! %d" count) 'face 'ponteggio-waiting))))
+  (ponteggio-snapshot--count (ponteggio-snapshot-all snapshot)))
 
-(defun ponteggio-snapshot-entries (snapshot)
-  "The rows of the list of SNAPSHOT, as `tabulated-list-entries' wants them.
-One for each garzone, in the one order, each with its id: its space, its
-name, its state in words, and what it asks, if it waits.  A row is a line,
-whatever is asked."
-  (seq-map (pcase-lambda (`((garzone ,id ,_ ,space ,_) ,name ,state))
-             (list id
-                   (vector (ponteggio-brief (ponteggio-space-name space))
-                           (ponteggio-brief name)
-                           (pcase state
-                             (`(working) "* lavora")
-                             (`(waiting ,_) (propertize "! aspetta" 'face 'ponteggio-waiting))
-                             (`(gone) "~ uscito")
-                             (_ "fermo"))
-                           (pcase state
-                             (`(waiting ,(and tool (pred stringp))) (ponteggio-brief tool))
-                             (_ "")))))
-           (ponteggio-snapshot-garzoni snapshot)))
+(defun ponteggio-snapshot--name (what name)
+  "NAME, of the buffer of the garzone WHAT, as its row says it.
+In the name that Ponteggio gave it there is its space, which the title of the
+section has said: it is left out.  A name you gave is as you gave it."
+  (pcase-let* ((`(garzone ,_ ,agent . ,_) what)
+               (given (ponteggio-garzone-name what)))
+    ;; <2> is what Emacs adds, when the name is taken.
+    (if (string-match-p (concat "\\`" (regexp-quote given) "\\(<[0-9]+>\\)?\\'") name)
+        (concat (symbol-name agent) (substring name (length given)))
+      name)))
+
+(defun ponteggio-snapshot--row (garzone)
+  "The row of GARZONE, as a snapshot has it, as `tabulated-list-entries' has them.
+Its id, and then its name, its agent, its channel, its state in words, and what
+it asks, if it waits.  A row is a line, whatever is asked."
+  (pcase-let ((`(,(and what `(garzone ,id ,agent ,_ ,channel)) ,name ,state) garzone))
+    (list id
+          (vector (ponteggio-brief (ponteggio-snapshot--name what name))
+                  (symbol-name agent)
+                  (pcase-exhaustive channel
+                    (`(terminal) "terminale")
+                    (`(text ,_) "testo"))
+                  (pcase state
+                    (`(working) "* lavora")
+                    (`(waiting ,_) (propertize "! aspetta" 'face 'ponteggio-waiting))
+                    (`(gone) "~ uscito")
+                    (_ "fermo"))
+                  (pcase state
+                    (`(waiting ,(and tool (pred stringp))) (ponteggio-brief tool))
+                    (_ ""))))))
+
+(defun ponteggio-snapshot-sections (snapshot)
+  "What the list says of SNAPSHOT: a section for each space, (SPACE TITLE ROWS).
+In the one order.  TITLE is the name of the space, where it is, and how many
+wait there; ROWS are its garzoni, as `ponteggio-snapshot--row' says them."
+  (seq-map (pcase-lambda (`(,space . ,garzoni))
+             (list space
+                   (string-join
+                    (seq-remove #'string-empty-p
+                                (list (propertize (ponteggio-brief (ponteggio-space-name space))
+                                                  'face 'bold)
+                                      (propertize (ponteggio-brief (abbreviate-file-name space))
+                                                  'face 'shadow)
+                                      (ponteggio-snapshot--count garzoni)))
+                    "  ")
+                   (seq-map #'ponteggio-snapshot--row garzoni)))
+           (seq-group-by (pcase-lambda (`((garzone ,_ ,_ ,space ,_) . ,_)) space)
+                         (ponteggio-snapshot-garzoni snapshot))))
+
+(defun ponteggio-snapshot-here (snapshot directory)
+  "Where in the list of SNAPSHOT one is, being in DIRECTORY; nil if nowhere.
+The id of the garzone one is on, or the space that has DIRECTORY: of two, one in
+the other, the inner one."
+  (let* ((garzoni (seq-map #'car (ponteggio-snapshot-garzoni snapshot)))
+         (selected (ponteggio-snapshot-selected snapshot))
+         (directory (file-name-as-directory (expand-file-name directory))))
+    (if (seq-some (pcase-lambda (`(garzone ,id . ,_)) (equal id selected)) garzoni)
+        selected
+      (car (seq-sort-by #'length #'>
+                        (seq-filter (lambda (space) (string-prefix-p space directory))
+                                    (seq-map (pcase-lambda (`(garzone ,_ ,_ ,space ,_)) space)
+                                             garzoni)))))))
 
 ;;;; Commands
 ;;
@@ -350,19 +405,29 @@ One goes to it as `ponteggio-go' does."
 
 ;;;; The list
 ;;
-;; It is a buffer, `*Ponteggio*', and says what the snapshot does.  While a window shows it,
-;; it hears two things: that a state changes, and that the buffers do, which Emacs says when one
-;; is opened, closed or renamed.  It hears them from when it is opened to when it is closed:
-;; without it, nothing of Ponteggio listens to the buffers.
+;; It is a buffer, `*Ponteggio*', and says what the snapshot does: a section for each space,
+;; which TAB closes and opens.  What it says is all in `ponteggio-snapshot-sections', a value;
+;; here it is written, and what one did to it is kept: where one is, and what one closed.
+;;
+;; While a window shows it, it hears two things: that a state changes, and that the buffers do,
+;; which Emacs says when one is opened, closed or renamed.  It hears them from when it is opened
+;; to when it is closed: without it, nothing of Ponteggio listens to the buffers.
 
 (defvar-local ponteggio-list--written nil
-  "The rows the list has: if they are the same, nothing is written.")
+  "The sections the list has: if they are the same, nothing is written.")
+
+(defun ponteggio-list--at (&optional point)
+  "What POINT, or the point, of the list is on: the id of a garzone, or a space.
+A space on the title of its section; nil after the last line."
+  (save-excursion
+    (when point (goto-char point))
+    (or (tabulated-list-get-id) (get-text-property (pos-bol) 'ponteggio-space))))
 
 (defun ponteggio-list--place (point)
-  "Where POINT is in the list: the id of its garzone, its line, its column."
+  "Where POINT is in the list: what it is on, its line, its column."
   (save-excursion
     (goto-char point)
-    (list (tabulated-list-get-id) (line-number-at-pos) (current-column))))
+    (list (ponteggio-list--at) (line-number-at-pos) (current-column))))
 
 (defun ponteggio-list--line (line)
   "The beginning of LINE of the list, or of its last row if it is shorter."
@@ -373,32 +438,54 @@ One goes to it as `ponteggio-go' does."
       (forward-line -1))
     (point)))
 
+(defun ponteggio-list--of (what)
+  "The beginning of the line of WHAT, the id of a garzone or a space, or nil."
+  (and what
+       (save-excursion
+         (goto-char (point-min))
+         (named-let next ()
+           (cond ((equal (ponteggio-list--at) what) (point))
+                 ((not (eobp)) (forward-line) (next)))))))
+
 (defun ponteggio-list--find (place)
   "The point that is at PLACE, as `ponteggio-list--place' gave it.
-On its garzone, wherever it is now; if it is closed, on the line where it was."
-  (pcase-let ((`(,id ,line ,column) place))
+On its garzone, wherever it is now; if it is closed, on the line where it was.
+In a section that is closed one sees only the title, and is there."
+  (pcase-let ((`(,what ,line ,column) place))
     (save-excursion
-      (goto-char (or (and id
-                          (named-let next ((at (point-min)))
-                            (cond ((equal (tabulated-list-get-id at) id) at)
-                                  ((< at (point-max))
-                                   (next (save-excursion (goto-char at) (forward-line) (point)))))))
-                     (ponteggio-list--line line)))
-      (move-to-column column)
+      (goto-char (or (ponteggio-list--of what) (ponteggio-list--line line)))
+      (if (invisible-p (point))
+          (outline-back-to-heading t)
+        (move-to-column column))
       (point))))
 
-(defun ponteggio-list--write (rows)
-  "Write ROWS in the list one is on; each window stays on its garzone."
-  (let ((here (ponteggio-list--place (point)))
+(defun ponteggio-list--closed ()
+  "The spaces whose section is closed in the list one is on."
+  (seq-filter (lambda (space)
+                (when-let* ((title (ponteggio-list--of space)))
+                  (save-excursion (goto-char title) (invisible-p (pos-eol)))))
+              (seq-map #'car ponteggio-list--written)))
+
+(defun ponteggio-list--write (sections)
+  "Write SECTIONS in the list one is on; each window stays where it is.
+What was closed is closed still."
+  (let ((closed (ponteggio-list--closed))
+        (here (ponteggio-list--place (point)))
         (there (seq-map (lambda (window)
                           (list window
                                 (ponteggio-list--place (window-point window))
                                 (line-number-at-pos (window-start window))))
                         (get-buffer-window-list nil nil t))))
-    (setq-local ponteggio-list--written rows)
-    ;; A copy: sorted by a column, the list is changed in place.
-    (setq-local tabulated-list-entries (copy-sequence rows))
+    (setq-local ponteggio-list--written sections)
+    (setq-local tabulated-list-groups
+                (seq-map (pcase-lambda (`(,space ,title ,rows))
+                           (cons (propertize title 'ponteggio-space space) rows))
+                         sections))
     (tabulated-list-print)
+    (seq-do (lambda (space)
+              (when-let* ((title (ponteggio-list--of space)))
+                (save-excursion (goto-char title) (outline-hide-subtree))))
+            closed)
     (goto-char (ponteggio-list--find here))
     (seq-do (pcase-lambda (`(,window ,place ,top))
               (set-window-start window (ponteggio-list--line top) t)
@@ -407,7 +494,7 @@ On its garzone, wherever it is now; if it is closed, on the line where it was."
 
 (defun ponteggio-list--revert (&rest _)
   "Read the garzoni again into the list one is on."
-  (ponteggio-list--write (ponteggio-snapshot-entries (ponteggio-snapshot-read))))
+  (ponteggio-list--write (ponteggio-snapshot-sections (ponteggio-snapshot-read))))
 
 (defun ponteggio-list-follow (&rest _)
   "Write the list again, if a window shows it and it is not as it says.
@@ -415,9 +502,9 @@ For `ponteggio-state-functions' and `buffer-list-update-hook'."
   (when-let* ((list (get-buffer "*Ponteggio*"))
               ((eq (buffer-local-value 'major-mode list) 'ponteggio-list-mode))
               ((get-buffer-window list t)))
-    (let ((rows (ponteggio-snapshot-entries (ponteggio-snapshot-read))))
-      (unless (equal rows (buffer-local-value 'ponteggio-list--written list))
-        (with-current-buffer list (ponteggio-list--write rows))))))
+    (let ((sections (ponteggio-snapshot-sections (ponteggio-snapshot-read))))
+      (unless (equal sections (buffer-local-value 'ponteggio-list--written list))
+        (with-current-buffer list (ponteggio-list--write sections))))))
 
 (defun ponteggio-list--deaf ()
   "Hear nothing more: the list is closed."
@@ -425,24 +512,43 @@ For `ponteggio-state-functions' and `buffer-list-update-hook'."
   (remove-hook 'buffer-list-update-hook #'ponteggio-list-follow))
 
 (defun ponteggio-list-go ()
-  "Go to the garzone of the row one is on, as `ponteggio-go' does."
+  "Go to the garzone of the row one is on, as `ponteggio-go' does.
+On the title of a space, open its directory, as `find-file' does."
   (interactive)
-  (ponteggio-go (or (ponteggio-garzone-of-id (or (tabulated-list-get-id)
-                                                 (user-error "No garzone on this line")))
-                    (user-error "It is closed: g reads the garzoni again"))))
+  (if-let* ((space (get-text-property (pos-bol) 'ponteggio-space)))
+      (find-file space)
+    (ponteggio-go (or (ponteggio-garzone-of-id (or (tabulated-list-get-id)
+                                                   (user-error "No garzone on this line")))
+                      (user-error "It is closed: g reads the garzoni again")))))
+
+(defun ponteggio-list-toggle ()
+  "Close the section of the space one is in, or open it again.
+One is on its title, or on one of its garzoni."
+  (interactive)
+  (unless (ponteggio-list--at)
+    (user-error "Nothing to close on this line"))
+  (outline-back-to-heading t)
+  (outline-toggle-children))
 
 (defvar-keymap ponteggio-list-mode-map
-  :doc "The keys of the list: RET goes to a garzone, g reads them again, q closes."
-  "RET" #'ponteggio-list-go)
+  :doc "The keys of the list: RET goes to a garzone, or to the directory of a space;
+TAB closes a section, or opens it; g reads them again, q closes the list."
+  "RET" #'ponteggio-list-go
+  "TAB" #'ponteggio-list-toggle)
 
 (define-derived-mode ponteggio-list-mode tabulated-list-mode "Ponteggio"
-  "The garzoni, one for each line: where they work, how they are, what they ask.
-\\<ponteggio-list-mode-map>\\[ponteggio-list-go] goes to one, \\[revert-buffer] reads them again,
-\\[quit-window] closes."
+  "The garzoni, by the space they work in: how they are, and what they ask.
+\\<ponteggio-list-mode-map>\\[ponteggio-list-go] goes to one, \\[ponteggio-list-toggle] closes a space or opens it,
+\\[revert-buffer] reads them again, \\[quit-window] closes the list."
   (setq-local tabulated-list-format
-              [("Cantiere" 12 t) ("Garzone" 28 t) ("Stato" 11 t) ("Chiede" 0 nil)])
+              [("Garzone" 22 nil) ("Agente" 10 nil) ("Canale" 10 nil) ("Stato" 10 nil)
+               ("In breve" 0 nil)])
   (setq-local tabulated-list-padding 1)
   (setq-local revert-buffer-function #'ponteggio-list--revert)
+  ;; A title is what does not begin with the padding of a row.
+  (setq-local outline-regexp "[^ \n]")
+  (setq-local outline-level (lambda () 1))
+  (outline-minor-mode 1)
   (tabulated-list-init-header)
   (add-hook 'ponteggio-state-functions #'ponteggio-list-follow)
   (add-hook 'buffer-list-update-hook #'ponteggio-list-follow)
@@ -450,15 +556,21 @@ For `ponteggio-state-functions' and `buffer-list-update-hook'."
 
 ;;;###autoload
 (defun ponteggio-list ()
-  "Show the list of the garzoni, `*Ponteggio*', where Emacs shows a buffer."
+  "Show the list of the garzoni, `*Ponteggio*', where Emacs shows a buffer.
+One is there on the garzone one was on, or on the space one was in; if it is of
+no space, where one was in the list the last time."
   (interactive)
-  (let ((buffer (get-buffer-create "*Ponteggio*")))
+  (let ((here (ponteggio-snapshot-here (ponteggio-snapshot-read) default-directory))
+        (buffer (get-buffer-create "*Ponteggio*")))
     (with-current-buffer buffer
-      ;; Already there, it keeps how it is sorted, and the garzone one was on.
+      ;; Already there, it keeps what is closed, and where one was.
       (unless (derived-mode-p 'ponteggio-list-mode)
         (ponteggio-list-mode))
       (revert-buffer))
-    (pop-to-buffer buffer)))
+    (unless (eq buffer (window-buffer))
+      (pop-to-buffer buffer)
+      (when here
+        (goto-char (ponteggio-list--find (list here 1 0)))))))
 
 (defvar-keymap ponteggio-command-map
   :doc "The commands of Ponteggio, to bind to a prefix."

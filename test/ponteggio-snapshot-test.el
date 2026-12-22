@@ -28,13 +28,16 @@
 
 (defun ponteggio-snapshot-test--gen ()
   "A generator of what a snapshot is made of: (ALL SELECTED).
-The names say nothing of the order: they are given from the end."
+The names say nothing of the order: they are given from the end.  Some are those
+Ponteggio gives, some are made to be taken for one, and some are one's own."
   (sinopia-gen-map
    (pcase-lambda (`(,all ,n))
      (let* ((all (seq-map-indexed
-                    (pcase-lambda (`(,agent ,space ,channel ,state) k)
+                    (pcase-lambda (`(,agent ,space ,channel ,state ,name) k)
                       (list (ponteggio-what-garzone (format "id-%d" k) agent space channel)
-                            (format "g%d" (% (* 7 (+ k 3)) 101))
+                            (concat (string-replace
+                                     "GIVEN" (format "%s: %s" agent (ponteggio-space-name space)) name)
+                                    (format "<%d>" (% (* 7 (+ k 3)) 101)))
                             state))
                     all))
             (ids (seq-map #'cadar all)))
@@ -46,7 +49,8 @@ The names say nothing of the order: they are given from the end."
             (list (sinopia-gen-element '(claude qwen))
                   (sinopia-gen-element ponteggio-snapshot-test--spaces)
                   (sinopia-gen-element '((terminal) (text nil) (text "s-1")))
-                  (sinopia-gen-element ponteggio-snapshot-test--states))))
+                  (sinopia-gen-element ponteggio-snapshot-test--states)
+                  (sinopia-gen-element '("GIVEN" "GIVEN" "GIVEN2" "my GIVEN" "g" "claude: api")))))
           (sinopia-gen-nat)))))
 
 (defun ponteggio-snapshot-test--of (parts)
@@ -63,15 +67,24 @@ The names say nothing of the order: they are given from the end."
   "The law NAME, which says DOC: HOLDS of the parts of any snapshot and of its list."
   (sinopia-law name doc (list (ponteggio-snapshot-test--gen))
                (lambda (parts)
-                 (funcall holds parts (ponteggio-snapshot-entries
+                 (funcall holds parts (ponteggio-snapshot-sections
                                        (ponteggio-snapshot-test--of parts))))))
 
+(defun ponteggio-snapshot-test--rows (sections)
+  "The rows of SECTIONS, one after the other, as one reads them."
+  (seq-mapcat (lambda (section) (nth 2 section)) sections))
+
 (defun ponteggio-snapshot-test--part (parts id part)
-  "Of the garzone ID in PARTS, its PART: `name', `space' or `state'."
-  (seq-some (pcase-lambda (`((garzone ,its ,_ ,space ,_) ,name ,state))
+  "Of the garzone ID in PARTS, its PART: `name', `space', `state'..."
+  (seq-some (pcase-lambda (`((garzone ,its ,agent ,space ,channel) ,name ,state))
               (and (equal its id)
-                   (pcase-exhaustive part ('name name) ('space space) ('state state))))
+                   (pcase-exhaustive part
+                     ('name name) ('space space) ('state state) ('agent agent) ('channel channel))))
             (car parts)))
+
+(defun ponteggio-snapshot-test--count (text)
+  "How many wait, as TEXT, a title or the line, says at its end."
+  (if (string-match "! \\([0-9]+\\)\\'" text) (string-to-number (match-string 1 text)) 0))
 
 (defconst ponteggio-snapshot-test-laws
   (list
@@ -79,7 +92,8 @@ The names say nothing of the order: they are given from the end."
     'line-counts-who-waits
     "The line counts how many of the list wait, and says nothing if none does."
     (lambda (parts list)
-      (let ((count (seq-count (pcase-lambda (`(,_ ,row)) (equal (aref row 2) "! aspetta")) list)))
+      (let ((count (seq-count (pcase-lambda (`(,_ ,row)) (equal (aref row 3) "! aspetta"))
+                              (ponteggio-snapshot-test--rows list))))
         (equal (ponteggio-snapshot-line (ponteggio-snapshot-test--of parts))
                (if (zerop count) "" (format "! %d" count))))))
    (ponteggio-snapshot-test--law
@@ -99,30 +113,70 @@ The names say nothing of the order: they are given from the end."
                  (equal (funcall next (car (last visited))) (car visited)))))))
    (ponteggio-snapshot-test--law
     'list-has-each-garzone-once
-    "A row for each garzone, with its name, and none for a terminal."
+    "A row for each garzone, and none for a terminal."
     (lambda (parts list)
       (let ((garzoni (seq-filter (lambda (one) (nth 2 one)) (car parts))))
-        (and (equal (seq-sort #'string< (seq-map #'car list))
-                    (seq-sort #'string< (seq-map #'cadar garzoni)))
-             (seq-every-p (pcase-lambda (`(,id ,row))
-                            (equal (aref row 1) (ponteggio-snapshot-test--part parts id 'name)))
-                          list)))))
+        (equal (seq-sort #'string< (seq-map #'car (ponteggio-snapshot-test--rows list)))
+               (seq-sort #'string< (seq-map #'cadar garzoni))))))
+   (ponteggio-snapshot-test--law
+    'list-row-says-who-it-is
+    "The name of a row is the garzone's, its agent and its channel too, whatever its name is.
+Of a name that Ponteggio gave, and only of that, the space is left out: its title has it."
+    (lambda (parts list)
+      (seq-every-p
+       (pcase-lambda (`(,id ,row))
+         (let* ((name (ponteggio-snapshot-test--part parts id 'name))
+                (agent (symbol-name (ponteggio-snapshot-test--part parts id 'agent)))
+                (space (ponteggio-space-name (ponteggio-snapshot-test--part parts id 'space)))
+                (given (rx-to-string `(seq bos ,agent ": " ,space (? "<" (+ digit) ">") eos) t)))
+           (and (equal (aref row 0)
+                       (if (string-match-p given name)
+                           (concat agent (substring name (+ (length agent) 2 (length space))))
+                         name))
+                (equal (aref row 1) agent)
+                (equal (aref row 2) (pcase-exhaustive (ponteggio-snapshot-test--part parts id 'channel)
+                                      ('(terminal) "terminale")
+                                      (`(text ,_) "testo"))))))
+       (ponteggio-snapshot-test--rows list))))
+   (ponteggio-snapshot-test--law
+    'list-section-counts-who-waits
+    "Each title says how many wait there, and together they are the line.
+It says the space too, by its name and where it is, on a line."
+    (lambda (parts list)
+      (and (equal (seq-reduce #'+ (seq-map (lambda (section)
+                                             (ponteggio-snapshot-test--count (nth 1 section)))
+                                           list)
+                              0)
+                  (ponteggio-snapshot-test--count
+                   (ponteggio-snapshot-line (ponteggio-snapshot-test--of parts))))
+           (seq-every-p
+            (pcase-lambda (`(,space ,title ,rows))
+              (let ((count (seq-count (pcase-lambda (`(,_ ,row)) (equal (aref row 3) "! aspetta")) rows)))
+                (equal title (concat (ponteggio-space-name space) "  " space
+                                     (if (zerop count) "" (format "  ! %d" count))))))
+            list))))
    (ponteggio-snapshot-test--law
     'list-keeps-a-space-together
-    "The garzoni of a space are one after the other, also if another has the same name."
+    "A section for each space that has a garzone, with its own, also if another has its name."
     (lambda (parts list)
-      (let ((runs (ponteggio-snapshot-test--runs
-                   (seq-map (lambda (one) (ponteggio-snapshot-test--part parts (car one) 'space)) list))))
-        (equal (length runs) (length (seq-uniq runs))))))
+      (and (equal (seq-uniq (seq-map #'car list)) (seq-map #'car list))
+           (seq-every-p (pcase-lambda (`(,space ,_ ,rows))
+                          (and rows
+                               (seq-every-p (lambda (row)
+                                              (equal (ponteggio-snapshot-test--part parts (car row) 'space)
+                                                     space))
+                                            rows)))
+                        list))))
    (ponteggio-snapshot-test--law
     'list-order-is-its-own
     "The order is of the names, space and then garzone, whatever one looks at or saw last."
     (lambda (parts list)
-      (let ((names (seq-map (pcase-lambda (`(,id ,row))
-                              (list (aref row 0) (ponteggio-snapshot-test--part parts id 'space)
-                                    (aref row 1)))
-                            list)))
-        (and (equal (ponteggio-snapshot-entries
+      (let ((names (seq-map (pcase-lambda (`(,id ,_))
+                              (let ((space (ponteggio-snapshot-test--part parts id 'space)))
+                                (list (ponteggio-space-name space) space
+                                      (ponteggio-snapshot-test--part parts id 'name))))
+                            (ponteggio-snapshot-test--rows list))))
+        (and (equal (ponteggio-snapshot-sections
                      (ponteggio-snapshot-test--of (list (reverse (car parts)) nil)))
                     list)
              (equal (seq-sort (lambda (a b)
@@ -135,11 +189,11 @@ The names say nothing of the order: they are given from the end."
                     names)))))
    (ponteggio-snapshot-test--law
     'list-only-who-waits-asks
-    "Under Chiede there is something only for who waits."
+    "What is asked is said only of who waits."
     (lambda (_parts list)
       (seq-every-p (pcase-lambda (`(,_ ,row))
-                     (or (equal (aref row 2) "! aspetta") (equal (aref row 3) "")))
-                   list)))
+                     (or (equal (aref row 3) "! aspetta") (equal (aref row 4) "")))
+                   (ponteggio-snapshot-test--rows list))))
    (ponteggio-snapshot-test--law
     'list-row-is-a-line
     "A row is one line, whatever is asked, and what is asked is read in it."
@@ -148,9 +202,9 @@ The names say nothing of the order: they are given from the end."
                      (and (not (seq-some (lambda (cell) (string-search "\n" cell)) row))
                           (pcase (ponteggio-snapshot-test--part parts id 'state)
                             (`(waiting ,(and tool (pred stringp)))
-                             (string-prefix-p (aref row 3) (string-trim-left tool)))
+                             (string-prefix-p (aref row 4) (string-trim-left tool)))
                             (_ t))))
-                   list))))
+                   (ponteggio-snapshot-test--rows list)))))
   "The laws of the line and of the list, on values.")
 
 (seq-do #'sinopia-law-ert ponteggio-snapshot-test-laws)
@@ -171,6 +225,13 @@ The names say nothing of the order: they are given from the end."
            (cons 'more-lines (lambda (parts)
                                (seq-some (lambda (one) (string-search "\n" (or (cadr one) "")))
                                          (funcall states parts))))
+           (cons 'a-given-name (lambda (parts)
+                                 (seq-some (pcase-lambda (`((garzone ,_ ,agent ,space ,_) ,name ,state))
+                                             (and state
+                                                  (string-prefix-p
+                                                   (format "%s: %s<" agent (ponteggio-space-name space))
+                                                   name)))
+                                           (car parts))))
            (cons 'a-terminal (lambda (parts) (and (memq nil (funcall states parts)) t)))
            (cons 'one-name (lambda (parts)
                              (and (member "/w/api/" (funcall spaces parts))
@@ -196,16 +257,30 @@ The names say nothing of the order: they are given from the end."
        (kill-buffer "*Ponteggio*")))))
 
 (defun ponteggio-snapshot-test--read ()
-  "What `*Ponteggio*' says, read from its text: for each line the id and the row."
+  "What `*Ponteggio*' says, read from its text, as the sections of a snapshot."
   (with-current-buffer "*Ponteggio*"
     (save-excursion
-      (goto-char (point-min))
-      (named-let next ((lines nil))
-        (if (eobp)
-            (reverse lines)
-          (let ((line (list (tabulated-list-get-id) (tabulated-list-get-entry))))
-            (forward-line)
-            (next (cons line lines))))))))
+      (goto-char (point-max))
+      (named-let next ((sections nil) (rows nil))
+        (if (bobp)
+            sections
+          (forward-line -1)
+          (pcase (get-text-property (point) 'ponteggio-space)
+            ('nil (next sections (cons (list (tabulated-list-get-id) (tabulated-list-get-entry)) rows)))
+            (space (next (cons (list space (buffer-substring-no-properties (point) (pos-eol)) rows)
+                               sections)
+                         nil))))))))
+
+(defun ponteggio-snapshot-test--closed ()
+  "The spaces whose section is closed in `*Ponteggio*'."
+  (with-current-buffer "*Ponteggio*"
+    (seq-filter (lambda (space)
+                  (save-excursion
+                    (goto-char (point-min))
+                    (goto-char (prop-match-beginning
+                                (text-property-search-forward 'ponteggio-space space t)))
+                    (invisible-p (pos-eol))))
+                (seq-map #'car (ponteggio-snapshot-test--read)))))
 
 (defun ponteggio-snapshot-test--on (id)
   "Put the point of the window of the list on the garzone ID."
@@ -215,9 +290,10 @@ The names say nothing of the order: they are given from the end."
       (forward-line))))
 
 (defun ponteggio-snapshot-test--at ()
-  "The garzone the point of the window of the list is on."
+  "The garzone the point of the window of the list is on, or the space, on its title."
   (with-current-buffer "*Ponteggio*"
-    (tabulated-list-get-id (window-point (get-buffer-window "*Ponteggio*")))))
+    (let ((point (window-point (get-buffer-window "*Ponteggio*"))))
+      (or (tabulated-list-get-id point) (get-text-property point 'ponteggio-space)))))
 
 (defconst ponteggio-snapshot-test-buffer-laws
   (list
@@ -232,7 +308,7 @@ The names say nothing of the order: they are given from the end."
            (or (null steps)
                (let ((ids (ponteggio-garzone-test--step ids (car steps))))
                  (and (equal (ponteggio-snapshot-test--read)
-                             (ponteggio-snapshot-entries (ponteggio-snapshot-read)))
+                             (ponteggio-snapshot-sections (ponteggio-snapshot-read)))
                       (next (cdr steps) ids)))))))))
    (sinopia-law
     'list-ret-makes-no-buffer
@@ -256,7 +332,63 @@ The names say nothing of the order: they are given from the end."
                                  (user-error nil)))))
                   (and (eq went (ponteggio-garzone-test--get id))
                        (null (seq-difference (buffer-list) buffers)))))
-              (ponteggio-snapshot-test--read))))))))
+              (ponteggio-snapshot-test--rows (ponteggio-snapshot-test--read)))))))))
+   (sinopia-law
+    'list-keeps-what-is-closed
+    "Writing the list again opens no section, and closes none."
+    (list (ponteggio-garzone-test--gen-steps) (ponteggio-garzone-test--gen-steps)
+          (sinopia-gen-element '(("/w/api/") ("/w/web/") ("/w/api/" "/w/web/") nil)))
+    (lambda (before after close)
+      (ponteggio-snapshot-test--with-list
+       (lambda ()
+         (let* ((ids (seq-reduce #'ponteggio-garzone-test--step before nil))
+                (there (lambda (spaces) (seq-intersection spaces (seq-map #'car (ponteggio-snapshot-test--read)))))
+                (closed (funcall there close)))
+           (with-current-buffer "*Ponteggio*"
+             (seq-do (lambda (space)
+                       (goto-char (point-min))
+                       (goto-char (prop-match-beginning
+                                   (text-property-search-forward 'ponteggio-space space t)))
+                       (call-interactively (key-binding (kbd "TAB"))))
+                     closed))
+           (named-let next ((steps after) (ids ids) (closed closed))
+             (and (equal (ponteggio-snapshot-test--closed)
+                         (seq-filter (lambda (space) (member space closed))
+                                     (seq-map #'car (ponteggio-snapshot-test--read))))
+                  (or (null steps)
+                      (let ((ids (ponteggio-garzone-test--step ids (car steps))))
+                        ;; One that goes away and comes back is a new one.
+                        (next (cdr steps) ids (funcall there closed)))))))))))
+   (sinopia-law
+    'list-opens-where-one-is
+    "Opened, the list has the point on the garzone one is on, or on the space one is in.
+The space is the one that has the directory of the buffer, and of two the inner one."
+    (list (ponteggio-garzone-test--gen-steps) (sinopia-gen-nat)
+          (sinopia-gen-element '(garzone "/w/api/" "/w/api/src/" "/w/web/x/y/" "/w/apiary/" "/"))
+          ;; One space in another, or not.
+          (sinopia-gen-element '(nil ((open 0 testo "/w/api/src/")))))
+    (lambda (steps n from inner)
+      (ponteggio-snapshot-test--with-list
+       (lambda ()
+         (let* ((ids (seq-reduce #'ponteggio-garzone-test--step (append steps inner) nil))
+                (open (seq-filter #'ponteggio-garzone-test--get ids))
+                (id (and (eq from 'garzone) open (nth (% n (length open)) open)))
+                (spaces (seq-map #'car (ponteggio-snapshot-test--read)))
+                (there (cond (id id)
+                             ((stringp from)
+                              (seq-some (lambda (space) (car (member space spaces)))
+                                        (alist-get from '(("/w/api/" "/w/api/")
+                                                          ("/w/api/src/" "/w/api/src/" "/w/api/")
+                                                          ("/w/web/x/y/" "/w/web/"))
+                                                   nil nil #'equal))))))
+           (quit-windows-on "*Ponteggio*")
+           (delete-other-windows)
+           (if id
+               (switch-to-buffer (ponteggio-garzone-test--get id))
+             (switch-to-buffer "*scratch*"))
+           (let ((default-directory (if (stringp from) from default-directory)))
+             (ponteggio-list))
+           (or (null there) (equal (ponteggio-snapshot-test--at) there)))))))
    (sinopia-law
     'list-keeps-the-garzone-one-is-on
     "Writing the list again leaves the point on its garzone, in the selected window or not."
@@ -266,7 +398,7 @@ The names say nothing of the order: they are given from the end."
       (ponteggio-snapshot-test--with-list
        (lambda ()
          (let ((ids (seq-reduce #'ponteggio-garzone-test--step before nil)))
-           (pcase (ponteggio-snapshot-test--read)
+           (pcase (ponteggio-snapshot-test--rows (ponteggio-snapshot-test--read))
              ('nil t)
              (rows
               (let ((id (car (nth (% n (length rows)) rows))))
