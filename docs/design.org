@@ -210,7 +210,7 @@ segno. Quando uno comincia ad aspettare, Emacs lo dice nell'echo area.
 
 ** L'elenco
 
-=C-c p e= apre =*Ponteggio*=. Come lo stato di un repository in Magit, è il
+=C-c p l= apre =*Ponteggio*=. Come lo stato di un repository in Magit, è il
 posto da cui lavori: vedi tutto, e agisci su ciò che hai sotto il cursore.
 
 #+begin_example
@@ -264,10 +264,10 @@ sotto il cursore:
 
 - *Rispondere vuole un gesto in più.* =r= mostra la domanda intera in un
   buffer suo: che cosa chiede, la modifica come diff, il resto di ciò che lo
-  strumento riceve. Lì =y=, =a= e =n= rispondono, come nel buffer del garzone,
-  e =q= la lascia com'è. Nell'elenco =n= va alla riga dopo: se volesse dire no,
-  negheresti un permesso muovendoti. La risposta va a quella domanda, o a
-  nessuna.
+  strumento riceve. Lì =y= è sì, =!= sempre, =n= no, e =q= la lascia com'è:
+  sono i tasti con cui Emacs chiede, e stanno solo lì. Nell'elenco e nel
+  buffer di un garzone =n= va avanti: se volesse dire no, negheresti un
+  permesso muovendoti. La risposta va a quella domanda, o a nessuna.
 - *Un gesto fa ciò che fa nel buffer del garzone*, né più né meno: è lo
   stesso comando, detto da qui.
 - *Ciò che un canale non sa fare, da qui non si fa.* Nel terminale i
@@ -279,10 +279,13 @@ sotto il cursore:
 ** I comandi
 
 | =C-c p g= | un garzone nel canale terminale          | =C-c p n= | al prossimo che ti aspetta          |
-| =C-c p S= | un garzone nel canale testo              | =C-c p s= | a un garzone, per nome              |
-| =C-c p G= | rilancia quello uscito                   | =C-c p e= | l'elenco                            |
-| =C-c p t= | il terminale del progetto                | =C-c p l= | la riga, o la regione, al terminale |
+| =C-c p S= | un garzone nel canale testo              | =C-c p b= | a un garzone, per nome              |
+| =C-c p G= | rilancia quello uscito                   | =C-c p l= | l'elenco                            |
+| =C-c p t= | il terminale del progetto                | =C-c p s= | la riga, o la regione, al terminale |
 | =C-c p w= | gli stessi, su un worktree: =w g=, =w S= |           |                                     |
+
+Tre tasti vogliono dire una cosa sola, dovunque ci sono: =s= dire una riga, =r=
+rispondere, ~=~ guardare che cosa è cambiato.
 
 Che garzone si apre lo dice il comando, e non un menu. Su un worktree è lo
 stesso comando con =w= davanti, come =C-x 4= apre in un'altra finestra e
@@ -293,7 +296,7 @@ accetta ciò che è proposto.
 
 Andare a un garzone è il gesto di =C-x b=: dove si vede già, o nella
 finestra in cui sei. Vale anche per un garzone appena aperto. Anche
-=C-c p s= chiede come =C-x b=, fra i soli garzoni e terminali: propone
+=C-c p b= chiede come =C-x b=, fra i soli garzoni e terminali: propone
 l'ultimo che hai visto e che ora non si vede, e l'ordine e il
 completamento sono quelli che hai scelto tu per i buffer. Ciò che è
 accessorio (l'elenco, ciò che gli scrivi, le modifiche) va dove Emacs
@@ -330,10 +333,11 @@ Rilanciarlo apre una conversazione nuova.
 lettura. Il buffer è gli eventi mostrati uno dopo l'altro: si cerca e ci
 si muove come in ogni altro, e i tasti sono comandi.
 
-| =RET=       | scrivergli, in un buffer a parte | =m= | la sua modalità              |
-| =s=         | dirgli una riga                  | =o= | un obiettivo                 |
-| =y= =a= =n= | sì, sempre, no a un permesso     | =d= | le modifiche del turno, diff |
-| =C-c C-c=   | ferma il turno                   |     |                              |
+| =RET=     | scrivergli, in un buffer a parte | =m= | la sua modalità              |
+| =s=       | dirgli una riga                  | =+= | un obiettivo in più          |
+| =r=       | rispondere a ciò che chiede      | ~=~ | le modifiche del turno, diff |
+| =n= =p=   | alla cosa detta dopo, e prima    |     |                              |
+| =C-c C-c= | ferma il turno                   |     |                              |
 
 Un turno alla volta; se chiede più cose insieme, rispondi alla prima.
 Rilanciarlo riprende la conversazione, nello stesso
@@ -530,7 +534,7 @@ sezione: una legge nominata qui è un test, o [[file:passi.org][passi]] dice che
 | =list-ret-makes-no-buffer=         | =RET= va a un garzone o lo rifiuta, e non crea mai un buffer                      |
 | =list-keeps-the-garzone-one-is-on= | aggiornarsi non sposta il cursore su un altro garzone                             |
 | =list-keeps-what-is-closed=        | aggiornarsi non apre e non chiude niente                                          |
-| =list-opens-where-one-is=          | =C-c p e= mette il cursore sul garzone che hai davanti, o sul cantiere in cui sei |
+| =list-opens-where-one-is=          | =C-c p l= mette il cursore sul garzone che hai davanti, o sul cantiere in cui sei |
 
 ** Agire dall'elenco
 
@@ -541,14 +545,24 @@ sezione: una legge nominata qui è un test, o [[file:passi.org][passi]] dice che
 | =act-answers-what-was-read=       | la risposta va alla domanda che hai letto, o a nessuna                        |
 | =act-only-what-the-channel-can=   | ciò che un canale non sa fare non cambia niente                               |
 
+** I tasti
+
+| Legge                         | Che cosa dice                                                     |
+|-------------------------------+-------------------------------------------------------------------|
+| =keys-say-look-answer-agree=  | =s=, =r= e ~=~ sono una cosa sola ciascuno, dovunque ci sono      |
+| =keys-answer-only-a-question= | nessun tasto dà o nega un permesso fuori dalla domanda            |
+| =keys-are-of-emacs=           | dove Emacs ha un tasto per quel gesto, è quello                   |
+| =keys-follow-a-click=         | un clic sul nome fa ciò che fa =RET=, e altrove sposta il cursore |
+
 ** Il canale testo
 
-| Legge                                      | Che cosa dice                                                      |
-|--------------------------------------------+--------------------------------------------------------------------|
-| =ponteggio-sessione-shows-every-event=     | ogni evento si mostra come testo, qualunque cosa sia venuta prima  |
-| =ponteggio-sessione-a-reply-is-its-pieces= | una risposta a pezzi si legge come intera                          |
-| =ponteggio-sessione-brief-is-a-line=       | il riassunto di un testo è una riga                                |
-| =ponteggio-sessione-goals-are-yours=       | sono quanti ne dai, e mai più raggiunti di quanti l'agente ne dice |
+| Legge                                      | Che cosa dice                                                                          |
+|--------------------------------------------+----------------------------------------------------------------------------------------|
+| =ponteggio-sessione-shows-every-event=     | ogni evento si mostra come testo, qualunque cosa sia venuta prima                      |
+| =ponteggio-sessione-a-reply-is-its-pieces= | una risposta a pezzi si legge come intera                                              |
+| =ponteggio-sessione-brief-is-a-line=       | il riassunto di un testo è una riga                                                    |
+| =said-is-where-n-stops=                    | =n= si ferma a ogni cosa che hai detto, in ordine, e a nient'altro; =p= torna indietro |
+| =ponteggio-sessione-goals-are-yours=       | sono quanti ne dai, e mai più raggiunti di quanti l'agente ne dice                     |
 
 ** Il worktree
 
@@ -575,7 +589,7 @@ sezione: una legge nominata qui è un test, o [[file:passi.org][passi]] dice che
 |-------------------------------+---------------------------------------------------------------------|
 | =emacs-is-emacs-for-a-file=   | aprire un file è come senza Ponteggio: finestre, modi, hook, tasti  |
 | =emacs-windows-are-yours=     | andare a un garzone non cambia altra finestra che quella in cui sei |
-| =show-proposes-as-emacs-does= | fra i garzoni, =C-c p s= propone ciò che proporrebbe =C-x b=        |
+| =show-proposes-as-emacs-does= | fra i garzoni, =C-c p b= propone ciò che proporrebbe =C-x b=        |
 
 ** Che cosa una legge non prova
 

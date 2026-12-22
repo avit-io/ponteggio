@@ -110,7 +110,7 @@ Con =ponteggio-mode= la riga in basso dice quanti garzoni ti aspettano:
 ! 2
 #+end_example
 
-Se non ti aspetta nessuno non dice niente. L'elenco, =C-c p e=, dice
+Se non ti aspetta nessuno non dice niente. L'elenco, =C-c p l=, dice
 come stanno tutti (capitolo 5, «Il colpo d'occhio»).
 
 La riga è testo: Ponteggio la scrive dove i modi minori mettono ciò che

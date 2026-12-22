@@ -42,7 +42,7 @@ conviene una cartella solo sua: un /worktree/ di git, una seconda copia dei
 file dello stesso repository.
 
 1. =C-c p w g= nel terminale, =C-c p w S= in testo: gli stessi due tasti, con =w=
-   davanti. Sull'elenco (=C-c p e=) =w g= e =w S=.
+   davanti. Sull'elenco (=C-c p l=) =w g= e =w S=.
 2. =RET= accetta il cantiere, che è già proposto.
 3. Emacs chiede il nome del lavoro, e propone =claude-1=: scrivi =pdf=, e il
    garzone parte.
@@ -81,8 +81,8 @@ non ci mette mano.
 La riga dice quanti garzoni ti aspettano, in qualunque cantiere: =! 2=.
 
 | =C-c p n= | va al prossimo garzone che ti aspetta, in qualunque cantiere |
-| =C-c p s= | va a un garzone; chiede come =C-x b=                         |
-| =C-c p e= | l'elenco dei garzoni, con che cosa chiede chi ti aspetta      |
+| =C-c p b= | va a un garzone; chiede come =C-x b=                         |
+| =C-c p l= | l'elenco dei garzoni, con che cosa chiede chi ti aspetta     |
 
 Ci va come a qualunque buffer, dove sei.
 

@@ -8,8 +8,9 @@
 ;; checks, the same effect, and the list stays where it is.
 ;;
 ;; r answers what it asks, s says a line to it, G starts it again, k closes it, + opens another
-;; in the space, and w is the prefix of who opens one on a worktree of its own.  An answer is not a key of the list, where n is the next line: r shows the whole
-;; question, with the patch if it is to change a file, and there y, a and n are what they are in a garzone's.
+;; in the space, and w is the prefix of who opens one on a worktree of its own.  An answer is a key
+;; of neither the list nor a garzone's buffer, where one reads and n is what comes next: r shows
+;; the whole question, with the patch if it is to change a file, and there y, ! and n answer it.
 ;; What a channel does not do, is not done: in a terminal the agent asks by itself, and r goes there.
 
 ;;; Code:
@@ -82,7 +83,9 @@ Only if it is asked still, by the same run of the garzone."
   (ponteggio-question--answer t))
 
 (defun ponteggio-question-always ()
-  "Give the leave that is asked here, for always, as long as the agent keeps it."
+  "Give the leave that is asked here, for always.
+How long always is, and for what, is the agent's: Claude Code keeps it for the
+session."
   (interactive nil ponteggio-question-mode)
   (ponteggio-question--answer 'always))
 
@@ -99,10 +102,10 @@ Only if it is asked still, by the same run of the garzone."
     (kill-buffer)))
 
 (defvar-keymap ponteggio-question-mode-map
-  :doc "The keys of a question: y, a and n answer it, as in the buffer of a garzone;
-q leaves it as it is."
+  :doc "The keys of a question, those with which Emacs asks: y is yes, ! is yes and
+not to be asked again, n is no; q leaves it as it is."
   "y" #'ponteggio-question-yes
-  "a" #'ponteggio-question-always
+  "!" #'ponteggio-question-always
   "n" #'ponteggio-question-no
   "q" #'ponteggio-question-leave)
 
@@ -124,7 +127,7 @@ q leaves it as it is."
       (setq-local header-line-format
                   (format "%s asks leave: y yes, %sn no, q leaves it"
                           (string-replace "%" "%%" (buffer-name buffer))
-                          (if (ponteggio-sessione-option request 'always) "a always, " "")))
+                          (if (ponteggio-sessione-option request 'always) "! always, " "")))
       (let ((inhibit-read-only t))
         (erase-buffer)
         (insert (ponteggio-question ask (ponteggio-folder-of buffer))))
@@ -133,11 +136,12 @@ q leaves it as it is."
 
 ;;;; The acts
 
-(defun ponteggio-list-answer ()
-  "Answer what the garzone at point asks: show all of it, and there y, a or n.
-In a terminal the agent asks by itself: go to it."
-  (interactive nil ponteggio-list-mode)
-  (let ((buffer (ponteggio-list-garzone)))
+(defun ponteggio-answer ()
+  "Answer what a garzone asks: show all of it, and there y, ! or n.
+It is the one at point in the list, or that of the buffer one is on.  In a
+terminal the agent asks by itself: go to it."
+  (interactive nil ponteggio-list-mode ponteggio-sessione-mode)
+  (let ((buffer (if (derived-mode-p 'ponteggio-list-mode) (ponteggio-list-garzone) (current-buffer))))
     (unless (eq (car (buffer-local-value 'ponteggio-buffer-state buffer)) 'waiting)
       (user-error "It asks nothing"))
     (if (ponteggio-text-p (buffer-local-value 'ponteggio-buffer-what buffer))
@@ -183,7 +187,8 @@ argument, it asks which."
              (or (ponteggio-list-space) (ponteggio-read-directory))
              agent)))
 
-(keymap-set ponteggio-list-mode-map "r" #'ponteggio-list-answer)
+(keymap-set ponteggio-list-mode-map "r" #'ponteggio-answer)
+(keymap-set ponteggio-sessione-mode-map "r" #'ponteggio-answer)
 (keymap-set ponteggio-list-mode-map "s" #'ponteggio-list-say)
 (keymap-set ponteggio-list-mode-map "G" #'ponteggio-list-again)
 (keymap-set ponteggio-list-mode-map "k" #'ponteggio-list-close)

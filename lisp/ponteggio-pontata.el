@@ -654,8 +654,10 @@ it was."
 
 (defun ponteggio-list--print (id cells &optional detail)
   "Write at point the row of the garzone ID: its CELLS, and under them its DETAIL.
-For `tabulated-list-printer'.  One is on the garzone on each of the lines."
-  (tabulated-list-print-entry id cells)
+For `tabulated-list-printer'.  One is on the garzone on each of the lines.
+A click follows the name, as in Dired; elsewhere it only puts point there."
+  (tabulated-list-print-entry
+   id (vconcat (list (propertize (aref cells 0) 'mouse-face 'highlight)) (seq-drop cells 1)))
   (let ((start (point)))
     (seq-do (pcase-lambda (`(,label . ,lines))
               (seq-do-indexed
@@ -670,7 +672,8 @@ For `tabulated-list-printer'.  One is on the garzone on each of the lines."
   "What the list has, for `tabulated-list-groups': what is closed is not in it."
   (seq-map (pcase-lambda (`(,space ,title ,rows))
              (let ((closed (member space ponteggio-list--closed)))
-               (cons (propertize (if closed (concat title " …") title) 'ponteggio-space space)
+               (cons (propertize (if closed (concat title " …") title)
+                                 'ponteggio-space space 'mouse-face 'highlight)
                      (and (not closed)
                           (seq-map (pcase-lambda (`(,id ,cells ,detail))
                                      (list id cells (and (member id ponteggio-list--opened) detail)))
@@ -740,6 +743,12 @@ On the title of a space, open its directory, as `find-file' does."
       (find-file space)
     (ponteggio-go (ponteggio-list-garzone))))
 
+(defun ponteggio-list-go-mouse (event)
+  "Go where the click EVENT is, as \\<ponteggio-list-mode-map>\\[ponteggio-list-go] does at point."
+  (interactive "e")
+  (mouse-set-point event)
+  (ponteggio-list-go))
+
 (defun ponteggio-list--without (what whats)
   "WHATS without WHAT if it is there, and with it if it is not."
   (if (member what whats) (remove what whats) (cons what whats)))
@@ -761,9 +770,13 @@ On the title of a space, close its section or open it."
 (defvar-keymap ponteggio-list-mode-map
   :doc "The keys of the list: RET goes to a garzone, or to the directory of a space;
 TAB opens the detail of a garzone, or closes it, and so the section of a space;
-g reads them again, q closes the list."
+g reads them again, q closes the list.  A click on a name is RET there."
   "RET" #'ponteggio-list-go
-  "TAB" #'ponteggio-list-toggle)
+  "TAB" #'ponteggio-list-toggle
+  "<mouse-2>" #'ponteggio-list-go-mouse
+  "<follow-link>" 'mouse-face
+  ;; It sorts a table, and here the garzoni are in the order of their spaces.
+  "S" #'undefined)
 
 (define-derived-mode ponteggio-list-mode tabulated-list-mode "Ponteggio"
   "The garzoni, by the space they work in: how they are, and what they do or ask.
@@ -802,8 +815,8 @@ no space, where one was in the list the last time."
 (defvar-keymap ponteggio-command-map
   :doc "The commands of Ponteggio, to bind to a prefix."
   "n" #'ponteggio-next
-  "s" #'ponteggio-show
-  "e" #'ponteggio-list)
+  "b" #'ponteggio-show
+  "l" #'ponteggio-list)
 
 (defun ponteggio--line ()
   "The line, and a space after it if it says something.

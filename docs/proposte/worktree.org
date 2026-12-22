@@ -11,7 +11,7 @@ anche tu.
 - Due che toccano lo stesso file si pestano i piedi.
 - =git diff= mescola tutto: non dice chi ha fatto che cosa.
 - Buttare il lavoro di uno senza toccare il tuo è difficile.
-- La revisione di oggi (=d=, nel canale testo) è ciò che l'agente racconta:
+- La revisione di oggi (~=~, nel canale testo) è ciò che l'agente racconta:
   ciò che cambia la shell non c'è, e nel terminale non c'è niente.
 
 * L'idea
@@ -89,7 +89,7 @@ se tu vai avanti le tue modifiche non si mescolano, se il garzone si riallinea
 a te il diff resta il suo, e un file che da te è già uguale non c'è. Il suo
 indice non si tocca.
 
-Nel canale testo ~=~ prende il posto di =d=. In un garzone senza worktree dice
+Nel canale testo ~=~ c'è già: sono le modifiche che l'agente racconta. In un garzone senza worktree dice
 che non ce n'è uno: un modo solo di rivedere.
 
 ** Portare: =a=
@@ -160,7 +160,7 @@ api  ~/src/api/
 1. /Fatto./ *Dove lavora, nel valore.* Il garzone ha il cantiere e, se c'è,
    il worktree.
 2. /Fatto./ *Aprire*: =w= come prefisso, =C-c p w=.
-3. *Guardare*: ~=~, al posto di =d=.
+3. *Guardare*: ~=~, dal disco, anche dall'elenco.
 4. *Portare*: =a=.
 5. *Pulire*: =D=.
 6. *Il worktree senza garzone* nell'elenco.

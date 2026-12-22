@@ -238,6 +238,32 @@ Lisp non ha caratteri da proteggere.
 Prende la misura una volta, dalla finestra scelta. Partito prima, in una
 finestra più larga di quella dove compare, terrebbe quella sbagliata.
 
+** I tasti, tutti insieme (2026-12-22)
+
+Erano nati uno alla volta: la stessa lettera faceva cose diverse, qualcuna
+veniva dall'italiano. Ora ognuno viene da Emacs, o vuol dire la stessa cosa
+dappertutto. Le decisioni di prima nominano i tasti di allora.
+
+| Tasto                       | Da dove viene                                           |
+|-----------------------------+---------------------------------------------------------|
+| =C-c p b=                   | =C-x b=, =C-x p b=, =C-x t b=                           |
+| =C-c p l=                   | /list/                                                  |
+| =C-c p s=                   | /send/: dire una riga, come =s= altrove                 |
+| =!= nella domanda           | «sì, e non chiedermelo più», come quando si sostituisce |
+| ~=~                         | in dired confronta                                      |
+| =+= nel buffer in testo     | aggiunge, come nell'elenco: qui un obiettivo            |
+| =n= =p= nel buffer in testo | avanti e indietro, come in un diff che si legge         |
+| il clic su un nome          | dired                                                   |
+
+- *Si risponde solo nella domanda.* Nel buffer in testo =n= negava un permesso:
+  in un buffer che si legge vuol dire avanti. Un tasto in più, =r=, e si vede
+  sempre che cosa si approva.
+- *Scartato: ripetere =n= dopo =C-c p n=*, come =M-g n=. In un terminale si
+  arriva per scrivere: la prima =n= di una risposta porterebbe dal garzone
+  dopo, invece di essere scritta.
+- *=S= nell'elenco non fa niente.* In una tabella di Emacs ordina; qui l'ordine
+  è quello dei cantieri.
+
 * Il canale testo
 
 ** Accanto al terminale, non al suo posto (2026-12-18)

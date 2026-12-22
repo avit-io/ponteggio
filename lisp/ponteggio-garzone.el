@@ -607,7 +607,7 @@ shows it, none does after."
 
 (keymap-set ponteggio-command-map "g" #'ponteggio-garzone)
 (keymap-set ponteggio-command-map "t" #'ponteggio-terminal)
-(keymap-set ponteggio-command-map "l" #'ponteggio-send)
+(keymap-set ponteggio-command-map "s" #'ponteggio-send)
 (keymap-set ponteggio-command-map "G" #'ponteggio-garzone-again)
 
 (provide 'ponteggio-garzone)

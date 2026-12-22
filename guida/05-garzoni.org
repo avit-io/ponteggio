@@ -17,7 +17,7 @@ Gli parli in uno di due /canali/:
   copia come ogni testo; i permessi, la revisione e gli obiettivi sono
   tasti di Emacs. È il [[file:06-testo.org][capitolo dopo]].
 
-È sempre un garzone: la riga, =C-c p n=, =C-c p s= e il rilancio valgono
+È sempre un garzone: la riga, =C-c p n=, =C-c p b= e il rilancio valgono
 per l'uno e per l'altro.
 
 | =C-c p g=     | apre un garzone nel canale terminale, in una cartella, dove sei  |
@@ -85,7 +85,7 @@ finito e chi ti aspetta.
 La riga dice quanti ti aspettano, col colore dell'attesa: =! 2=. Se non
 ti aspetta nessuno è vuota.
 
-=C-c p e= apre l'elenco, =*Ponteggio*=: una sezione per cantiere, coi suoi
+=C-c p l= apre l'elenco, =*Ponteggio*=: una sezione per cantiere, coi suoi
 garzoni, e che cosa chiede chi ti aspetta.
 
 #+begin_example
@@ -111,7 +111,7 @@ sezione, e il titolo dice lo stesso quanti ti aspettano lì.
 
 Da lì lavori, senza andare da nessuno:
 
-| =r=   | rispondi: mostra la domanda intera, con la modifica come diff, e lì =y= sì, =a= sempre, =n= no, =q= la lascia. Nel terminale ti porta da lui |
+| =r=   | rispondi: mostra la domanda intera, con la modifica come diff, e lì =y= sì, =!= sempre, =n= no, =q= la lascia. Nel terminale ti porta da lui |
 | =s=   | gli dici una riga                                                                                                                            |
 | =G=   | lo rilanci, se è uscito                                                                                                                      |
 | =k=   | lo chiudi, come =C-x k=                                                                                                                      |
@@ -121,7 +121,7 @@ Da lì lavori, senza andare da nessuno:
 A chi aspetta una risposta nel terminale non si scrive da qui: la riga
 finirebbe nella sua domanda.
 
-=RET= va al garzone, o alla cartella se sei sul titolo; =n= e =p= vanno alla
+=RET= va al garzone, o alla cartella se sei sul titolo, e così un clic sul nome; =n= e =p= vanno alla
 riga dopo e a quella prima, =g= rilegge, =q= chiude. Se si vede, si aggiorna
 da solo, e ciò che hai aperto o chiuso resta com'è. Né la riga
 né l'elenco aprono finestre o tab: la riga è testo, dove la tua
@@ -135,7 +135,7 @@ che compare dove Emacs mette i buffer.
 | =C-x k=         | chiude il buffer; se l'agente è vivo, Emacs chiede prima                                                                  |
 
 Chiudere la finestra (=C-x 0=, =C-x 1=) non chiude il garzone: lavora
-ancora, e se ti aspetta la riga lo dice. =C-c p s= o =C-x b= lo
+ancora, e se ti aspetta la riga lo dice. =C-c p b= o =C-x b= lo
 rimostrano.
 
 Per leggerlo a tutto schermo: =C-x t b=, il suo nome; =C-x t 0= per

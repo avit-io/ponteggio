@@ -40,7 +40,7 @@ schermo è tuo.
 Così le due cose non si pestano i piedi: niente di ciò che fai con le
 finestre può rompere Ponteggio, perché niente di Ponteggio sta in una
 finestra; e niente di Ponteggio ti cambia lo schermo alle spalle. Chiudi
-una finestra e il garzone è ancora lì: =C-x b=, o =C-c p s=, e lo rivedi.
+una finestra e il garzone è ancora lì: =C-x b=, o =C-c p b=, e lo rivedi.
 
 * Le parole
 
@@ -77,13 +77,13 @@ Chi vuole sapere perché è fatto così, con le firme e le leggi, legge il
 #+begin_example
 C-x p p   api          il progetto api, come sempre in Emacs
 C-c p t                il suo terminale, dove sei
-C-c p l                la riga su cui sei, mandata al terminale
+C-c p s                la riga su cui sei, mandata al terminale
 C-c p g                un garzone dove sei, nel canale terminale
 C-c p n                il prossimo garzone che ti aspetta, in qualunque cantiere
 C-x t b  …  C-x t 0    un garzone a tutto schermo, e indietro
 #+end_example
 
-Nella riga in basso, quanti garzoni ti aspettano: =! 2=. =C-c p e= dice
+Nella riga in basso, quanti garzoni ti aspettano: =! 2=. =C-c p l= dice
 come stanno tutti, in un elenco.
 
 * Una giornata
@@ -95,7 +95,7 @@ ieri sera.
 1. =C-x p p=, il progetto =api=, e un suo file: Emacs come sempre.
 2. =C-x 3=, =C-x o=, =C-c p t=: il terminale di =api= compare a destra,
    dove sei, il file resta a sinistra. Dal file di test, sulla riga
-   =make test=, =C-c p l=: il comando gira nel terminale, e tu resti nel
+   =make test=, =C-c p s=: il comando gira nel terminale, e tu resti nel
    file.
 3. =C-c p g=: un garzone, Claude Code, parte nel cantiere =api=, dove
    sei. =C-x b= ti riporta a ciò che c'era; =C-x o= passa da una

@@ -28,15 +28,14 @@ annunciarli, col protocollo, ma Ponteggio per ora non li mostra.
 
 Nel buffer del garzone:
 
-| =RET=      | scrivi all'agente, in un buffer dove Emacs lo mette, come il messaggio di un commit |
-| =s=        | gli dici una riga, nel minibuffer                   |
-| =y=        | gli dai il permesso che chiede, per questa volta    |
-| =a=        | glielo dai sempre, se l'agente lo offre             |
-| =n=        | glielo neghi                                        |
-| =d=        | la revisione: le modifiche del turno, come diff; =C-u d=: tutte |
-| =m=        | scegli la modalità dell'agente, fra quelle che dà   |
-| =o=        | dai un obiettivo al garzone                         |
-| =C-c C-c=  | fermi il turno: ciò che chiedeva ha un no           |
+| =RET=     | scrivi all'agente, in un buffer dove Emacs lo mette, come il messaggio di un commit |
+| =s=       | gli dici una riga, nel minibuffer                                                   |
+| =r=       | rispondi a ciò che chiede: mostra la domanda intera                                 |
+| =n= =p=   | alla cosa che hai detto dopo, e a quella prima                                      |
+| ~=~       | la revisione: le modifiche del turno, come diff; ~C-u =~: tutte                     |
+| =m=       | scegli la modalità dell'agente, fra quelle che dà                                   |
+| =+=       | dai un obiettivo in più al garzone                                                  |
+| =C-c C-c= | fermi il turno: ciò che chiedeva ha un no                                           |
 
 Nel buffer dove scrivi, quello che =RET= apre, =C-c C-c= lo dice
 all'agente e =C-c C-k= lo lascia senza dirlo.
@@ -47,7 +46,7 @@ Ciò che si legge è fatto così:
 > aggiungi una riga al README
 
 [Edit] {"file_path":"README.md","old_string":"…"}
-  ? Edit asks leave: y, or n
+  ? Edit asks leave: r shows it, to answer
   = yes
   + README.md
 
@@ -67,10 +66,17 @@ a turno finito.
 * I permessi
 
 Quando l'agente ha bisogno di un permesso lo chiede nel buffer: la
-riga mostra =!=, Emacs lo dice, =C-c p n= ti ci porta, e =y= o =n=
-rispondono. Se l'agente offre «sempre», il buffer lo dice (=y, a for
-always, or n=) e =a= lo sceglie: per quanto valga, e per che cosa, lo
-decide l'agente; Claude Code non lo offre per ogni comando.
+riga mostra =!=, Emacs lo dice, =C-c p n= ti ci porta, e =r= mostra la
+domanda intera, con la modifica come diff. Lì si risponde:
+
+| =y= | sì, per questa volta                 |
+| =!= | sì, sempre: c'è se l'agente lo offre |
+| =n= | no                                   |
+| =q= | la lasci com'è: aspetta ancora       |
+
+Sono i tasti con cui Emacs chiede, per esempio quando sostituisce. Per
+quanto valga «sempre», e per che cosa, lo decide l'agente; Claude Code non
+lo offre per ogni comando.
 
 Che cosa ha bisogno di un permesso lo decide l'agente, con le sue
 regole, le tue impostazioni e la sua modalità: Ponteggio ti chiede ciò
@@ -104,7 +110,7 @@ testo è perso; l'agente la ricorda ancora.
 
 * Gli obiettivi
 
-Con =o= dai un obiettivo al garzone: «i test passano», «il README lo
+Con =+= dai un obiettivo al garzone: «i test passano», «il README lo
 dice». In cima al buffer la riga degli obiettivi dice quali sono, e quali
 raggiunti:
 
@@ -118,7 +124,7 @@ raggiungili». Nel buffer si legge =[goal]= quando ne dai uno, e =goal
 reached= quando l'agente lo dice.
 
 «Raggiunto» è la parola dell'agente, non una verifica: un agente può
-sbagliarsi, e la revisione (=d=) è lì per guardare che cosa ha fatto
+sbagliarsi, e la revisione (~=~) è lì per guardare che cosa ha fatto
 davvero. Gli obiettivi stanno nel buffer del garzone: restano se
 l'agente riparte, non se chiudi il buffer.
 
@@ -133,11 +139,11 @@ Le issue le legge da sé.
 Da Ponteggio gli servono solo degli strumenti, e ogni garzone in testo
 li riceve quando parte, in MCP:
 
-| =projects=     | i progetti su cui puoi lavorare, quelli che Emacs conosce |
+| =projects=     | i progetti su cui puoi lavorare, quelli che Emacs conosce                                             |
 | =open-agent=   | apre un garzone come lui, nella sua modalità, in un progetto o una cartella, e gli dice che cosa fare |
-| =tell=         | dice qualcosa di più a un garzone aperto come lui         |
-| =goals=        | gli obiettivi di questo garzone                           |
-| =goal-reached= | dice che un obiettivo è raggiunto                         |
+| =tell=         | dice qualcosa di più a un garzone aperto come lui                                                     |
+| =goals=        | gli obiettivi di questo garzone                                                                       |
+| =goal-reached= | dice che un obiettivo è raggiunto                                                                     |
 
 Serve che Emacs sia un server: gli strumenti passano per =emacsclient=.
 Se non lo è, il garzone lavora senza. Usarli è una richiesta come le

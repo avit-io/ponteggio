@@ -28,6 +28,10 @@
 (defconst ponteggio-test--frame-size '(160 48)
   "The size the tests ask of the frame of a batch: columns and lines.")
 
+(defun ponteggio-test--answer (yes)
+  "Answer YES to the first thing the garzone of this buffer asks, or fail if none."
+  (ponteggio-sessione-answer (current-buffer) (assq 'ask ponteggio-buffer-pending) yes))
+
 (defun ponteggio-test--frame ()
   "Say whether the frame can be split, after giving the one of a batch a size.
 In a batch the frame is of a few cells, and takes the size it is asked.  A
@@ -133,9 +137,9 @@ The windows are put back as they were, and the buffers are killed."
        (lambda ()
          (seq-do (lambda (name) (ponteggio-test--agent name (ponteggio-state-idle))) names)
          (ponteggio-list)
-         (should (equal (seq-map #'key-binding (list (kbd "RET") (kbd "TAB") "n" "p" "g" "q"))
+         (should (equal (seq-map #'key-binding (list (kbd "RET") (kbd "TAB") "n" "p" "g" "q" "S"))
                         '(ponteggio-list-go ponteggio-list-toggle next-line previous-line
-                                            revert-buffer quit-window)))
+                                            revert-buffer quit-window undefined)))
          ;; Closed, one is on the title, and the rows are not seen; opened again it is so.
          ;; Of who has told nothing there is no more to open, and it is said.
          (goto-char (point-min))
@@ -1114,8 +1118,8 @@ as envrc gives one."
       (should (equal (ponteggio-sessione-option request t) "proceed_once"))
       (should (equal (ponteggio-sessione-option request nil) "cancel"))
       (should (equal (ponteggio-sessione-option request 'always) "proceed_always"))
-      (should (equal (ponteggio-sessione-show `(ask 0 "W" ,request)) "  ? W asks leave: y, a for always, or n\n"))
-      (should (equal (ponteggio-sessione-show '(ask 0 "W" ((options . [])))) "  ? W asks leave: y, or n\n"))
+      (should (equal (ponteggio-sessione-show `(ask 0 "W" ,request)) "  ? W asks leave: r shows it, to answer\n"))
+      (should (equal (ponteggio-sessione-show '(ask 0 "W" ((options . [])))) "  ? W asks leave: r shows it, to answer\n"))
       (should (equal (ponteggio-sessione-option '((options . [])) t) nil)))
     ;; Another request is no event: it is answered that it is not known.
     (should (equal (ponteggio-acp-read (ponteggio-test--acp "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"craft/drainMidTurnQueue\",\"params\":{}}"))
@@ -1351,8 +1355,8 @@ Nil if the lines the patch says were there are not."
                          "\n[Write] {\"file_path\":\"a.txt\"}\n"
                          "  ! not granted\n"
                          "  # a warning\n"
-                         "  ? Bash asks leave: y, or n\n" "  = yes\n"
-                         "  ? Bash asks leave: y, or n\n" "  ! no\n"
+                         "  ? Bash asks leave: r shows it, to answer\n" "  = yes\n"
+                         "  ? Bash asks leave: r shows it, to answer\n" "  ! no\n"
                          "  + a.txt\n"
                          "\n[plan]\n  [x] read\n  [>] fix\n  [ ] test\n"
                          "\nDone.\n"
@@ -1397,6 +1401,37 @@ Nil if the lines the patch says were there are not."
       (funcall tell '(said "y") '(change "c" "pc") '(done t))
       (should (equal (ponteggio-sessione-changes (current-buffer)) '("pc")))
       (should (equal (ponteggio-sessione-changes (current-buffer) t) '("pa" "pb" "pc"))))))
+
+(sinopia-law-ert
+ (sinopia-law
+  'said-is-where-n-stops
+  "In a session n stops at each thing one said, in order, and at nothing else; p goes back.
+What is said is quoted as one says it, and a reply can quote so too: n does not stop there."
+  (list (sinopia-gen-list
+         (sinopia-gen-element '((said "x") (said "two\nlines") (reply "> x\n") (reply "y")
+                                (use "Bash" "ls") (note "n") (done t)))))
+  (lambda (events)
+    (with-temp-buffer
+      (ponteggio-sessione-mode)
+      (seq-do (lambda (event) (ponteggio-sessione-event (current-buffer) event)) events)
+      (let* ((said (seq-keep (pcase-lambda (`(,what ,text)) (and (eq what 'said) text)) events))
+             (stops (lambda (go)
+                      (named-let on ((found nil))
+                        (if (condition-case nil (progn (funcall go) t) (user-error nil))
+                            (on (cons (point) found))
+                          found))))
+             (first (lambda (text) (concat "> " (car (split-string text "\n")))))
+             (forth (progn (goto-char (point-min)) (reverse (funcall stops #'ponteggio-sessione-next))))
+             (back (progn (goto-char (point-max)) (funcall stops #'ponteggio-sessione-previous))))
+        (and (equal forth back)
+             (equal (seq-map (lambda (at) (goto-char at)
+                               (buffer-substring-no-properties at (pos-eol)))
+                             forth)
+                    (seq-map first said))
+             ;; A count goes that far, as everywhere.
+             (or (null forth)
+                 (progn (goto-char (point-min)) (ponteggio-sessione-next (length forth))
+                        (= (point) (car (last forth)))))))))))
 
 (ert-deftest ponteggio-sessione-patch-is-the-lines-that-changed ()
   "The diff of a change: the lines that changed, and three around them."
@@ -1447,7 +1482,7 @@ agent asks it."
          (asked (concat "\n> write a.txt\n"
                         "\nI write it.\n"
                         "\n[Write] {\"file_path\":\"a.txt\",\"content\":\"hi\"}\n"
-                        "  ? Write asks leave: y, a for always, or n\n"))
+                        "  ? Write asks leave: r shows it, to answer\n"))
          (given (concat asked "  = yes\n" "  + a.txt\n" "  = written\n" "\nI wrote it.\n"))
          (denied (concat asked "  ! no\n" "  ! not granted\n" "\nI could not.\n")))
     (unwind-protect
@@ -1481,7 +1516,7 @@ agent asks it."
              ;; One writes something, in a buffer of its own, and says it: it works, and
              ;; then it asks leave, and waits.  What cannot be said is not lost.
              (switch-to-buffer name)
-             (should-error (ponteggio-sessione-yes) :type 'user-error)
+             (should-error (ponteggio-test--answer t) :type 'user-error)
              (ponteggio-sessione-write)
              ;; It is shown where Emacs shows what a command makes: here, beside the session.
              (should (equal (buffer-name (window-buffer (selected-window))) (format "*say: %s*" name)))
@@ -1505,7 +1540,7 @@ agent asks it."
              (should (equal (ponteggio-test--waiting) (list name)))
              (should (equal (funcall text) asked))
              ;; Leave is given: it works, the tool changes the file, and the turn ends.
-             (with-current-buffer name (ponteggio-sessione-yes))
+             (with-current-buffer name (ponteggio-test--answer t))
              (should (equal (funcall state) '(working)))
              (should (equal (funcall is '(idle)) t))
              (should (equal (funcall text) given))
@@ -1519,7 +1554,7 @@ agent asks it."
                               '(diff-mode t "--- a.txt\n+++ a.txt\n@@ -0,0 +1,1 @@\n+hi\n")))
                (kill-buffer))
              (with-current-buffer name
-               (should-error (ponteggio-sessione-no) :type 'user-error))
+               (should-error (ponteggio-test--answer nil) :type 'user-error))
              ;; The process ends: the session is gone, and nothing is said to nobody.
              (delete-process (get-buffer-process name))
              (should (equal (funcall is '(gone)) t))
@@ -1537,7 +1572,7 @@ agent asks it."
                (should-error (ponteggio-garzone-again) :type 'user-error)
                (ponteggio-sessione-say "write a.txt"))
              (should (equal (funcall is '(waiting "Write")) t))
-             (with-current-buffer name (ponteggio-sessione-no))
+             (with-current-buffer name (ponteggio-test--answer nil))
              (should (equal (funcall is '(idle)) t))
              (should (equal (funcall text) (concat given "\n~ the session has ended\n" denied)))
              ;; A turn that changed nothing has nothing to review; the session has.
@@ -1556,7 +1591,7 @@ agent asks it."
              ;; Leave for always: the agent is given its option for it.
              (with-current-buffer name (ponteggio-sessione-say "write a.txt"))
              (should (equal (funcall is '(waiting "Write")) t))
-             (with-current-buffer name (ponteggio-sessione-always))
+             (with-current-buffer name (ponteggio-test--answer 'always))
              (should (equal (funcall is '(idle)) t))
              (should (string-suffix-p (concat asked "  = yes, always\n" "  + a.txt\n" "  = written\n"
                                               "\nI wrote it.\n")
@@ -1567,7 +1602,7 @@ agent asks it."
              (delete-process (get-buffer-process name))
              (should (equal (funcall is '(gone)) t))
              (with-current-buffer name
-               (should-error (ponteggio-sessione-yes) :type 'user-error))
+               (should-error (ponteggio-test--answer t) :type 'user-error))
              ;; An agent that cannot start: one reads that it ended.
              (let ((ponteggio-agents (funcall stand-in "fail")))
                (with-current-buffer name (ponteggio-garzone-again))
@@ -1615,13 +1650,13 @@ What holds for every channel is said by the session, and does not reach it."
           (should (equal (ponteggio-sessione-tells ponteggio-buffer-what)
                          '(ready said ask answered done)))
           (should-error (ponteggio-sessione-stop) :type 'user-error)
-          (should-error (ponteggio-sessione-yes) :type 'user-error)
+          (should-error (ponteggio-test--answer t) :type 'user-error)
           (should-error (ponteggio-sessione-say " ") :type 'user-error)
           (should-error (ponteggio-sessione-set-mode "plan") :type 'user-error)
           (ponteggio-sessione-say "hello")
           (should (equal ponteggio-buffer-state (ponteggio-state-waiting "Bash")))
           (should-error (ponteggio-sessione-say "again") :type 'user-error)
-          (ponteggio-sessione-yes)
+          (ponteggio-test--answer t)
           (should (equal ponteggio-buffer-state (ponteggio-state-working)))
           (ponteggio-sessione-stop)
           (should (equal ponteggio-buffer-state (ponteggio-state-idle)))
@@ -2188,18 +2223,18 @@ It speaks HTTP as little as a client of `url' needs."
           (should (ponteggio-test--until (lambda () (eq (car (funcall state)) 'waiting))))
           (should (string-prefix-p "write " (cadr (funcall state))))
           (should-not (file-exists-p (expand-file-name "a.txt" folder)))
-          (ponteggio-sessione-yes)
+          (ponteggio-test--answer t)
           (should (ponteggio-test--until
                    (lambda () (and (eq (car (funcall state)) 'waiting)
                                    (string-prefix-p "run rm" (cadr (funcall state)))))))
           (should (equal (with-temp-buffer (insert-file-contents (expand-file-name "a.txt" folder))
                                            (buffer-string))
                          "ciao"))
-          (ponteggio-sessione-no)
+          (ponteggio-test--answer nil)
           (should (ponteggio-test--until (lambda () (equal (funcall state) (ponteggio-state-idle)))))
           (should (file-exists-p (expand-file-name "a.txt" folder)))
           (should (string-search "Done." (buffer-string)))
-          (should (string-search "? run rm a.txt asks leave: y, a for always, or n" (buffer-string)))
+          (should (string-search "? run rm a.txt asks leave: r shows it, to answer" (buffer-string)))
           (should (equal (alist-get 'content (car (last (alist-get 'messages
                                                                     (car (last (funcall (cdr model))))))))
                          "The user said no to: run rm a.txt\n")))
@@ -2257,7 +2292,7 @@ Its model gives ANSWERS: each the calls it makes, (NAME . ARGUMENTS), or a text.
      "Done.")
    (lambda (buffer folder heard)
      (should (ponteggio-test--is buffer 'waiting))
-     (with-current-buffer buffer (ponteggio-sessione-yes))
+     (with-current-buffer buffer (ponteggio-test--answer t))
      (should (ponteggio-test--is buffer 'idle))
      (should (file-exists-p (expand-file-name "a\"b" folder)))
      (let ((told (seq-keep (lambda (message) (and (equal (alist-get 'role message) "tool")
@@ -2290,7 +2325,7 @@ Also one that comes after a reading, which is over as soon as it begins."
                                                                   '("sleep" "61")))
                                          (process-list)))))
           (should (ponteggio-test--is buffer 'waiting))
-          (with-current-buffer buffer (ponteggio-sessione-yes))
+          (with-current-buffer buffer (ponteggio-test--answer t))
           (should (funcall runs))
           (with-current-buffer buffer (funcall end))
           (should-not (funcall runs))))))
