@@ -470,11 +470,9 @@ with a prefix argument it asks which agent too."
                               (if-let* ((project (project-current))) (project-root project)))
          (and current-prefix-arg
               (intern (completing-read "Agent: " (seq-map #'car ponteggio-agents) nil t)))))
-  (let* ((directory (expand-file-name directory))
-         (agent (or agent ponteggio-garzone-agent))
-         (name (format "%s: %s" agent (file-name-nondirectory (directory-file-name directory)))))
-    (ponteggio-garzone-open name (ponteggio-garzone-new agent directory (ponteggio-channel-terminal))
-                            #'ponteggio-go)))
+  (let ((what (ponteggio-garzone-new (or agent ponteggio-garzone-agent) directory
+                                     (ponteggio-channel-terminal))))
+    (ponteggio-garzone-open (ponteggio-garzone-name what) what #'ponteggio-go)))
 
 (defun ponteggio-terminal--here ()
   "The directory whose terminal one means: the project one is in, or where one is."

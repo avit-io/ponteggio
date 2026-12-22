@@ -85,8 +85,8 @@ The windows are put back as they were, and the buffers are killed."
    :all '(((garzone "4" claude "/work/web/src/" (terminal)) "e" (waiting nil))
           ((garzone "1" claude "/work/api/" (terminal)) "b" (working))
           ((garzone "5" shell "/work/api/" (terminal)) "shell" nil)
-          ((garzone "3" qwen "/work/web/" (text "s-1")) "d" (gone))
-          ((garzone "2" claude "/work/api/" (text "s-2")) "c" (waiting "Bash"))))
+          ((garzone "3" qwen "/work/web/" (text "s-1")) "qwen: web" (gone))
+          ((garzone "2" claude "/work/api/" (text "s-2")) "claude: api<2>" (waiting "Bash"))))
   "Four garzoni in three spaces and a terminal: one works, two wait, one is gone.")
 
 (ert-deftest ponteggio-line-says-how-many-wait ()
@@ -100,16 +100,19 @@ The windows are put back as they were, and the buffers are killed."
                  'ponteggio-waiting)))
 
 (ert-deftest ponteggio-list-is-read ()
-  "An list, as one reads it: the laws say what holds of all of them."
-  (should (equal (seq-map (pcase-lambda (`(,id ,row)) (cons id (append row nil)))
-                          (ponteggio-snapshot-entries ponteggio-test--busy))
-                 '(("1" "api" "b" "* lavora" "")
-                   ("2" "api" "c" "! aspetta" "Bash")
-                   ("4" "src" "e" "! aspetta" "")
-                   ("3" "web" "d" "~ uscito" "")))))
+  "A list, as one reads it: the laws say what holds of all of them."
+  (should (equal (seq-map (pcase-lambda (`(,_ ,title ,rows))
+                            (cons (substring-no-properties title)
+                                  (seq-map (pcase-lambda (`(,id ,row)) (cons id (append row nil))) rows)))
+                          (ponteggio-snapshot-sections ponteggio-test--busy))
+                 '(("api  /work/api/  ! 1"
+                    ("1" "b" "claude" "terminale" "* lavora" "")
+                    ("2" "claude<2>" "claude" "testo" "! aspetta" "Bash"))
+                   ("src  /work/web/src/  ! 1" ("4" "e" "claude" "terminale" "! aspetta" ""))
+                   ("web  /work/web/" ("3" "qwen" "qwen" "testo" "~ uscito" ""))))))
 
 (ert-deftest ponteggio-list-is-opened-and-closed ()
-  "Opened again it is as one left it, and closed nothing listens for it."
+  "Opened again what one closed is closed, and once it is gone nothing listens for it."
   (skip-unless (ponteggio-test--frame))
   (let ((hooks (lambda () (list (default-value 'buffer-list-update-hook) ponteggio-state-functions)))
         (names '("l-a" "l-b" "l-c")))
@@ -119,17 +122,33 @@ The windows are put back as they were, and the buffers are killed."
        (lambda ()
          (seq-do (lambda (name) (ponteggio-test--agent name (ponteggio-state-idle))) names)
          (ponteggio-list)
-         (should (equal (seq-map #'key-binding (list (kbd "RET") "g" "q"))
-                        '(ponteggio-list-go revert-buffer quit-window)))
-         ;; Sorted by a column, and on a garzone: it stays so when it is opened again.
-         (goto-char (point-min))
-         (search-forward "l-b")
-         (tabulated-list-sort 1)
-         (tabulated-list-sort 1)
-         (let ((there (list (tabulated-list-get-id) (buffer-string))))
+         (should (equal (seq-map #'key-binding (list (kbd "RET") (kbd "TAB") "n" "p" "g" "q"))
+                        '(ponteggio-list-go ponteggio-list-toggle next-line previous-line
+                                            revert-buffer quit-window)))
+         ;; Closed, one is on the title, and the rows are not seen; opened again it is so.
+         (let ((seen (lambda () (seq-count (lambda (name)
+                                             (goto-char (point-min))
+                                             (and (search-forward name nil t) (not (invisible-p (point)))))
+                                           names))))
+           (should (equal (funcall seen) 3))
+           (ponteggio-list-toggle)
+           (should (equal (get-text-property (point) 'ponteggio-space)
+                          (expand-file-name default-directory)))
+           (should (equal (funcall seen) 0))
            (quit-window)
            (ponteggio-list)
-           (should (equal (list (tabulated-list-get-id) (buffer-string)) there)))
+           (should (equal (funcall seen) 0))
+           (ponteggio-list-toggle)
+           (should (equal (funcall seen) 3)))
+         ;; RET on the title goes to the directory.
+         (goto-char (point-min))
+         (save-window-excursion
+           (ponteggio-list-go)
+           (should (equal (list major-mode (expand-file-name default-directory))
+                          (list 'dired-mode (expand-file-name default-directory))))
+           (kill-buffer))
+         (goto-char (point-min))
+         (search-forward "l-b")
          ;; The garzone one is on is closed: one stays on the line, on the one after it.
          (let ((after (save-excursion (forward-line) (tabulated-list-get-id))))
            (kill-buffer "l-b")
