@@ -38,8 +38,8 @@ sole:
       s  «manca il test»
    ┌───────────────────┐
    ▼                   │
-lavora ──► fermo ──► = guardi ──► lo tieni, a modo tuo ──► D pulisci
-                       │
+lavora ──► fermo ──► = guardi ──► a porti da te ──► il commit è tuo ──► D pulisci
+                       ├────► o lo tieni in un altro modo ──► D
                        └────► da buttare ──► D
 #+end_example
 
@@ -47,8 +47,10 @@ lavora ──► fermo ──► = guardi ──► lo tieni, a modo tuo ──�
    terminale o testo, e gli dici che cosa fare.
 2. *Guardi*: ~=~, quando è fermo o quando vuoi.
 3. *Correggi*: =s=, e riguardi. È il giro che si fa di più.
-4. *Lo tieni*, come tieni ogni lavoro: lo chiedi al garzone, o lo fai tu con
-   Magit, che dal suo buffer è già nella sua cartella.
+4. *Porti*: =a=. Le sue modifiche sono nella tua cartella, come se le avessi
+   scritte tu, e senza commit. Le provi, le cambi, e il commit lo fai tu. O lo
+   tieni in un altro modo, come tieni ogni lavoro: lo chiedi al garzone, o lo
+   fai con Magit, che dal suo buffer è già nella sua cartella.
 5. *Pulisci*: =D=.
 
 * Le scelte
@@ -64,13 +66,14 @@ lavora ──► fermo ──► = guardi ──► lo tieni, a modo tuo ──�
 3. *Dove.* Accanto al repository, in =REPO.ponteggio/NOME=, non dentro: git e
    gli strumenti non vedono un repository nel repository.
 4. *Parte dall'ultimo commit della tua cartella*, qualunque sia il ramo su cui
-   sei. Non si ricorda altro: ciò che serve dopo, git lo sa.
+   sei. Il resto git lo sa; si ricorda solo l'ultima cosa che hai portato.
 5. *Il cantiere resta la tua cartella*, e nell'elenco il garzone sta lì. Che
    lavora su un worktree si legge nella sua riga.
 6. *L'ambiente è quello del cantiere*: gli stessi programmi che hai tu. Un
    =.envrc= che git non conosce nel worktree non c'è, e uno che c'è chiederebbe
    =direnv allow= a ogni lavoro.
-7. *Ponteggio non fa commit, non unisce e non manda niente in giro.* Lo fanno
+7. *Portare non è unire.* Non tocca la storia: né la tua, né la sua.
+8. *Ponteggio non fa commit, non unisce e non manda niente in giro.* Lo fanno
    già il garzone, Magit, tu.
 
 * Come va
@@ -81,13 +84,32 @@ In =diff-mode=, tutto ciò che c'è lì e non nella tua cartella: i commit, le
 modifiche non committate, i file nuovi. =RET= su un pezzo apre il file del
 garzone in quel punto.
 
-Si parte dal punto in cui i due si separano. Così se tu vai avanti le tue
-modifiche non si mescolano, se il garzone si riallinea a te il diff resta il
-suo, e quando i suoi commit sono arrivati da te è vuoto.
-Il suo indice non si tocca.
+Si parte dal punto in cui i due si separano, o da ciò che hai già portato. Così
+se tu vai avanti le tue modifiche non si mescolano, se il garzone si riallinea
+a te il diff resta il suo, e un file che da te è già uguale non c'è. Il suo
+indice non si tocca.
 
 Nel canale testo ~=~ prende il posto di =d=. In un garzone senza worktree dice
 che non ce n'è uno: un modo solo di rivedere.
+
+** Portare: =a=
+
+Porta nella tua cartella ciò che ~=~ mostra, senza commit e senza toccare
+l'indice. Prima lo dice:
+
+#+begin_example
+pdf: porto 3 file nella tua cartella? (y or n)
+#+end_example
+
+- *Le tue modifiche a metà restano.* Se avete cambiato righe diverse dello stesso
+  file, ci sono tutte e due.
+- *O tutto, o niente.* Se vi scontrate su una riga non cambia niente, e dice su
+  quali file. Chiedi al garzone di riallinearsi a te, o guardi ~=~ e scegli.
+- *Si può rifare.* Porti, trovi un difetto, glielo dici con =s=, lui corregge,
+  porti di nuovo: arriva solo la correzione, anche se intanto hai fatto il
+  commit.
+- *Si rifiuta se il garzone è a metà di un conflitto*: porterebbe i segni di
+  git nei tuoi file. Se sta ancora lavorando lo dice nella domanda.
 
 ** Pulire, o buttare: =D=
 
@@ -98,7 +120,9 @@ pdf: non c'è niente che sia solo qui. Lo tolgo? (y or n)
 pdf: 2 commit e 3 file sono solo qui, e si perdono. Lo tolgo lo stesso? (yes or no)
 #+end_example
 
-Un commit che è anche in un altro ramo, tuo o mandato altrove, non si perde.
+Un commit che è anche in un altro ramo, tuo o mandato altrove, non si perde; e
+nemmeno un file che da te è uguale: dopo averlo portato, =D= non ha niente da
+dire. Se nel frattempo l'hai cambiato o buttato, torna a dirlo.
 Poi ferma il garzone, chiude il buffer, toglie la cartella, il ramo su cui è, e
 quello che le aveva dato. I commit che dice sono quelli che si perdono togliendo
 questi. Ciò che è stato mandato altrove non lo tocca.
@@ -125,6 +149,9 @@ api  ~/src/api/
 | =review-is-what-yours-has-not= | il diff, applicato a dove i due si separano, dà i file del worktree           |
 | =review-is-empty-once-yours=   | quando i suoi commit sono nella tua cartella non c'è niente da guardare       |
 | =review-is-not-of-others=      | ciò che hai fatto tu intanto non è nel diff, riallineato o no                 |
+| =bring-is-what-you-looked-at=  | arriva ciò che ~=~ mostra, le tue modifiche restano, e la storia non cambia   |
+| =bring-is-all-or-nothing=      | se una riga si scontra non cambia nessun file                                 |
+| =bring-again-brings-the-rest=  | portare a ogni correzione, o una volta alla fine, dà gli stessi file          |
 | =clean-loses-nothing-unsaid=   | ciò che si perde era solo lì, ed è stato detto: senza un sì non cambia niente |
 | =close-keeps-the-worktree=     | chiudere il garzone, o Emacs, lascia worktree e ramo, e l'elenco li mostra    |
 
@@ -134,8 +161,9 @@ api  ~/src/api/
    worktree.
 2. *Aprire*: =w= e =C-c p w=.
 3. *Guardare*: ~=~, al posto di =d=.
-4. *Pulire*: =D=.
-5. *Il worktree senza garzone* nell'elenco.
+4. *Portare*: =a=.
+5. *Pulire*: =D=.
+6. *Il worktree senza garzone* nell'elenco.
 
 * Che cosa non fa
 
@@ -143,8 +171,9 @@ api  ~/src/api/
   quando li metti insieme.
 - *Non copia ciò che git non conosce*: =node_modules=, una build. Ciò che hai
   a metà e non hai committato, il garzone non lo vede.
-- *Conta i commit, non il contenuto.* Se rifai lo stesso lavoro con un commit
-  tuo, o una PR unisce con /squash/, ~=~ e =D= vedono ancora i suoi.
+- *Riconosce ciò che è uguale, non ciò che somiglia.* Un file portato e poi
+  cambiato da te torna in ~=~ se il garzone si riallinea, e =D= lo conta fra ciò
+  che si perde.
 - *Fuori da git* =w= dice che non c'è un repository.
 
 * Da provare con un agente vero
@@ -155,9 +184,7 @@ api  ~/src/api/
 
 * Dopo
 
-- *Portarlo da te senza commit*: le sue modifiche nella tua cartella, come se
-  le avessi scritte tu, e il commit lo fai come vuoi. Provato con git, va; un
-  gesto in più, se serve.
+- *Portare solo un pezzo*: dal diff, quello su cui sei.
 - *I figli.* Un agente aperto con =open-agent= da chi è su un worktree: per ora
   va dove gli si dice, come oggi. Un worktree suo, dal ramo di chi apre, quando
   serve.
