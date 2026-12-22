@@ -1,5 +1,5 @@
 #+title: Proposta: un garzone sul suo worktree
-#+subtitle: Affidare un lavoro, guardarlo, unirlo o buttarlo
+#+subtitle: Affidare un lavoro, guardarlo, tenerlo o buttarlo
 
 Da approvare prima del codice.
 
@@ -16,17 +16,21 @@ anche tu.
 
 * L'idea
 
-Un /worktree/ è una seconda cartella dello stesso repository, su un altro
-ramo: la storia è la stessa, i file sono separati.
+Un /worktree/ è una seconda cartella dello stesso repository: la storia è la
+stessa, i file sono separati.
 
 #+begin_example
-~/src/api                  main    la tua: nessuno la tocca
-~/src/api.ponteggio/pdf    pdf     solo del garzone
+~/src/api                  la tua: nessuno la tocca
+~/src/api.ponteggio/pdf    solo del garzone
 #+end_example
 
-Il lavoro di un garzone è allora un ramo che vive poco, come quello di una
-PR. Di un worktree si chiede sempre una cosa sola: *che cosa, qui, non è
-ancora nel tronco*. È ciò che guardi, ed è ciò che perderesti buttandolo.
+Serve git, e basta: *come lo usi è affare tuo*. Un ramo e una PR, un merge
+in locale, un commit su =main=: Ponteggio non lo sa, e funziona lo stesso. Non
+sa quale sia il tuo ramo principale, e non parla con GitHub. Fa due domande
+sole:
+
+- *che cosa c'è lì che nella tua cartella non c'è*: è ciò che guardi;
+- *che cosa c'è lì e in nessun altro posto*: è ciò che perderesti buttandolo.
 
 * Una giornata
 
@@ -34,7 +38,7 @@ ancora nel tronco*. È ciò che guardi, ed è ciò che perderesti buttandolo.
       s  «manca il test»
    ┌───────────────────┐
    ▼                   │
-lavora ──► fermo ──► = guardi ──► si unisce ──► D pulisci
+lavora ──► fermo ──► = guardi ──► lo tieni, a modo tuo ──► D pulisci
                        │
                        └────► da buttare ──► D
 #+end_example
@@ -43,8 +47,8 @@ lavora ──► fermo ──► = guardi ──► si unisce ──► D pulisc
    terminale o testo, e gli dici che cosa fare.
 2. *Guardi*: ~=~, quando è fermo o quando vuoi.
 3. *Correggi*: =s=, e riguardi. È il giro che si fa di più.
-4. *Si unisce*: un ramo e una PR come le altre. Il commit lo fa il garzone, se
-   glielo chiedi, o tu con Magit: il suo buffer è nella sua cartella.
+4. *Lo tieni*, come tieni ogni lavoro: lo chiedi al garzone, o lo fai tu con
+   Magit, che dal suo buffer è già nella sua cartella.
 5. *Pulisci*: =D=.
 
 * Le scelte
@@ -53,51 +57,51 @@ lavora ──► fermo ──► = guardi ──► si unisce ──► D pulisc
    worktree, per affidare un lavoro. Nessuna domanda agli altri, e chi lavora
    già nella tua cartella non ci si sposta: le sue modifiche sono mescolate
    alle tue.
-2. *Il nome è del lavoro.* =w= lo chiede e propone =AGENTE-1=. È il nome del
-   ramo, della cartella e del buffer: con una PR è quello che si legge.
+2. *Il nome è del lavoro.* =w= lo chiede e propone =AGENTE-1=. È il nome della
+   cartella e del garzone, e di un ramo, perché i suoi commit stiano da
+   qualche parte: se non ti serve lo ignori, e =D= lo toglie. Il garzone può
+   farne un altro, e non cambia niente.
 3. *Dove.* Accanto al repository, in =REPO.ponteggio/NOME=, non dentro: git e
    gli strumenti non vedono un repository nel repository.
-4. *Il tronco* è il ramo della tua cartella quando apri, di solito =main=. Il
-   worktree parte dal suo ultimo commit, e il tronco si ricorda nella parte di
-   git che è del worktree: resta se il garzone cambia ramo, e se ne va con lui.
+4. *Parte dall'ultimo commit della tua cartella*, qualunque sia il ramo su cui
+   sei. Non si ricorda altro: ciò che serve dopo, git lo sa.
 5. *Il cantiere resta la tua cartella*, e nell'elenco il garzone sta lì. Che
    lavora su un worktree si legge nella sua riga.
 6. *L'ambiente è quello del cantiere*: gli stessi programmi che hai tu. Un
    =.envrc= che git non conosce nel worktree non c'è, e uno che c'è chiederebbe
    =direnv allow= a ogni lavoro.
-7. *Ponteggio non fa commit e non unisce.* Lo fanno già il garzone, Magit e
-   GitHub.
+7. *Ponteggio non fa commit, non unisce e non manda niente in giro.* Lo fanno
+   già il garzone, Magit, tu.
 
 * Come va
 
 ** Guardare: ~=~
 
-In =diff-mode=, tutto ciò che nel worktree non è nel tronco: i commit, le
+In =diff-mode=, tutto ciò che c'è lì e non nella tua cartella: i commit, le
 modifiche non committate, i file nuovi. =RET= su un pezzo apre il file del
 garzone in quel punto.
 
-Si confronta col punto in cui il lavoro si stacca dal tronco, il tuo o quello
-di =origin=, il più avanti dei due. Così se =main= va avanti non si mescola, se
-il garzone si riallinea il diff resta il suo, e se il lavoro è unito è vuoto.
-L'indice del garzone non si tocca.
+Si parte dal punto in cui i due si separano. Così se tu vai avanti le tue
+modifiche non si mescolano, se il garzone si riallinea a te il diff resta il
+suo, e quando i suoi commit sono arrivati da te è vuoto.
+Il suo indice non si tocca.
 
 Nel canale testo ~=~ prende il posto di =d=. In un garzone senza worktree dice
 che non ce n'è uno: un modo solo di rivedere.
 
 ** Pulire, o buttare: =D=
 
-Prima guarda che cosa c'è di nuovo su =origin=, perché una PR si unisce là. Poi
-dice che cosa perderesti, e chiede:
+Dice che cosa c'è solo lì, e chiede:
 
 #+begin_example
-pdf: tutto è in main. Tolgo worktree e ramo? (y or n)
-pdf: 2 commit e 3 file non sono in main, e si perdono. Tolgo lo stesso? (yes or no)
+pdf: non c'è niente che sia solo qui. Lo tolgo? (y or n)
+pdf: 2 commit e 3 file sono solo qui, e si perdono. Lo tolgo lo stesso? (yes or no)
 #+end_example
 
-Poi ferma il garzone, chiude il buffer, toglie la cartella e il ramo. Se il
-garzone ha cambiato ramo, toglie quello su cui è, e quello di partenza se non
-ha niente di suo. Il ramo su GitHub non lo tocca. Se =origin= non risponde lo
-dice, e giudica da ciò che sa.
+Un commit che è anche in un altro ramo, tuo o mandato altrove, non si perde.
+Poi ferma il garzone, chiude il buffer, toglie la cartella, il ramo su cui è, e
+quello che le aveva dato. I commit che dice sono quelli che si perdono togliendo
+questi. Ciò che è stato mandato altrove non lo tocca.
 
 ** Chiudere il garzone
 
@@ -118,10 +122,10 @@ api  ~/src/api/
 | Legge                          | Che cosa dice                                                                 |
 |--------------------------------+-------------------------------------------------------------------------------|
 | =worktree-leaves-yours-alone=  | aprire, guardare e pulire non cambiano la tua cartella, il tuo ramo, l'indice |
-| =review-is-what-trunk-has-not= | il diff, applicato a dove si stacca dal tronco, dà i file del worktree        |
-| =review-is-empty-once-merged=  | unito il lavoro con un merge, qui o su GitHub, non c'è niente da guardare     |
-| =review-is-not-of-others=      | ciò che il tronco ha di nuovo non è nel diff, riallineato o no                |
-| =clean-loses-nothing-unsaid=   | ciò che si perde è ciò che è stato detto: senza un sì non cambia niente       |
+| =review-is-what-yours-has-not= | il diff, applicato a dove i due si separano, dà i file del worktree           |
+| =review-is-empty-once-yours=   | quando i suoi commit sono nella tua cartella non c'è niente da guardare       |
+| =review-is-not-of-others=      | ciò che hai fatto tu intanto non è nel diff, riallineato o no                 |
+| =clean-loses-nothing-unsaid=   | ciò che si perde era solo lì, ed è stato detto: senza un sì non cambia niente |
 | =close-keeps-the-worktree=     | chiudere il garzone, o Emacs, lascia worktree e ramo, e l'elenco li mostra    |
 
 * I passi
@@ -136,11 +140,11 @@ api  ~/src/api/
 * Che cosa non fa
 
 - *I conflitti non spariscono.* Due lavori sulla stessa riga si scontrano
-  quando si uniscono. Lavori piccoli e uniti presto sono il rimedio.
+  quando li metti insieme.
 - *Non copia ciò che git non conosce*: =node_modules=, una build. Ciò che hai
   a metà e non hai committato, il garzone non lo vede.
-- *Una PR unita con /squash/ o /rebase/* non si riconosce come unita: =D= dice che si
-  perde qualcosa, anche se il contenuto c'è.
+- *Conta i commit, non il contenuto.* Se rifai lo stesso lavoro con un commit
+  tuo, o una PR unisce con /squash/, ~=~ e =D= vedono ancora i suoi.
 - *Fuori da git* =w= dice che non c'è un repository.
 
 * Da provare con un agente vero
@@ -151,6 +155,9 @@ api  ~/src/api/
 
 * Dopo
 
+- *Portarlo da te senza commit*: le sue modifiche nella tua cartella, come se
+  le avessi scritte tu, e il commit lo fai come vuoi. Provato con git, va; un
+  gesto in più, se serve.
 - *I figli.* Un agente aperto con =open-agent= da chi è su un worktree: per ora
   va dove gli si dice, come oggi. Un worktree suo, dal ramo di chi apre, quando
   serve.
