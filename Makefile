@@ -26,10 +26,7 @@ compile:
 	  -f batch-byte-compile lisp/*.el; \
 	  status=$$?; rm -f lisp/*.elc; exit $$status
 
-# The site, in _build/ponteggio: the guide (guida/), a page a chapter, with Org's own HTML export
-# (tools/sito.el), in the colours of Ocra, which ocra writes.
+# The site, in _build/ponteggio: the guide, a page a chapter, as Ocra writes a folder of Org.
 site:
-	mkdir -p _build/ponteggio
-	$(EMACS) --batch -Q -L $(OCRA) -l ocra -f ocra-batch css > _build/ponteggio/ocra.css
-	$(EMACS) --batch -Q -l tools/sito.el -f ponteggio-sito-build
+	$(EMACS) --batch -Q -L $(OCRA) -l ocra-libro -f ocra-libro-batch guida _build/ponteggio
 	@echo "Open _build/ponteggio/index.html"

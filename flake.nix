@@ -5,8 +5,8 @@
   # (tools/good-parts.el). Its nixpkgs is ours: one Emacs for both.
   inputs.sinopia.url = "github:avit-io/sinopia";
   inputs.nixpkgs.follows = "sinopia/nixpkgs";
-  # Ocra, the visual language of avit-io, for the colours of the site. As source, without
-  # evaluating its flake.
+  # Ocra, the visual language of avit-io, which writes the site. As source, without evaluating
+  # its flake.
   inputs.ocra = { url = "github:avit-io/ocra"; flake = false; };
   # Taccuino: the skills taken from others, written in .agents/skills and checked. It has no inputs.
   inputs.taccuino.url = "github:avit-io/taccuino";
@@ -19,21 +19,9 @@
       # The Emacs of the checks and of the shell: with what Ponteggio needs that is not Sinopia.
       emacs = pkgs.emacs-nox.pkgs.withPackages (epkgs: [ epkgs.acp epkgs.mcp-server-lib epkgs.eat ]);
 
-      # The site: the guide (guida/), a page a chapter, with Org's own HTML export, in the colours
-      # of Ocra (make site). It needs only Emacs.
-      site = pkgs.runCommand "ponteggio-site"
-        {
-          nativeBuildInputs = [ pkgs.emacs-nox pkgs.gnumake ];
-          src = pkgs.lib.fileset.toSource {
-            root = ./.;
-            fileset = pkgs.lib.fileset.unions [ ./guida ./site ./tools/sito.el ./Makefile ];
-          };
-        } ''
-        export HOME=$TMPDIR
-        cp -r $src src && chmod -R u+w src && cd src
-        make site OCRA=${ocra}/lisp
-        cp -r _build/ponteggio $out
-      '';
+      # The site: the guide (guida/), a page a chapter, as Ocra writes a folder of Org. Nothing is
+      # evaluated: the answers are in the files.
+      site = import "${ocra}/nix/libro.nix" pkgs { name = "ponteggio"; src = ./guida; };
 
       # The skills for who works here: ours are in .agents/skills, these are of others.
       # nix run .#skills writes them there.
