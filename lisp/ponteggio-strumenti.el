@@ -18,7 +18,8 @@
 ;; the mode it is in.  So one is told only by who could say no to it: an agent, not a terminal,
 ;; which runs what it is sent, as the agent's own shell would without asking.  An agent opened
 ;; by an agent is of the same agent, in the same mode, before it is told anything; and an
-;; agent is told only by one that is as it is.
+;; agent is told only by one that is as it is.  Who is told is known by its id, which
+;; `open-agent' gives: a name can change, and another can take it.
 ;;
 ;; The tools are served over MCP by `mcp-server-lib'.  The agent runs its script, which hands
 ;; every request to Emacs with emacsclient: the server of Emacs that a garzone already needs.
@@ -59,10 +60,30 @@ PROJECT is the name of a project, as a space has it, or its root."
 
 (defun ponteggio-strumenti--directory (where)
   "The directory WHERE says: the name or root of a project, or a directory.
-A directory only if it is there; nil if WHERE says none."
-  (or (ponteggio-strumenti-root where (project-known-project-roots))
-      (let ((directory (file-name-as-directory (expand-file-name where))))
-        (and (string-match-p "\\`[/~]" where) (file-directory-p directory) directory))))
+A directory only if it is there; nil if WHERE says none.  One of another
+machine, or of another user, is none: to look at it Emacs would go there, and
+nobody was asked.  A project that is there is said by its name."
+  (unless (and (file-remote-p where) (string-prefix-p "/" where))
+    (or (ponteggio-strumenti-root where (project-known-project-roots))
+        (let ((directory (file-name-as-directory (expand-file-name where))))
+          (and (string-match-p "\\`[/~]" where) (not (file-remote-p directory))
+               (file-directory-p directory) directory)))))
+
+(defun ponteggio-strumenti-agents ()
+  "The buffers of the garzoni that one can write to, terminals out."
+  (seq-filter (lambda (buffer)
+                (eq (car-safe (buffer-local-value 'ponteggio-buffer-what buffer)) 'sessione))
+              (buffer-list)))
+
+(defun ponteggio-strumenti-ids (buffers)
+  "Who may be told, the garzoni in BUFFERS, as an agent is told it: name and id."
+  (if buffers
+      (concat "You may tell: "
+              (mapconcat (lambda (buffer)
+                           (format "%s, id %s" (buffer-name buffer)
+                                   (buffer-local-value 'ponteggio-garzone-id buffer)))
+                         buffers "; "))
+    "There is none you may tell."))
 
 (defun ponteggio-strumenti-leave (buffer)
   "What the agent of the session in BUFFER is let do: its agent and its mode.
@@ -81,25 +102,34 @@ agent of FROM, and it is told only once it is in the mode of FROM."
     (pcase-let* ((`(,agent ,mode) (ponteggio-strumenti-leave from))
                  (buffer (ponteggio-sessione-start directory agent message mode)))
       (format (concat "%s is open in %s, the agent you are in the mode you are in; it is told "
-                      "what you said, and tells the user itself when it waits")
-              (buffer-name buffer) directory))))
+                      "what you said, and tells the user itself when it waits.  Its id: %s")
+              (buffer-name buffer) directory
+              (buffer-local-value 'ponteggio-garzone-id buffer)))))
 
 (defun ponteggio-strumenti-tell (from agent message)
   "Tell AGENT MESSAGE, as one writes to it, for the session in FROM.
-AGENT is the name of a session that is let do what FROM is, and no more."
-  (let ((buffer (get-buffer agent)))
-    (unless (and buffer (eq (car-safe (buffer-local-value 'ponteggio-buffer-what buffer))
-                            'sessione))
+AGENT is the id of a session that is let do what FROM is, and no more."
+  (let* ((agents (ponteggio-strumenti-agents))
+         (buffer (car (memq (ponteggio-garzone-of-id agent) agents))))
+    (unless buffer
       (mcp-server-lib-tool-throw
-       (format "No agent %s: one tells agents, and a terminal is none, it runs what it is sent"
-               agent)))
+       (format (concat "No agent has the id %s: one tells agents, and a terminal is none, it "
+                       "runs what it is sent.  %s")
+               agent
+               (ponteggio-strumenti-ids
+                (seq-filter (lambda (buffer)
+                              (and (not (eq buffer from))
+                                   (equal (ponteggio-strumenti-leave buffer)
+                                          (ponteggio-strumenti-leave from))))
+                            agents)))))
     (unless (equal (ponteggio-strumenti-leave buffer) (ponteggio-strumenti-leave from))
       (mcp-server-lib-tool-throw
-       (format "%s is another agent, or in another mode, than you: the user tells it" agent)))
+       (format "%s is another agent, or in another mode, than you: the user tells it"
+               (buffer-name buffer))))
     (condition-case failure
         (with-current-buffer buffer (ponteggio-sessione-say message))
       (user-error (mcp-server-lib-tool-throw (error-message-string failure))))
-    (format "%s is told" agent)))
+    (format "%s is told" (buffer-name buffer))))
 
 (defun ponteggio-strumenti-tools (from)
   "The tools with which the session in FROM opens agents and tells them.
@@ -118,7 +148,7 @@ MCP Parameters:
                  "Tell AGENT MESSAGE.
 
 MCP Parameters:
-  agent - the name of the agent's buffer, as open-agent gives it
+  agent - the id of the agent, as open-agent gives it
   message - what it is told"
                  (ponteggio-strumenti-tell from agent message)))
     (list (list open :id "open-agent"

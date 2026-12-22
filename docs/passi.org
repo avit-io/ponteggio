@@ -14,8 +14,6 @@ spiega perché.
 
 - *6. Un garzone col suo canale.* Un costruttore invece di due. L'id, che
   oggi sta accanto sul buffer, entra nel valore.
-- *7. I permessi e gli strumenti.* Le leggi su piani generati. Uno strumento
-  trova un garzone dal suo id: oggi dal nome, che puoi cambiare.
 - *8. Il terminale.* Esce da =ponteggio-agents= e dai garzoni.
 - *9. La guida e il README.* Le parole del glossario, dove mancano.
 
@@ -29,11 +27,6 @@ scrivere.
 
 | Legge nel disegno                    | Oggi   | Con che nome, o che cosa manca                                | Passo |
 |--------------------------------------+--------+---------------------------------------------------------------+-------|
-| =permission-reading-asks-nothing=    | esempi | =ponteggio-harness-asks-before-each-change=                   |     7 |
-| =permission-no-change-without-a-yes= | esempi | =ponteggio-harness-asks-before-each-change=                   |     7 |
-| =permission-always-is-no-wider=      | esempi | =ponteggio-harness-always-is-for-every-write-or-one-program=  |     7 |
-| =space-is-the-boundary=              | esempi | =ponteggio-harness-a-model-has-only-its-tools-and-its-folder= |     7 |
-| =tell-reaches-only-who-it-may=       | esempi | =ponteggio-strumenti-are-served-as-an-agent-calls-them=       |     7 |
 | =emacs-is-emacs-for-a-file=          | esempi | =ponteggio-is-emacs-for-a-file=                               |     9 |
 | =emacs-windows-are-yours=            | esempi | =ponteggio-windows-are-yours=                                 |     9 |
 

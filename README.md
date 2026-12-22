@@ -252,8 +252,8 @@ sempre. Oggi ci sono due harness:
 Ciò che cambia il mondo si riconosce dal costruttore del piano: prima di ogni scrittura e di ogni
 comando il garzone chiede (`y`, `a`, `n`), la riga dice `!`, e `C-c p n` ti ci porta. «Sempre» vale
 finché il garzone vive: per una scrittura, tutte le scritture; per un comando, quel programma
-(`make`, non ogni comando). Un no non fa niente, e il modello lo sa. Un percorso fuori dal cantiere
-è un errore che torna al modello. Il prompt è corto (sotto i 600 token, contro gli
+(`make`, non ogni comando). Un no non fa niente, e il modello lo sa. Un percorso fuori dal cantiere,
+o su un'altra macchina (`/ssh:`), è un errore che torna al modello. Il prompt è corto (sotto i 600 token, contro gli
 11.000 di Qwen Code), e se il cantiere ha `AGENTS.md` gli si aggiunge. La chiave di un servizio, se
 serve, viene da `auth-source`; su `localhost` non si cerca.
 

@@ -171,7 +171,8 @@ cambiare qualcosa, in un'altra no. Ne vengono tre regole.
   niente, e una nota nel suo buffer lo dice.
 - *Si dice solo a chi è come te.* =tell= scrive a un garzone dello
   stesso agente e nella stessa modalità di chi scrive. A uno che hai
-  messo in un'altra modalità parli tu.
+  messo in un'altra modalità parli tu. Lo trova dal suo id, che riceve
+  quando lo apre: se rinomini il buffer è ancora lui.
 
 Le risposte ai permessi restano tue: nessuno strumento risponde al posto
 tuo.

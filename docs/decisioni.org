@@ -245,6 +245,21 @@ sempre =run=, anche se legge soltanto: chi lo scrive non lo può garantire.
 =list_files= e =search= hanno comandi fissi, scritti qui, e per questo sono
 =ask=.
 
+** Il confine si guarda prima dal nome (2026-12-22)
+
+Per sapere se un percorso era nel cantiere si seguivano i suoi link, e per
+seguirli Emacs andava dove il nome diceva: con =/ssh:host:/x= si collegava,
+con =/sudo::/x= diventava un altro utente, prima di ogni domanda. L'ha
+trovato la legge, anche nella forma =../../../ssh:host:/x=. Ora si guarda
+prima il nome, e solo se è dentro si seguono i link.
+
+** Un garzone si dice con l'id (2026-12-22)
+
+=tell= lo cercava col nome del buffer. Rinominato, non si trovava più, e chi
+prendeva quel nome riceveva il messaggio. L'id è lungo da copiare per un
+modello piccolo; se sbaglia, la risposta gli dice a chi può scrivere, con gli
+id.
+
 ** =AGENTS.md= sì, =CLAUDE.md= no (2026-12-20)
 
 Il primo lo leggono più agenti, il secondo è di Claude Code.
