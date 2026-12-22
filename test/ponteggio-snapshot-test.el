@@ -34,9 +34,14 @@
   "What they have told.  What is asked can be of more lines, or say nothing.")
 
 (defun ponteggio-snapshot-test--how (told)
-  "How a garzone is that has TOLD what a list says: (STATE OPEN KNOWN)."
-  (pcase-let ((`(,state . ,open) (seq-reduce #'ponteggio-state-after told '((idle)))))
-    (list state open (seq-reduce #'ponteggio-known-after told nil))))
+  "How a garzone is that has TOLD what a list says: (STATE OPEN KNOWN FINISHED).
+Nobody has looked at it since."
+  (pcase-let* ((`((,state . ,open) . ,finished)
+                (seq-reduce (pcase-lambda (`(,how . ,finished) event)
+                              (let ((after (ponteggio-state-after how event)))
+                                (cons after (ponteggio-finished-after finished (car how) (car after) 0))))
+                            told '(((idle)) . (never)))))
+    (list state open (seq-reduce #'ponteggio-known-after told nil) finished)))
 
 (defun ponteggio-snapshot-test--gen ()
   "A generator of what a snapshot is made of: (ALL SELECTED).
@@ -64,7 +69,7 @@ Ponteggio gives, some are made to be taken for one, and some are one's own."
                   (sinopia-gen-element '((terminal) (text nil) (text "s-1")))
                   ;; A terminal has no state; what a garzone told ends often with a request.
                   (sinopia-gen-one-of
-                   (list (lambda (_ _) (list nil nil nil))
+                   (list (lambda (_ _) (list nil nil nil '(never)))
                          (sinopia-gen-map
                           #'ponteggio-snapshot-test--how
                           (sinopia-gen-list (sinopia-gen-element ponteggio-snapshot-test--told)))
@@ -100,27 +105,47 @@ Ponteggio gives, some are made to be taken for one, and some are one's own."
 
 (defun ponteggio-snapshot-test--part (parts id part)
   "Of the garzone ID in PARTS, its PART: `name', `space', `state'..."
-  (seq-some (pcase-lambda (`((garzone ,its ,agent ,space ,channel ,worktree) ,name ,state ,open ,known))
+  (seq-some (pcase-lambda (`((garzone ,its ,agent ,space ,channel ,worktree) ,name ,state ,open ,known ,finished))
               (and (equal its id)
                    (pcase-exhaustive part
                      ('name name) ('space space) ('state state) ('agent agent) ('channel channel)
-                     ('open open) ('known known) ('folder (or worktree space)))))
+                     ('open open) ('known known) ('finished finished) ('folder (or worktree space)))))
             (car parts)))
 
 (defun ponteggio-snapshot-test--count (text)
-  "How many wait, as TEXT, a title or the line, says at its end."
-  (if (string-match "! \\([0-9]+\\)\\'" text) (string-to-number (match-string 1 text)) 0))
+  "How many wait, and how many have finished unseen, as TEXT says at its end: a list.
+TEXT is a title or the line."
+  (string-match "\\(?:! \\([0-9]+\\)\\)?\\(?: ?• \\([0-9]+\\)\\)?\\'" text)
+  (seq-map (lambda (n) (string-to-number (or (match-string n text) "0"))) '(1 2)))
+
+(defun ponteggio-snapshot-test--signs (rows)
+  "What the line has to say of ROWS, by the signs one reads there."
+  (string-join
+   (seq-keep (lambda (sign)
+               (let ((count (seq-count (pcase-lambda (`(,_ ,row)) (string-prefix-p sign (aref row 4))) rows)))
+                 (and (> count 0) (format "%s %d" sign count))))
+             '("!" "•"))
+   " "))
 
 (defconst ponteggio-snapshot-test-laws
   (list
    (ponteggio-snapshot-test--law
     'line-counts-who-waits
-    "The line counts how many of the list wait, and says nothing if none does."
+    "The line counts how many of the list wait, and how many have finished and were not seen.
+Nobody is counted twice, and it says nothing of what is of none."
     (lambda (parts list)
-      (let ((count (seq-count (pcase-lambda (`(,_ ,row)) (equal (aref row 4) "! aspetta"))
-                              (ponteggio-snapshot-test--rows list))))
-        (equal (ponteggio-snapshot-line (ponteggio-snapshot-test--of parts))
-               (if (zerop count) "" (format "! %d" count))))))
+      (let ((rows (ponteggio-snapshot-test--rows list)))
+        (and (equal (ponteggio-snapshot-line (ponteggio-snapshot-test--of parts))
+                    (ponteggio-snapshot-test--signs rows))
+             (seq-every-p
+              (pcase-lambda (`(,id ,row))
+                (equal (aref row 4)
+                       (pcase (list (car (ponteggio-snapshot-test--part parts id 'state))
+                                    (car (ponteggio-snapshot-test--part parts id 'finished)))
+                         (`(waiting ,_) "! aspetta") (`(working ,_) "* lavora")
+                         ('(idle unseen) "• fermo") (`(idle ,_) "fermo")
+                         ('(gone unseen) "• uscito") (`(gone ,_) "~ uscito"))))
+              rows)))))
    (ponteggio-snapshot-test--law
     'next-goes-to-all-who-wait
     "Going to the next that waits, again and again, goes to each once, and then around."
@@ -170,20 +195,19 @@ Of a name that Ponteggio gave, and only of that, the space is left out: its titl
        (ponteggio-snapshot-test--rows list))))
    (ponteggio-snapshot-test--law
     'list-section-counts-who-waits
-    "Each title says how many wait there, and together they are the line.
+    "Each title says how many wait there, or have finished unseen, and together they are the line.
 It says the space too, by its name and where it is, on a line."
     (lambda (parts list)
-      (and (equal (seq-reduce #'+ (seq-map (lambda (section)
-                                             (ponteggio-snapshot-test--count (nth 1 section)))
-                                           list)
-                              0)
+      (and (equal (seq-reduce (lambda (sum section)
+                                (seq-mapn #'+ sum (ponteggio-snapshot-test--count (nth 1 section))))
+                              list '(0 0))
                   (ponteggio-snapshot-test--count
                    (ponteggio-snapshot-line (ponteggio-snapshot-test--of parts))))
            (seq-every-p
             (pcase-lambda (`(,space ,title ,rows))
-              (let ((count (seq-count (pcase-lambda (`(,_ ,row)) (equal (aref row 4) "! aspetta")) rows)))
+              (let ((signs (ponteggio-snapshot-test--signs rows)))
                 (equal title (concat (ponteggio-space-name space) "  " space
-                                     (if (zerop count) "" (format "  ! %d" count))))))
+                                     (if (string-empty-p signs) "" "  ") signs))))
             list))))
    (ponteggio-snapshot-test--law
     'list-keeps-a-space-together
@@ -326,6 +350,11 @@ It says the space too, by its name and where it is, on a line."
            (cons 'many-wait (lambda (parts)
                               (> (seq-count (lambda (one) (eq (car one) 'waiting)) (funcall states parts))
                                  1)))
+           (cons 'one-is-missed (lambda (parts)
+                                  (seq-some (lambda (one) (eq (car (nth 5 one)) 'unseen)) (car parts))))
+           (cons 'both-signs (lambda (parts)
+                               (string-match-p "! .* • " (ponteggio-snapshot-line
+                                                           (ponteggio-snapshot-test--of parts)))))
            (cons 'more-lines (lambda (parts)
                                (seq-some (lambda (one) (string-search "\n" (or (cadr one) "")))
                                          (funcall states parts))))

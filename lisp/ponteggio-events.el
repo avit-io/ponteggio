@@ -175,7 +175,9 @@ once; and who looks at what is known of it, if that has changed."
 
 (defun ponteggio-state-begin (buffer)
   "Make the garzone in BUFFER as it is when a run begins: idle, with nothing open.
-It is as when it says that it is ready, before it can say anything."
+It is as when it says that it is ready, before it can say anything.  How it was
+in the run before is of no account: it has just begun."
+  (with-current-buffer buffer (setq-local ponteggio-buffer-state nil))
   (ponteggio-state-tell buffer (list (ponteggio-told-ready nil nil))))
 
 (provide 'ponteggio-events)

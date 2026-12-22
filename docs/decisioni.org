@@ -125,6 +125,22 @@ un prefisso: =C-x 4=, =C-x 5=, =C-x t=. Il worktree è un altrove: =C-c p w g= e
 Un menu di un tasto resta dove Emacs lo usa: per rispondere a una domanda, non
 per scegliere un'opzione.
 
+** Chi ha finito, e non l'hai visto (2026-12-22)
+
+Un garzone finisce il turno con «quale delle due?», e la riga non diceva niente:
+fermo, come uno che non ha mai cominciato. Ora ha =•= finché non lo guardi, come
+un canale con qualcosa di nuovo in ERC.
+
+- /Non si indovina se è una domanda./ L'agente dice solo che il turno è finito, e
+  un segno che ogni tanto sbaglia si smette di guardarlo.
+- /Basta guardarlo, non serve rispondere./ Fino alla risposta, un lavoro concluso,
+  a cui non c'è niente da dire, terrebbe il segno per sempre.
+- /Accanto allo stato, non dentro/: lo stato resta ciò che dicono gli eventi.
+- /Un'anteprima non è guardare./ =consult-buffer= mostra ogni buffer su cui si
+  passa: spegnerebbe tutto.
+- /Si guarda subito dopo che Emacs ha disegnato, non mentre./ Cambiata mentre si
+  disegna, la riga restava com'era fino al tasto dopo.
+
 ** La domanda è un buffer (2026-12-22)
 
 Per rispondere dall'elenco si poteva chiedere in fondo allo schermo, =y=, =a=

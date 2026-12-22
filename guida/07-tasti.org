@@ -74,11 +74,12 @@ Dentro un terminale vterm:
 
 * I segni di un garzone
 
-Nella sua mode line e nell'elenco.
+Nella sua mode line e nell'elenco; =!= e =•= anche nella riga, col numero.
 
-| =*= | lavora     |
-| =!= | ti aspetta |
-| =~= | è uscito   |
+| =*= | lavora                                                                          |
+| =!= | ti aspetta                                                                      |
+| =•= | ha finito, e non l'hai visto (nella sua mode line non serve: lo stai guardando) |
+| =~= | è uscito                                                                        |
 
 Il capitolo dopo: [[file:08-ricette.org][ricette per le viste]].
 
