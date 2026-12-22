@@ -6,7 +6,7 @@
 ;;
 ;; - a law of the design is a test of its name, or has a row in passi.org, and not both;
 ;; - a row that says a law holds, or has examples, names the tests that say so, and they are;
-;; - the words the glossary has let go are in as many names of lisp/ as passi.org says.
+;; - the words of past versions are in as many names of lisp/ as passi.org says.
 ;;
 ;; Reading is of text, and what does not hold is a list of problems, a value: so the guard has
 ;; a law of its own, on designs that are generated and broken in one way.
@@ -91,7 +91,7 @@ give them, and TESTP says whether a name is that of a test."
               ('arrived "%s: it is a test now: take its row away from passi.org")
               ('state "%s: its state in passi.org is none of verde, esempi, rossa, manca")
               ('untested "%s: passi.org says it is tested, and not by which test, or by one that is not there")
-              ('more (format "%%s: it is in %d names of lisp/, and passi.org says %d: a new name has the new word"
+              ('more (format "%%s: it is in %d names of lisp/, and passi.org says %d: a new name does not use it"
                              (car more) (cadr more)))
               ('fewer (format "%%s: it is in %d names of lisp/, and passi.org says %d: write the new number"
                               (car more) (cadr more))))
@@ -140,7 +140,7 @@ give them, and TESTP says whether a name is that of a test."
       (lambda (name) (ert-test-boundp (intern name)))))))
 
 (ert-deftest ponteggio-disegno-words-that-go-do-not-come-back ()
-  "The words the glossary has let go are in as many names as passi.org says."
+  "The words of past versions are in as many names as passi.org says."
   (let ((words (seq-map (pcase-lambda (`(,word ,count . ,_)) (cons word (string-to-number count)))
                         (ponteggio-disegno-rows (ponteggio-disegno--file "docs/passi.org")
                                                 "Le parole che escono")))

@@ -113,15 +113,6 @@ If it cannot be, THEN is not called, and a note says why."
   (goal text)
   (reached text))
 
-(defun ponteggio-sessione--brief (text)
-  "The first line of TEXT that says something, and of that what fits in a line.
-A fence of Markdown, which agents put around what a tool gave, says nothing."
-  (truncate-string-to-width
-   (or (seq-find (lambda (line) (not (or (string-blank-p line) (string-prefix-p "```" line))))
-                 (split-string text "\n"))
-       "")
-   160 nil nil "…"))
-
 (defun ponteggio-sessione--shown (event)
   "What one reads of EVENT, a `ponteggio-told', whatever came before it."
   (pcase-exhaustive event
@@ -132,9 +123,9 @@ A fence of Markdown, which agents put around what a tool gave, says nothing."
     (`(use ,tool ,input)
      (if (string-empty-p input)
          (format "\n[%s]\n" tool)
-       (format "\n[%s] %s\n" tool (ponteggio-sessione--brief input))))
+       (format "\n[%s] %s\n" tool (ponteggio-brief input))))
     (`(result ,ok ,text)
-     (let ((brief (ponteggio-sessione--brief text)))
+     (let ((brief (ponteggio-brief text)))
        (if (string-empty-p brief) "" (format "  %s %s\n" (if ok "=" "!") brief))))
     (`(note ,text) (format "  # %s\n" text))
     (`(ask ,_ ,tool ,request)
@@ -161,7 +152,7 @@ A fence of Markdown, which agents put around what a tool gave, says nothing."
          (concat (mapconcat (lambda (line) (concat "  | " line)) (split-string text "\n") "\n")
                  "\n"))))
     (`(helped ,_ ,ok ,text)
-     (format "  %s helper: %s\n" (if ok "=" "!") (ponteggio-sessione--brief text)))
+     (format "  %s helper: %s\n" (if ok "=" "!") (ponteggio-brief text)))
     (`(goal ,text) (format "\n[goal] %s\n" text))
     (`(reached ,text) (format "  = goal reached: %s\n" text))))
 
@@ -352,13 +343,13 @@ header says, and its text, to which what the event shows is added."
 (defun ponteggio-sessione-run (buffer)
   "Begin the session that BUFFER is, in BUFFER, and give BUFFER.
 If it has an id it is taken up again, and what was read stays; otherwise it is
-new, and the agent gives it its id.  It is an avvio: what an old one still
+new, and the agent gives it its id.  It is a new run: what an old one still
 tells is not heard."
   (with-current-buffer buffer
     (when (assq 'said ponteggio-sessione-pending)
       (user-error "The agent is in a turn: C-c C-c stops it"))
     (let ((channel (ponteggio-sessione-channel ponteggio-buffer-what)))
-      (setq-local ponteggio-garzone-avvio (ponteggio-garzone-new-token))
+      (setq-local ponteggio-garzone-token (ponteggio-garzone-new-token))
       (ponteggio-canale-run channel buffer)))
   buffer)
 
@@ -388,7 +379,7 @@ One does not write in it: its keys are commands.
 
 (defun ponteggio-sessione-open (name what &optional first mode)
   "Open WHAT, a session, in a buffer named NAME, and give the buffer.
-The buffer says what it is, as `ponteggio-pontata-read' reads it.  FIRST, if
+The buffer says what it is, as `ponteggio-snapshot-read' reads it.  FIRST, if
 given, is said as soon as the session has begun, and in MODE, if given: if the
 agent cannot be in it, FIRST is not said."
   (pcase-let* ((`(sessione ,_ ,directory ,_) what)

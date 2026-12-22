@@ -45,11 +45,11 @@ schermo alle spalle.
 (ponteggio-garzone-step '(working) '(permission "Bash"))   ; ⇒ (waiting "Bash")
 
 ;; Ciò che un comando sa del frame è un valore, letto in un punto solo.
-(ponteggio-pontata-line (ponteggio-pontata-read))           ; ⇒ "! 1"
+(ponteggio-snapshot-line (ponteggio-snapshot-read))         ; ⇒ "! 1"
 ```
 
-Il codice usa ancora alcune parole vecchie: un garzone in terminale è `(garzone …)`, uno in testo
-`(sessione …)`, il cantiere è lo `space`. Si allineano un pezzo alla volta.
+Il codice è in inglese: il cantiere è lo `space`, lo stato lo `state`. Un garzone in terminale è
+`(garzone …)`, uno in testo `(sessione …)`.
 
 ## L'idea
 
@@ -86,7 +86,8 @@ terminale, dove gli altri tasti vanno a chi ci lavora.
 | `C-c p S` | `ponteggio-sessione` | apre dove sei un garzone nel canale testo, in una cartella; col prefisso chiede quale agente |
 | `C-c p G` | `ponteggio-garzone-again` | rilancia il garzone uscito; in testo riprende la conversazione |
 | `C-c p n` | `ponteggio-next`    | va al prossimo garzone che ti aspetta, in qualunque cantiere          |
-| `C-c p s` | `ponteggio-show`    | va a un garzone, di qualunque cantiere: prima propone quelli che non si vedono |
+| `C-c p s` | `ponteggio-show`    | va a un garzone, di qualunque cantiere; chiede come `C-x b`           |
+| `C-c p e` | `ponteggio-list`    | l'elenco dei garzoni: chi aspetta e che cosa chiede; `RET` ci va       |
 | `C-c p t` | `ponteggio-terminal` | va al terminale del progetto, e lo apre dove sei se non c'è; col prefisso, un altro |
 | `C-c p l` | `ponteggio-send` | manda la riga, o la regione, al terminale del progetto; col prefisso chiede a quale (diventerà: chiede sempre, e propone l'ultimo) |
 

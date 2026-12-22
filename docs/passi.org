@@ -12,9 +12,6 @@ Un passo è una PR. Prima la legge, che è rossa; poi il codice, che la fa
 verde. I test di prima restano verdi: se uno cambia ciò che dice, la PR
 spiega perché.
 
-- *4. L'elenco.* Tiene l'id dei garzoni, non il nome. Una legge alla
-  volta: la voce è una riga, =RET= non crea buffer, segue chi si chiude e
-  si rinomina, il cursore resta, l'ordine è suo.
 - *5. Uno stato solo.* Gli hook si leggono nella lingua degli eventi, e
   =ponteggio-garzone-step= se ne va. Ciò che un processo finito aveva ancora da
   raccontare non lo fa tornare al lavoro: oggi sì, e manca la legge.
@@ -23,7 +20,7 @@ spiega perché.
 - *7. I permessi e gli strumenti.* Le leggi su piani generati. Uno strumento
   trova un garzone dal suo id: oggi dal nome, che puoi cambiare.
 - *8. Il terminale.* Esce da =ponteggio-agents= e dai garzoni.
-- *9. I file e la guida.* I nomi dei file, il README, le parole rimaste.
+- *9. La guida e il README.* Le parole del glossario, dove mancano.
 
 Le funzioni nuove, [[file:proposte/worktree.org][worktree]] compreso, vengono dopo.
 
@@ -33,86 +30,26 @@ Le funzioni nuove, [[file:proposte/worktree.org][worktree]] compreso, vengono do
 legge. /Rossa/: scritta e provata, il codice non la soddisfa. /Manca/: da
 scrivere.
 
-| Legge nel disegno                       | Oggi   | Con che nome, o che cosa manca                                          | Passo |
-|-----------------------------------------+--------+-------------------------------------------------------------------------+-------|
-| =stato-aspetta-when-something-is-asked= | verde  | =ponteggio-sessione-waits-when-something-is-asked=                      |     5 |
-| =stato-lavora-while-an-aiutante-does=   | verde  | =ponteggio-sessione-is-not-idle-while-a-helper-works=                   |     5 |
-| =stato-turno-is-from-detto-to-finito=   | verde  | =ponteggio-sessione-is-in-a-turn-from-what-you-say-to-its-end=          |     5 |
-| =stato-pronto-begins-again=             | manca  | oggi =ready= non cambia lo stato                                        |     5 |
-| =stato-uscito-closes-everything=        | manca  |                                                                         |     5 |
-| =hook-reads-what-it-writes=             | verde  | =ponteggio-event-codec-there-and-back=, =ponteggio-event-codec-settles= |     5 |
-| =hook-tells-the-stato=                  | manca  | ce ne sono quattro, di =ponteggio-garzone-step=                         |     5 |
-| =acp-patch-gives-the-new-text=          | verde  | =ponteggio-sessione-patch-gives-the-new-text=                           |     9 |
-| =riga-counts-the-attese=                | esempi | =ponteggio-line-says-how-many-wait=                                     |     4 |
-| =next-goes-to-every-attesa=             | esempi | =ponteggio-next-goes-to-who-waits=                                      |     4 |
-| =elenco-has-each-garzone-once=          | esempi | =ponteggio-list-has-a-row-for-each-garzone=                             |     4 |
-| =elenco-keeps-a-cantiere-together=      | esempi | =ponteggio-list-has-a-row-for-each-garzone=                             |     4 |
-| =elenco-order-is-its-own=               | manca  | oggi l'ordine è quello dei buffer visti per ultimi                      |     4 |
-| =elenco-only-who-aspetta-asks=          | esempi | =ponteggio-list-has-a-row-for-each-garzone=                             |     4 |
-| =elenco-voce-is-a-line=                 | rossa  | un comando su più righe spezza la tabella                               |     4 |
-| =elenco-shows-the-istantanea=           | rossa  | non segue chi è chiuso o rinominato                                     |     4 |
-| =elenco-ret-makes-no-buffer=            | rossa  | su una voce vecchia crea un buffer vuoto                                |     4 |
-| =elenco-keeps-the-garzone-one-is-on=    | rossa  | da un'altra finestra il cursore torna in cima                           |     4 |
-| =testo-shows-every-evento=              | verde  | =ponteggio-sessione-shows-every-event=                                  |     9 |
-| =testo-a-reply-is-its-pieces=           | verde  | =ponteggio-sessione-a-reply-is-its-pieces=                              |     9 |
-| =testo-brief-is-a-line=                 | verde  | =ponteggio-sessione-brief-is-a-line=                                    |     9 |
-| =testo-obiettivi-are-yours=             | verde  | =ponteggio-sessione-goals-are-yours=                                    |     9 |
-| =permesso-reading-asks-nothing=         | esempi | =ponteggio-harness-asks-before-each-change=                             |     7 |
-| =permesso-no-change-without-a-yes=      | esempi | =ponteggio-harness-asks-before-each-change=                             |     7 |
-| =permesso-sempre-is-no-wider=           | esempi | =ponteggio-harness-always-is-for-every-write-or-one-program=            |     7 |
-| =cantiere-is-the-boundary=              | esempi | =ponteggio-harness-a-model-has-only-its-tools-and-its-folder=           |     7 |
-| =tell-reaches-only-who-it-may=          | esempi | =ponteggio-strumenti-are-served-as-an-agent-calls-them=                 |     7 |
-| =emacs-is-emacs-for-a-file=             | esempi | =ponteggio-is-emacs-for-a-file=                                         |     9 |
-| =emacs-windows-are-yours=               | esempi | =ponteggio-windows-are-yours=                                           |     9 |
-
-* Le parole
-
-| Nel codice di oggi                                      | Nel disegno                            | Passo |
-|---------------------------------------------------------+----------------------------------------+-------|
-| =ponteggio-what=: =garzone=, =sessione=                 | =garzone=, col suo canale              |     6 |
-| =ponteggio-buffer-space=, =ponteggio-space-of=          | cantiere                               |     6 |
-| =ponteggio-state=: =idle=, =working=, =waiting=, =gone= | =fermo=, =lavora=, =aspetta=, =uscito= |     5 |
-| =ponteggio-event= e =ponteggio-told=                    | =ponteggio-evento=, una lingua sola    |     5 |
-| =ponteggio-canale-run= e gli altri quattro              | della fonte                            |     6 |
-| =ponteggio-snapshot=, =ponteggio-pontata-read=          | istantanea                             |     4 |
-| =ponteggio-pontata-line=, =ponteggio-list=              | riga, elenco                           |     4 |
-| l'agente =shell=                                        | un terminale                           |     8 |
-
-Gli eventi, uno per uno:
-
-| Oggi       | Nel disegno | Oggi       | Nel disegno         | Oggi      | Nel disegno       |
-|------------+-------------+------------+---------------------+-----------+-------------------|
-| =ready=    | =pronto=    | =note=     | =nota=              | =plan=    | =piano=           |
-| =mode=     | =modalita=  | =ask=      | =chiede=            | =helper=  | =aiutante=        |
-| =said=     | =detto=     | =answered= | =risposto=          | =aside=   | =aiutante-racconta= |
-| =reply=    | =dice=      | =done=     | =finito=            | =helped=  | =aiutante-torna=  |
-| =use=      | =usa=       | =end=      | =uscito=            | =goal=    | =obiettivo=       |
-| =result=   | =esito=     | =change=   | =cambia=            | =reached= | =raggiunto=       |
+| Legge nel disegno                    | Oggi   | Con che nome, o che cosa manca                                | Passo |
+|--------------------------------------+--------+---------------------------------------------------------------+-------|
+| =state-ready-begins-again=           | manca  | oggi =ready= non cambia lo stato                              |     5 |
+| =state-gone-closes-everything=       | manca  |                                                               |     5 |
+| =hook-tells-the-state=               | manca  | ce ne sono quattro, di =ponteggio-garzone-step=               |     5 |
+| =permission-reading-asks-nothing=    | esempi | =ponteggio-harness-asks-before-each-change=                   |     7 |
+| =permission-no-change-without-a-yes= | esempi | =ponteggio-harness-asks-before-each-change=                   |     7 |
+| =permission-always-is-no-wider=      | esempi | =ponteggio-harness-always-is-for-every-write-or-one-program=  |     7 |
+| =space-is-the-boundary=              | esempi | =ponteggio-harness-a-model-has-only-its-tools-and-its-folder= |     7 |
+| =tell-reaches-only-who-it-may=       | esempi | =ponteggio-strumenti-are-served-as-an-agent-calls-them=       |     7 |
+| =emacs-is-emacs-for-a-file=          | esempi | =ponteggio-is-emacs-for-a-file=                               |     9 |
+| =emacs-windows-are-yours=            | esempi | =ponteggio-windows-are-yours=                                 |     9 |
 
 * Le parole che escono
 
-In quanti nomi di =lisp/= c'è ancora ognuna. Un nome nuovo usa la parola
-nuova, quindi il numero scende soltanto; quando scende si scrive qui, e a
-zero la riga resta: la parola non torna.
+Parole di versioni passate, che non dicono più niente: un nome nuovo non le
+usa. In quanti nomi di =lisp/= c'è ancora ognuna; quando scende si scrive
+qui, e a zero la riga resta. Non è un elenco di nomi da tradurre.
 
-| Parola     | Nomi | Si dice                        |
-|------------+------+--------------------------------|
-| =space=    |    6 | cantiere                       |
-| =sessione= |   47 | testo, o garzone               |
-| =pontata=  |    5 | garzone, o istantanea          |
-| =snapshot= |   12 | istantanea                     |
-| =told=     |   21 | evento                         |
-| =tile=     |    0 | gettone                        |
-
-* I file
-
-| Oggi                                  | Nel disegno                                      |
-|---------------------------------------+--------------------------------------------------|
-| =ponteggio-pontata=                   | =ponteggio-garzone= e =ponteggio-istantanea=     |
-| =ponteggio-garzone=                   | =ponteggio-terminale=                            |
-| =ponteggio-sessione=                  | =ponteggio-testo=                                |
-| =-acp=, =-harness=, =-strumenti=      | restano                                          |
-
-Chi ha una configurazione usa alcuni di questi nomi (=ponteggio-garzone=,
-=ponteggio-sessione=, =ponteggio-space-of=): il passo che li cambia lo dice
-nel README.
+| Parola    | Nomi | Che cos'era                                             |
+|-----------+------+---------------------------------------------------------|
+| =pontata= |    2 | i garzoni di uno schermo, prima delle finestre di Emacs |
+| =tile=    |    0 | un garzone in una pontata                               |
