@@ -9,7 +9,8 @@
 ;; The door of the package: it requires the parts, so that (require 'ponteggio) is enough.
 ;;
 ;; - `ponteggio-pontata': who works in a space, its state, and who waits for you
-;; - `ponteggio-garzone': an agent in a terminal, its events and its state
+;; - `ponteggio-events': what a garzone tells, and how it is after
+;; - `ponteggio-garzone': an agent in a terminal, and what its hooks tell
 ;; - `ponteggio-sessione': an agent without its terminal, and what one reads of it
 ;; - `ponteggio-acp': the channel of an agent that speaks ACP
 ;; - `ponteggio-strumenti': what an agent can do with Ponteggio, the tools it is given
@@ -25,6 +26,7 @@
 ;;; Code:
 
 (require 'ponteggio-pontata)
+(require 'ponteggio-events)
 (require 'ponteggio-garzone)
 (require 'ponteggio-sessione)
 (require 'ponteggio-strumenti)

@@ -145,9 +145,14 @@ Non ogni agente li dice tutti: la sua fonte dice quali.
 
 Lo stato dopo un evento è una funzione pura, che tiene anche ciò che è
 *aperto*: il turno, le richieste senza risposta, gli aiutanti via.
+È una sola, per il terminale e per il testo.
+
+- =ready= ricomincia: è fermo, e niente è aperto.
+- =end= chiude tutto. Da uscito si torna solo con =ready= o con =said=: ciò
+  che un processo finito aveva ancora da raccontare non conta.
 
 #+begin_example
-ponteggio-sessione-after : (State . open) × Event → (State . open)
+ponteggio-state-after : (State . open) × Event → (State . open)
 #+end_example
 
 ** L'istantanea
@@ -374,13 +379,13 @@ sezione: una legge nominata qui è un test, o [[file:passi.org][passi]] dice che
 
 ** Lo stato
 
-| Legge                                                          | Che cosa dice                                                     |
-|----------------------------------------------------------------+-------------------------------------------------------------------|
-| =ponteggio-sessione-waits-when-something-is-asked=             | aspetta quando qualcosa è chiesto e senza risposta, e solo allora |
-| =ponteggio-sessione-is-not-idle-while-a-helper-works=          | non è fermo finché un aiutante non è tornato                      |
-| =ponteggio-sessione-is-in-a-turn-from-what-you-say-to-its-end= | un turno va da ciò che dici alla sua fine, uno alla volta         |
-| =state-ready-begins-again=                                     | dopo =ready= è fermo, e niente è aperto                           |
-| =state-gone-closes-everything=                                 | dopo =end= niente è aperto                                        |
+| Legge                                                          | Che cosa dice                                                               |
+|----------------------------------------------------------------+-----------------------------------------------------------------------------|
+| =ponteggio-sessione-waits-when-something-is-asked=             | aspetta quando qualcosa è chiesto e senza risposta, e solo allora           |
+| =ponteggio-sessione-is-not-idle-while-a-helper-works=          | non è fermo finché un aiutante non è tornato                                |
+| =ponteggio-sessione-is-in-a-turn-from-what-you-say-to-its-end= | un turno va da ciò che dici alla sua fine, uno alla volta                   |
+| =state-ready-begins-again=                                     | dopo =ready= è fermo, e niente è aperto                                     |
+| =state-gone-closes-everything=                                 | dopo =end= niente è aperto, e ciò che arriva tardi non lo riporta al lavoro |
 
 ** Le fonti
 
@@ -455,8 +460,9 @@ prima di un push.
 #+begin_example
 ponteggio                la porta
 ponteggio-pontata        garzone e stato, il buffer che li porta; la riga, l'elenco, andare a un garzone
+  └ ponteggio-events     gli eventi, e lo stato dopo un evento, per tutti
   └ ponteggio-garzone    il canale terminale, i suoi hook, e i terminali
-  └ ponteggio-sessione   il canale testo: gli eventi, il buffer e i comandi
+  └ ponteggio-sessione   il canale testo: il buffer e i comandi
       └ ponteggio-acp        la fonte di chi parla ACP
       └ ponteggio-harness    la fonte di un modello
 ponteggio-strumenti      i tuoi gesti, dati a un garzone
@@ -465,11 +471,11 @@ ponteggio-strumenti      i tuoi gesti, dati a un garzone
 Le frecce vanno in un verso solo. I punti dove si tocca il mondo sono
 pochi, e ognuno è uno:
 
-| Che cosa                      | Dove                      |
-|-------------------------------+---------------------------|
-| si leggono i garzoni          | =ponteggio-snapshot-read= |
-| cambia lo stato di un garzone | =ponteggio-state-set=     |
-| si va a un buffer             | =ponteggio-go=            |
+| Che cosa             | Dove                      |
+|----------------------+---------------------------|
+| si leggono i garzoni | =ponteggio-snapshot-read= |
+| un garzone racconta  | =ponteggio-state-tell=    |
+| si va a un buffer    | =ponteggio-go=            |
 
 Chi vuole sapere quando uno stato cambia si aggiunge a
 =ponteggio-state-functions=: il messaggio nell'echo area e l'elenco fanno

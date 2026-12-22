@@ -596,8 +596,7 @@ There is no process: the garzone is ready at once."
                                        harness default-directory
                                        (ponteggio-harness--agents-text default-directory)))))))
     (add-hook 'kill-buffer-hook #'ponteggio-harness--drop nil t)
-    (setq-local ponteggio-sessione-pending nil)
-    (ponteggio-state-set buffer (ponteggio-state-idle))
+    (ponteggio-state-begin buffer)
     (ponteggio-sessione-event buffer (ponteggio-told-ready nil nil))))
 
 (cl-defmethod ponteggio-canale-say ((_channel (head model)) buffer text)

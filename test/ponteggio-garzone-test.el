@@ -22,8 +22,7 @@
 (cl-defmethod ponteggio-canale-run ((_channel (head quiet)) buffer)
   "Begin in BUFFER: ready at once, with the conversation it had, or a new one."
   (with-current-buffer buffer
-    (setq-local ponteggio-sessione-pending nil)
-    (ponteggio-state-set buffer (ponteggio-state-idle))
+    (ponteggio-state-begin buffer)
     (ponteggio-sessione-event buffer (ponteggio-told-ready (or (nth 3 ponteggio-buffer-what) "s-1")
                                                            nil))))
 
@@ -35,8 +34,10 @@
         (ponteggio-garzone-terminal #'ignore)
         (server-process t)
         (inhibit-message t))
-    (unwind-protect (save-window-excursion (funcall thunk))
-      (seq-do #'kill-buffer (ponteggio-garzone-test--all)))))
+    ;; No process is there, and it is not to be taken for one that has ended.
+    (cl-letf (((symbol-function 'ponteggio-garzone--watch) #'ignore))
+      (unwind-protect (save-window-excursion (funcall thunk))
+        (seq-do #'kill-buffer (ponteggio-garzone-test--all))))))
 
 (defun ponteggio-garzone-test--all ()
   "The buffers of the garzoni there are."
@@ -79,9 +80,9 @@ EVENT is a pair: what is told in a terminal, and in text."
 (defconst ponteggio-garzone-test--events
   '(((start) . (reply "x")) ((prompt) . (said "x")) ((tool) . (result t "x"))
     ((permission "Bash") . (ask 1 "Bash" nil)) ((notice "permission_prompt") . (ask 2 "Edit" nil))
-    ((stop) . (done t)) ((end) . (end)) ((tool) . (answered 1 t)) ((tool) . (goal "x"))
+    ((stop) . (done t)) ((end) . (end)) ((end) . (end)) ((tool) . (answered 1 t)) ((tool) . (goal "x"))
     ((tool) . (helper 1 "x")) ((stop) . (note "x")))
-  "What a garzone can tell: in a terminal, and in text.")
+  "What a garzone can tell: in a terminal, and in text.  That it ends counts twice.")
 
 (defun ponteggio-garzone-test--gen-steps ()
   "A generator of what happens, after two garzoni are opened, one in each channel.
@@ -115,7 +116,7 @@ A step has the place of the garzone it happens to, among those opened."
        (pcase-exhaustive what
          ('tell (ponteggio-garzone-test--told buffer (car rest)))
          ('rename (with-current-buffer buffer (rename-buffer (car rest) t)))
-         ('again (unless (assq 'said (buffer-local-value 'ponteggio-sessione-pending buffer))
+         ('again (unless (assq 'said (buffer-local-value 'ponteggio-buffer-pending buffer))
                    (with-current-buffer buffer (ponteggio-garzone-again))))
          ('close (kill-buffer buffer))))
      ids)))
@@ -132,7 +133,7 @@ A step has the place of the garzone it happens to, among those opened."
   (when-let* ((buffer (ponteggio-garzone-test--get id)))
     (list (ponteggio-garzone-test--who id)
           (buffer-local-value 'ponteggio-buffer-state buffer)
-          (buffer-local-value 'ponteggio-sessione-pending buffer)
+          (buffer-local-value 'ponteggio-buffer-pending buffer)
           (with-current-buffer buffer (buffer-string)))))
 
 (defun ponteggio-garzone-test--after (steps then)
@@ -285,6 +286,31 @@ The laws above have a source made here; this is that of ACP, with its library ke
              (funcall call :on-success '((stopReason . "end_turn")))
              (funcall call :on-failure '((message . "the process has ended")))
              (should (equal (funcall see) before)))))))))
+
+(ert-deftest ponteggio-acp-is-not-ready-when-it-has-ended ()
+  "That it has begun can be read when its process has ended already: it stays gone."
+  (ponteggio-garzone-test--in-a-yard
+   (lambda ()
+     (seq-do
+      (pcase-lambda (`(,lives . ,state))
+        (let* ((buffer (ponteggio-garzone-test--get (ponteggio-garzone-test--open 'testo "/w/")))
+               (process (make-pipe-process :name "agent" :noquery t))
+               (asked nil)
+               (answer (lambda (result) (funcall (plist-get asked :on-success) result))))
+          (cl-letf (((symbol-function 'acp-send-request)
+                     (lambda (&rest request) (setq asked request)))
+                    ((symbol-function 'acp-subscribe-to-notifications) #'ignore)
+                    ((symbol-function 'acp-subscribe-to-requests) #'ignore)
+                    ((symbol-function 'ponteggio-acp--servers) #'ignore))
+            (ponteggio-acp--begin (list (cons :process process)) buffer)
+            (funcall answer nil)
+            (unless lives
+              (delete-process process)
+              (ponteggio-sessione-event buffer (ponteggio-told-end)))
+            (funcall answer '((sessionId . "s-2"))))
+          (should (equal (buffer-local-value 'ponteggio-buffer-state buffer) state))
+          (when lives (delete-process process))))
+      '((t idle) (nil gone))))))
 
 (provide 'ponteggio-garzone-test)
 ;;; ponteggio-garzone-test.el ends here

@@ -322,56 +322,47 @@ Once for each change, with the state before and after, in the buffer of the agen
   "A generator of events: the one of their codec."
   (sinopia-codec-gen ponteggio-event-codec))
 
-(defun ponteggio-test--gen-state ()
-  "A generator of states, also of ones that wait for a tool or for something else."
-  (sinopia-gen-element (list (ponteggio-state-idle) (ponteggio-state-working) (ponteggio-state-gone)
-                             (ponteggio-state-waiting "Bash") (ponteggio-state-waiting nil))))
+(defun ponteggio-test--hook-says (state hook)
+  "The state after HOOK of a garzone in STATE, as the table of design.org says it.
+It is written here again, and not taken from the code, to be compared with it."
+  (pcase-exhaustive hook
+    ('(start) '(idle))
+    ('(prompt) '(working))
+    ((guard (equal state '(gone))) state)
+    ('(tool) '(working))
+    (`(permission ,tool) (list 'waiting tool))
+    (`(notice ,kind)
+     (if (and (member kind '("permission_prompt" "elicitation_dialog" "elicitation_url_dialog"
+                             "agent_needs_input"))
+              (not (eq (car state) 'waiting)))
+         '(waiting nil)
+       state))
+    ('(stop) '(idle))
+    ('(end) '(gone))))
 
-(defconst ponteggio-test-step-laws
-  (list
-   (sinopia-law 'ponteggio-step-gives-a-state
-                "After any event a garzone is in a state."
-                (list (ponteggio-test--gen-state) (ponteggio-test--gen-event))
-                (lambda (state event)
-                  (funcall (sinopia-card-pred ponteggio-state)
-                           (ponteggio-garzone-step state event))))
-   (sinopia-law 'ponteggio-step-is-said-by-the-event
-                "But for a notification, the event says the state: what was before does not count."
-                (list (ponteggio-test--gen-state) (ponteggio-test--gen-state)
-                      (ponteggio-test--gen-event))
-                (lambda (one other event)
-                  (or (eq (car event) 'notice)
-                      (equal (ponteggio-garzone-step one event)
-                             (ponteggio-garzone-step other event)))))
-   (sinopia-law 'ponteggio-step-waits-when-it-is-asked
-                "A notification that asks makes it wait, and does not forget what it waited for."
-                (list (ponteggio-test--gen-state)
-                      (sinopia-gen-element ponteggio-garzone-asking))
-                (lambda (state kind)
-                  (let ((after (ponteggio-garzone-step state (ponteggio-event-notice kind))))
-                    (if (eq (car state) 'waiting)
-                        (equal after state)
-                      (equal after (ponteggio-state-waiting nil))))))
-   (sinopia-law 'ponteggio-step-is-not-moved-by-other-notices
-                "A notification that does not ask changes nothing."
-                (list (ponteggio-test--gen-state)
-                      (sinopia-gen-element '("idle_prompt" "auth_success" "agent_completed")))
-                (lambda (state kind)
-                  (equal (ponteggio-garzone-step state (ponteggio-event-notice kind)) state))))
-  "The laws of `ponteggio-garzone-step'.")
+(defun ponteggio-test--after-hooks (hooks)
+  "The state of a garzone after HOOKS, read into events."
+  (car (ponteggio-test--after (seq-mapcat #'ponteggio-event-told hooks))))
 
-(seq-do #'sinopia-law-ert ponteggio-test-step-laws)
+(sinopia-law-ert
+ (sinopia-law 'hook-tells-the-state
+              "After any hooks, the state is the one the table of the design says."
+              (list (sinopia-gen-list (ponteggio-test--gen-event)))
+              (lambda (hooks)
+                (equal (ponteggio-test--after-hooks hooks)
+                       (seq-reduce #'ponteggio-test--hook-says hooks '(idle))))))
 
-(ert-deftest ponteggio-step-follows-a-turn ()
-  "A turn of Claude Code, an event after the other, and the state after each."
-  (should (equal (cdr (seq-reduce (pcase-lambda (`(,state . ,seen) event)
-                                    (let ((after (ponteggio-garzone-step state event)))
-                                      (cons after (append seen (list after)))))
-                                  '((start) (prompt) (permission "Bash") (notice "permission_prompt")
-                                    (tool) (notice "idle_prompt") (stop) (end))
-                                  (list (ponteggio-state-idle))))
-                 '((idle) (working) (waiting "Bash") (waiting "Bash")
-                   (working) (working) (idle) (gone)))))
+(ert-deftest ponteggio-hooks-follow-a-turn ()
+  "A turn of Claude Code, a hook after the other, and the state after each."
+  (let ((hooks '((start) (prompt) (permission "Bash") (notice "permission_prompt") (tool)
+                 (notice "idle_prompt") (permission "Bash") (permission "Edit") (stop) (end)
+                 ;; What comes late, when it is gone; and then /clear, which begins again.
+                 (stop) (notice "permission_prompt") (start))))
+    (should (equal (seq-map (lambda (n) (ponteggio-test--after-hooks (seq-take hooks n)))
+                            (number-sequence 1 (length hooks)))
+                   '((idle) (working) (waiting "Bash") (waiting "Bash") (working)
+                     (working) (waiting "Bash") (waiting "Edit") (idle) (gone)
+                     (gone) (gone) (idle))))))
 
 (ert-deftest ponteggio-settings-give-every-event-the-one-command ()
   "The JSON of the settings, read again: a hook for each event, all the same."
@@ -1073,7 +1064,7 @@ as envrc gives one."
 (ert-deftest ponteggio-sessione-works-while-a-helper-does ()
   "The turn ends with a helper still at work: the session works until it is back."
   (let ((after (lambda (events)
-                 (seq-reduce #'ponteggio-sessione-after events (list (ponteggio-state-idle))))))
+                 (seq-reduce #'ponteggio-state-after events (list (ponteggio-state-idle))))))
     (should (equal (funcall after '((said "x") (helper "t-2" "read") (done t)))
                    '((working) (helper "t-2" "read"))))
     (should (equal (funcall after '((said "x") (helper "t-2" "read") (done t)
@@ -1086,10 +1077,10 @@ as envrc gives one."
                    '((working) (helper "t-2" "read"))))
     (should (equal (funcall after '((helper "t-2" "read") (end))) '((gone))))))
 
-(ert-deftest ponteggio-sessione-after-knows-what-is-asked ()
+(ert-deftest ponteggio-state-after-knows-what-is-asked ()
   "Two requests, answered the second first: it waits until both are."
   (let ((after (lambda (events)
-                 (seq-reduce #'ponteggio-sessione-after events (list (ponteggio-state-idle))))))
+                 (seq-reduce #'ponteggio-state-after events (list (ponteggio-state-idle))))))
     (should (equal (funcall after '((said "x") (ask 1 "Write" nil) (ask 2 "Bash" nil)))
                    '((waiting "Write") (said "x") (ask 1 "Write" nil) (ask 2 "Bash" nil))))
     ;; What you said is the turn: it is there until the turn ends.
@@ -1125,7 +1116,7 @@ as envrc gives one."
 
 (defun ponteggio-test--after (events)
   "The session after EVENTS, from idle: (STATE . PENDING)."
-  (seq-reduce #'ponteggio-sessione-after events (list (ponteggio-state-idle))))
+  (seq-reduce #'ponteggio-state-after events (list (ponteggio-state-idle))))
 
 (sinopia-law-ert
  (sinopia-law 'ponteggio-sessione-waits-when-something-is-asked
@@ -1145,13 +1136,28 @@ as envrc gives one."
 
 (sinopia-law-ert
  (sinopia-law 'ponteggio-sessione-is-in-a-turn-from-what-you-say-to-its-end
-              "A turn is from what you say to its end, or the end of the agent: one at a time."
+              "A turn is from what you say to its end, or that of the agent, or a new beginning."
               (list (ponteggio-test--gen-turns))
               (lambda (events)
                 (equal (and (assq 'said (cdr (ponteggio-test--after events))) t)
                        (seq-reduce (lambda (in event)
-                                     (pcase (car event) ('said t) ((or 'done 'end) nil) (_ in)))
+                                     (pcase (car event) ('said t) ((or 'done 'end 'ready) nil) (_ in)))
                                    events nil)))))
+
+(sinopia-law-ert
+ (sinopia-law 'state-ready-begins-again
+              "Whatever was there, after it is ready it is idle, and nothing is open."
+              (list (ponteggio-test--gen-turns))
+              (lambda (events)
+                (equal (ponteggio-test--after (append events '((ready "s" nil)))) '((idle))))))
+
+(sinopia-law-ert
+ (sinopia-law 'state-gone-closes-everything
+              "After its end nothing is open, and what is told late does not take it back to work."
+              (list (ponteggio-test--gen-turns) (ponteggio-test--gen-turns))
+              (lambda (events late)
+                (let ((late (seq-remove (lambda (event) (memq (car event) '(ready said))) late)))
+                  (equal (ponteggio-test--after (append events '((end)) late)) '((gone)))))))
 
 (sinopia-law-ert
  (sinopia-law 'ponteggio-sessione-shows-every-event
@@ -1222,19 +1228,13 @@ Nil if the lines the patch says were there are not."
                      (cons (concat text (ponteggio-sessione-show event before)) event))
                    events '("" . nil))))
 
-(ert-deftest ponteggio-sessione-step-follows-a-turn ()
+(ert-deftest ponteggio-state-follows-a-turn ()
   "The state after each event: it works from what one says to the end of the turn."
-  (should (equal (cdr (seq-reduce (pcase-lambda (`(,state . ,seen) event)
-                                    (let ((after (ponteggio-sessione-step state event)))
-                                      (cons after (append seen (list after)))))
-                                  ponteggio-test--turn
-                                  (list (ponteggio-state-idle))))
+  (should (equal (seq-map (lambda (n) (car (ponteggio-test--after (seq-take ponteggio-test--turn n))))
+                          (number-sequence 1 (length ponteggio-test--turn)))
                  '((idle) (working) (working) (working) (working) (working) (working)
                    (working) (waiting "Bash") (working) (waiting "Bash") (working)
-                   (working) (working) (working) (idle) (idle) (gone))))
-  ;; That it is ready and a note change nothing, whatever the state.
-  (should (equal (ponteggio-sessione-step '(gone) '(note "x")) '(gone)))
-  (should (equal (ponteggio-sessione-step '(working) '(ready "s" nil)) '(working))))
+                   (working) (working) (working) (idle) (idle) (gone)))))
 
 (ert-deftest ponteggio-sessione-shows-what-one-reads ()
   (should (equal (ponteggio-test--shown ponteggio-test--turn)
