@@ -460,7 +460,8 @@ pochi, e ognuno è uno:
 
 Chi vuole sapere quando uno stato cambia si aggiunge a
 =ponteggio-stato-functions=: il messaggio nell'echo area e l'elenco fanno
-così.
+così. L'elenco, finché esiste, sente anche quando un buffer si apre, si
+chiude o cambia nome; senza elenco Ponteggio non ascolta i buffer.
 
 * I limiti
 

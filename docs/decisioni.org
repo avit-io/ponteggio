@@ -80,6 +80,15 @@ L'elenco seguiva l'ordine delle finestre e dei buffer visti per ultimi:
 le voci si spostavano a ogni aggiornamento. Un ordine suo si impara con
 gli occhi. =ponteggio-next= usa lo stesso.
 
+** L'elenco ascolta i buffer, finché esiste (2026-12-22)
+
+Seguiva solo gli stati, e un garzone chiuso o rinominato non cambia stato:
+le voci invecchiavano. Emacs lo dice con =buffer-list-update-hook=, che
+vale per tutti i buffer. L'elenco ci si mette quando si apre e si toglie
+quando si chiude, così chi non lo usa ha l'Emacs di sempre; e riscrive solo
+se c'è qualcosa di diverso da dire. Scartato un timer: arriva tardi, e gira
+anche quando non succede niente.
+
 * Gli agenti
 
 ** Ponteggio esegue l'agente, non lo sostituisce (2026-12-18)

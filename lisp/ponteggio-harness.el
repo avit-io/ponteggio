@@ -496,7 +496,7 @@ it goes back into the conversation.  What the model thinks is not read."
   (pcase (alist-get 'message (car (alist-get 'choices answer)))
     ('nil (sinopia-err (format "The model answered no message: %s"
                                (or (alist-get 'message (alist-get 'error answer))
-                                   (ponteggio-sessione--brief (format "%S" answer))))))
+                                   (ponteggio-brief (format "%S" answer))))))
     (message
      (let* ((text (or (alist-get 'content message) ""))
             (calls (seq-map (lambda (call)
@@ -649,7 +649,7 @@ Parsed into alists and lists, or (err TEXT)."
     ((and failure (pred identity))
      (sinopia-err (format "The model could not be reached: %s%s" (cdr failure)
                           (if (bound-and-true-p url-http-end-of-headers)
-                              (concat " " (ponteggio-sessione--brief
+                              (concat " " (ponteggio-brief
                                            (buffer-substring url-http-end-of-headers (point-max))))
                             ""))))
     (_ (pcase (sinopia-try (lambda () (json-parse-string

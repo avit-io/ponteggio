@@ -12,9 +12,6 @@ Un passo è una PR. Prima la legge, che è rossa; poi il codice, che la fa
 verde. I test di prima restano verdi: se uno cambia ciò che dice, la PR
 spiega perché.
 
-- *4. L'elenco.* Tiene l'id dei garzoni, non il nome. Una legge alla
-  volta: la voce è una riga, =RET= non crea buffer, segue chi si chiude e
-  si rinomina, il cursore resta, l'ordine è suo.
 - *5. Uno stato solo.* Gli hook si leggono nella lingua degli eventi, e
   =ponteggio-garzone-step= se ne va. Ciò che un processo finito aveva ancora da
   raccontare non lo fa tornare al lavoro: oggi sì, e manca la legge.
@@ -43,16 +40,6 @@ scrivere.
 | =hook-reads-what-it-writes=             | verde  | =ponteggio-event-codec-there-and-back=, =ponteggio-event-codec-settles= |     5 |
 | =hook-tells-the-stato=                  | manca  | ce ne sono quattro, di =ponteggio-garzone-step=                         |     5 |
 | =acp-patch-gives-the-new-text=          | verde  | =ponteggio-sessione-patch-gives-the-new-text=                           |     9 |
-| =riga-counts-the-attese=                | esempi | =ponteggio-line-says-how-many-wait=                                     |     4 |
-| =next-goes-to-every-attesa=             | esempi | =ponteggio-next-goes-to-who-waits=                                      |     4 |
-| =elenco-has-each-garzone-once=          | esempi | =ponteggio-list-has-a-row-for-each-garzone=                             |     4 |
-| =elenco-keeps-a-cantiere-together=      | esempi | =ponteggio-list-has-a-row-for-each-garzone=                             |     4 |
-| =elenco-order-is-its-own=               | manca  | oggi l'ordine è quello dei buffer visti per ultimi                      |     4 |
-| =elenco-only-who-aspetta-asks=          | esempi | =ponteggio-list-has-a-row-for-each-garzone=                             |     4 |
-| =elenco-voce-is-a-line=                 | rossa  | un comando su più righe spezza la tabella                               |     4 |
-| =elenco-shows-the-istantanea=           | rossa  | non segue chi è chiuso o rinominato                                     |     4 |
-| =elenco-ret-makes-no-buffer=            | rossa  | su una voce vecchia crea un buffer vuoto                                |     4 |
-| =elenco-keeps-the-garzone-one-is-on=    | rossa  | da un'altra finestra il cursore torna in cima                           |     4 |
 | =testo-shows-every-evento=              | verde  | =ponteggio-sessione-shows-every-event=                                  |     9 |
 | =testo-a-reply-is-its-pieces=           | verde  | =ponteggio-sessione-a-reply-is-its-pieces=                              |     9 |
 | =testo-brief-is-a-line=                 | verde  | =ponteggio-sessione-brief-is-a-line=                                    |     9 |
@@ -74,8 +61,6 @@ scrivere.
 | =ponteggio-state=: =idle=, =working=, =waiting=, =gone= | =fermo=, =lavora=, =aspetta=, =uscito= |     5 |
 | =ponteggio-event= e =ponteggio-told=                    | =ponteggio-evento=, una lingua sola    |     5 |
 | =ponteggio-canale-run= e gli altri quattro              | della fonte                            |     6 |
-| =ponteggio-snapshot=, =ponteggio-pontata-read=          | istantanea                             |     4 |
-| =ponteggio-pontata-line=, =ponteggio-list=              | riga, elenco                           |     4 |
 | l'agente =shell=                                        | un terminale                           |     8 |
 
 Gli eventi, uno per uno:
@@ -97,10 +82,10 @@ zero la riga resta: la parola non torna.
 
 | Parola     | Nomi | Si dice                        |
 |------------+------+--------------------------------|
-| =space=    |    6 | cantiere                       |
-| =sessione= |   47 | testo, o garzone               |
-| =pontata=  |    5 | garzone, o istantanea          |
-| =snapshot= |   12 | istantanea                     |
+| =space=    |    3 | cantiere                       |
+| =sessione= |   46 | testo, o garzone               |
+| =pontata=  |    2 | garzone, o istantanea          |
+| =snapshot= |    0 | istantanea                     |
 | =told=     |   21 | evento                         |
 | =tile=     |    0 | gettone                        |
 

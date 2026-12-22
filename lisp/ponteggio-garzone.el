@@ -423,7 +423,7 @@ An agent tells that its session ends; one that is killed, or fails, does not."
 
 (defun ponteggio-garzone-open (name what &optional show id)
   "Open WHAT, a garzone, in a terminal named NAME, and give its buffer.
-The buffer says what it is, as `ponteggio-pontata-read' reads it.  This is
+The buffer says what it is, as `ponteggio-istantanea-read' reads it.  This is
 where an agent is started.  It finds in its environment what its hooks need,
 and the buffer has the avvio they say.  For an agent that tells, Emacs has to
 be a server.  SHOW, if given, is called with the buffer before the terminal

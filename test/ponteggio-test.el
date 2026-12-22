@@ -60,68 +60,86 @@ The windows are put back as they were, and the buffers are killed."
     (ponteggio-pontata-mark (ponteggio-what-garzone 'shell default-directory))
     (setq-local ponteggio-buffer-state state)))
 
-(defconst ponteggio-test--busy
-  (ponteggio-snapshot :agents '("b" "c" "d" "e")
-                      :shown '("a" "b")
-                      :selected "a"
-                      :states '(("b" working) ("c" waiting "Bash") ("d" gone) ("e" waiting nil))
-                      :spaces '(("b" . "/work/api/") ("c" . "/work/api/")
-                                ("d" . "/work/web/") ("e" . "/work/web/src/")))
-  "A file and four agents in three spaces: one works and is shown, two wait, one is gone.")
+(defun ponteggio-test--names ()
+  "The names of who works, in the order of Ponteggio."
+  (seq-map #'cadr (ponteggio-istantanea-tutti (ponteggio-istantanea-read))))
 
-(defun ponteggio-test--with (snapshot &rest changes)
-  "SNAPSHOT with CHANGES, keywords and values as in its constructor."
-  (apply #'ponteggio-snapshot
-         (append changes
-                 (list :agents (ponteggio-snapshot-agents snapshot)
-                       :shown (ponteggio-snapshot-shown snapshot)
-                       :selected (ponteggio-snapshot-selected snapshot)
-                       :states (ponteggio-snapshot-states snapshot)
-                       :spaces (ponteggio-snapshot-spaces snapshot)))))
+(defun ponteggio-test--on ()
+  "The name of the garzone, or the terminal, one is on; nil on another buffer."
+  (let ((istantanea (ponteggio-istantanea-read)))
+    (cadr (assoc (ponteggio-istantanea-scelto istantanea)
+                 (ponteggio-istantanea-tutti istantanea)))))
+
+(defun ponteggio-test--waiting ()
+  "The names of the garzoni that wait, from the one after the one one is on."
+  (seq-map (lambda (id) (buffer-name (ponteggio-garzone-of-id id)))
+           (ponteggio-istantanea-attese (ponteggio-istantanea-read))))
+
+(defun ponteggio-test--riga ()
+  "The line, now."
+  (ponteggio-istantanea-riga (ponteggio-istantanea-read)))
+
+(defconst ponteggio-test--busy
+  (ponteggio-istantanea :tutti '(("4" "e" "/work/web/src/" (waiting nil))
+                                 ("1" "b" "/work/api/" (working))
+                                 ("5" "shell" "/work/api/" nil)
+                                 ("3" "d" "/work/web/" (gone))
+                                 ("2" "c" "/work/api/" (waiting "Bash")))
+                        :mostrati '("1"))
+  "Four garzoni in three cantieri and a terminal: one works, two wait, one is gone.")
 
 (ert-deftest ponteggio-line-says-how-many-wait ()
-  "How many garzoni wait for you, in their face; nothing if none does."
-  (let ((line (ponteggio-pontata-line ponteggio-test--busy)))
+  "The line is in the face of who waits, and each stato has its mark."
+  (let ((line (ponteggio-istantanea-riga ponteggio-test--busy)))
     (should (equal line "! 2"))
     (should (equal (get-text-property 0 'face line) 'ponteggio-waiting)))
-  (should (equal (ponteggio-pontata-line
-                  (ponteggio-test--with ponteggio-test--busy
-                                        :states '(("b" working) ("c" idle) ("d" gone))))
-                 ""))
-  (should (equal (ponteggio-pontata-line (ponteggio-test--with ponteggio-test--busy :states nil))
-                 ""))
   (should (equal (seq-map #'ponteggio-state-mark '((idle) (working) (waiting nil) (gone) nil))
                  '("" "*" "!" "~" "")))
   (should (equal (get-text-property 0 'face (ponteggio-state-mark '(waiting "Bash")))
                  'ponteggio-waiting)))
 
-(ert-deftest ponteggio-list-has-a-row-for-each-garzone ()
-  "A row for each garzone, by space: its state in words, and what it asks."
-  (should (equal (seq-map (pcase-lambda (`(,name ,row)) (cons name (append row nil)))
-                          (ponteggio-pontata-entries ponteggio-test--busy))
-                 '(("b" "api" "b" "* lavora" "")
-                   ("c" "api" "c" "! aspetta" "Bash")
-                   ("d" "web" "d" "~ uscito" "")
-                   ("e" "src" "e" "! aspetta" "")))))
+(ert-deftest ponteggio-elenco-is-read ()
+  "An elenco, as one reads it: the laws say what holds of all of them."
+  (should (equal (seq-map (pcase-lambda (`(,id ,voce)) (cons id (append voce nil)))
+                          (ponteggio-istantanea-elenco ponteggio-test--busy))
+                 '(("1" "api" "b" "* lavora" "")
+                   ("2" "api" "c" "! aspetta" "Bash")
+                   ("4" "src" "e" "! aspetta" "")
+                   ("3" "web" "d" "~ uscito" "")))))
 
-(ert-deftest ponteggio-list-goes-to-a-garzone ()
-  "The list has a row for one that is there, and RET on it goes there."
-  (let ((garzone (generate-new-buffer "listed")))
-    (unwind-protect
-        (save-window-excursion
-          (with-current-buffer garzone
-            (ponteggio-pontata-mark (ponteggio-what-garzone 'claude "/src/api")))
-          (ponteggio-state-set garzone (ponteggio-state-working))
-          (ponteggio-list)
-          (should (string-search "* lavora" (buffer-string)))
-          ;; It follows the state while it is shown.
-          (ponteggio-state-set garzone (ponteggio-state-gone))
-          (should (string-search "~ uscito" (buffer-string)))
-          (goto-char (point-min))
-          (ponteggio-list-go)
-          (should (eq (window-buffer) garzone)))
-      (kill-buffer garzone)
-      (when (get-buffer "*Ponteggio*") (kill-buffer "*Ponteggio*")))))
+(ert-deftest ponteggio-elenco-is-opened-and-closed ()
+  "Opened again it is as one left it, and closed nothing listens for it."
+  (skip-unless (ponteggio-test--frame))
+  (let ((hooks (lambda () (list (default-value 'buffer-list-update-hook) ponteggio-state-functions)))
+        (names '("l-a" "l-b" "l-c")))
+    (let ((before (funcall hooks)))
+      (ponteggio-test--on-frame
+       names
+       (lambda ()
+         (seq-do (lambda (name) (ponteggio-test--agent name (ponteggio-state-idle))) names)
+         (ponteggio-elenco)
+         (should (equal (seq-map #'key-binding (list (kbd "RET") "g" "q"))
+                        '(ponteggio-elenco-go revert-buffer quit-window)))
+         ;; Sorted by a column, and on a garzone: it stays so when it is opened again.
+         (goto-char (point-min))
+         (search-forward "l-b")
+         (tabulated-list-sort 1)
+         (tabulated-list-sort 1)
+         (let ((there (list (tabulated-list-get-id) (buffer-string))))
+           (quit-window)
+           (ponteggio-elenco)
+           (should (equal (list (tabulated-list-get-id) (buffer-string)) there)))
+         ;; The garzone one is on is closed: one stays on the line, on the one after it.
+         (let ((after (save-excursion (forward-line) (tabulated-list-get-id))))
+           (kill-buffer "l-b")
+           (should (equal (tabulated-list-get-id) after)))
+         ;; None is left: there is nothing to go to, and it is said.
+         (seq-do #'kill-buffer '("l-a" "l-c"))
+         (should (equal (buffer-string) ""))
+         (should-error (ponteggio-elenco-go) :type 'user-error)
+         (seq-do #'get-buffer-create names)
+         (kill-buffer "*Ponteggio*")))
+      (should (equal (funcall hooks) before)))))
 
 (ert-deftest ponteggio-is-emacs-for-a-file ()
   "With Ponteggio on, opening a file is as in Emacs without it.
@@ -153,7 +171,7 @@ says nothing while no agent is there.  Ponteggio begins where an agent does."
         (let ((without (progn (ponteggio-mode -1) (funcall look)))
               (with (progn (ponteggio-mode 1) (funcall look))))
           (should (equal with without))
-          (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) ""))
+          (should (equal (ponteggio-test--riga) ""))
           ;; Turned off, nothing of it is left in the mode line.
           (ponteggio-mode -1)
           (should (equal global-mode-string line)))
@@ -173,16 +191,21 @@ shows a file, in the window one is in, and the other windows stay."
      (ponteggio-test--agent "agent" (ponteggio-state-idle))
      (ponteggio-go (get-buffer "agent"))
      (should (equal (ponteggio-test--windows) '("agent" "other")))
-     (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "agent"))
+     (should (equal (ponteggio-test--on) "agent"))
      ;; The buffer of before is one C-x b away, as after any C-x b.
      (should (equal (buffer-name (other-buffer (current-buffer) t)) "file"))
      (switch-to-buffer "file")
      ;; C-x 1: the agent is hidden, not gone, and comes back as a buffer does.
      (switch-to-buffer "file")
      (delete-other-windows)
-     (should (equal (ponteggio-snapshot-hidden (ponteggio-pontata-read)) '("agent")))
+     (should (equal (list (ponteggio-test--names)
+                          (ponteggio-istantanea-mostrati (ponteggio-istantanea-read)))
+                    '(("agent") nil)))
      (ponteggio-show "agent")
      (should (equal (ponteggio-test--windows) '("agent")))
+     ;; A name that nobody has is refused, and no buffer is made for it.
+     (should-error (ponteggio-show "nobody") :type 'user-error)
+     (should (equal (get-buffer "nobody") nil))
      ;; A window split by hand is Emacs's, and the commands leave it.
      (set-window-buffer (split-window-right) "file")
      (ponteggio-show "agent")
@@ -202,7 +225,7 @@ shows a file, in the window one is in, and the other windows stay."
        (ponteggio-go (get-buffer "agent"))
        ;; The rule comes first: the agent is below, and the file stays.
        (should (equal (ponteggio-test--windows) '("file" "agent")))
-       (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "agent")))))
+       (should (equal (ponteggio-test--on) "agent")))))
   ;; As Emacs 30 says it, with the category itself as the condition.
   (when (version<= "30" emacs-version)
     (let ((display-buffer-alist '(((category . ponteggio) (display-buffer-in-direction)
@@ -448,14 +471,14 @@ Once for each change, with the state before and after, in the buffer of the agen
            ;; A new one is where one is, as a file one finds; the other window stays.
            (should (equal (ponteggio-test--windows) (list name "p-a")))
            (delete-other-windows)
-           (should (equal (ponteggio-snapshot-agents (ponteggio-pontata-read)) (list name)))
+           (should (equal (ponteggio-test--names) (list name)))
            (should (equal (buffer-local-value 'ponteggio-buffer-what (get-buffer name))
                           (ponteggio-what-garzone 'shell directory)))
            (should (equal (buffer-local-value 'ponteggio-buffer-state (get-buffer name)) nil))
            (should (equal (buffer-local-value 'ponteggio-agent-mode (get-buffer name)) t))
            (should (equal (and (process-live-p (get-buffer-process name)) t) t))
            ;; It is no garzone: not in the line, and what is handed for it is read by nobody.
-           (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) ""))
+           (should (equal (ponteggio-test--riga) ""))
            (should (equal (ponteggio-garzone-event
                            (buffer-local-value 'ponteggio-garzone-avvio (get-buffer name))
                            (ponteggio-test--payload '(permission "Bash")))
@@ -463,9 +486,9 @@ Once for each change, with the state before and after, in the buffer of the agen
            (should (equal (buffer-local-value 'ponteggio-buffer-state (get-buffer name)) nil))
            ;; From elsewhere one goes back to it; with another, there are two.
            (switch-to-buffer "p-a")
-           (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-a"))
+           (should (equal (ponteggio-test--on) nil))
            (ponteggio-terminal directory)
-           (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) name))
+           (should (equal (ponteggio-test--on) name))
            (should (equal (length (funcall ours)) 1))
            (ponteggio-terminal directory t)
            (should (equal (length (funcall ours)) 2))))
@@ -671,21 +694,6 @@ Its size is taken once, as it starts: what the window does before is lost."
 
 ;;;; The spia: the state in the line, and the next that waits
 
-(ert-deftest ponteggio-next-goes-to-who-waits ()
-  "Who waits, of every space: from the one after the selected, and around."
-  (should (equal (ponteggio-snapshot-waiting ponteggio-test--busy) '("c" "e")))
-  ;; From the one after the selected, and around: the selected is the last to be asked.
-  (should (equal (ponteggio-snapshot-waiting
-                  (ponteggio-test--with ponteggio-test--busy
-                                        :selected "c"
-                                        :states '(("b" waiting nil) ("c" waiting nil)
-                                                  ("d" waiting "Edit"))))
-                 '("d" "b" "c")))
-  ;; Nobody waits.
-  (should (equal (ponteggio-snapshot-waiting
-                  (ponteggio-test--with ponteggio-test--busy :states '(("b" working))))
-                 nil)))
-
 (ert-deftest ponteggio-next-moves-what-waits-and-leaves-the-windows ()
   "On the frame: one goes to who waits as to a buffer, and the other windows stay."
   (skip-unless (ponteggio-test--frame))
@@ -702,16 +710,16 @@ Its size is taken once, as it starts: what the window does before is lost."
      (ponteggio-test--agent "p-b" (ponteggio-state-waiting "Bash"))
      (ponteggio-next)
      (should (equal (ponteggio-test--windows) '("p-a" "p-b")))
-     (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-b"))
+     (should (equal (ponteggio-test--on) "p-b"))
      ;; One is on the only one that waits: it is said.
      (should (equal (ponteggio-next) "Only this one waits for you"))
      ;; One that no window shows waits: it comes in the window one is on.
      (ponteggio-test--agent "p-b" (ponteggio-state-working))
      (ponteggio-test--agent "p-c" (ponteggio-state-waiting nil))
-     (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) "! 1"))
+     (should (equal (ponteggio-test--riga) "! 1"))
      (ponteggio-next)
      (should (equal (ponteggio-test--windows) '("p-a" "p-c")))
-     (should (equal (ponteggio-snapshot-selected (ponteggio-pontata-read)) "p-c")))))
+     (should (equal (ponteggio-test--on) "p-c")))))
 
 ;;;; Spaces: where an agent works, and its tools
 
@@ -751,9 +759,9 @@ one is.  No tab, no project."
            (should (equal (ponteggio-space-of (get-buffer "s-file")) nil))
            ;; Who waits is counted; next goes to it, where one is.
            (switch-to-buffer "s-file")
-           (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) ""))
+           (should (equal (ponteggio-test--riga) ""))
            (with-current-buffer "s-b" (setq-local ponteggio-buffer-state (ponteggio-state-waiting "Bash")))
-           (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) "! 1"))
+           (should (equal (ponteggio-test--riga) "! 1"))
            (ponteggio-next)
            (should (equal (ponteggio-test--windows) '("s-b")))
            (should (equal (length (tab-bar-tabs)) 1))))
@@ -849,7 +857,7 @@ tried together."
              (lambda ()
                (ponteggio-garzone directory)
                ;; What is read of a garzone just opened is what it was opened with.
-               (should (equal (ponteggio-snapshot-agents (ponteggio-pontata-read)) (list name)))
+               (should (equal (ponteggio-test--names) (list name)))
                (should (equal (buffer-local-value 'ponteggio-buffer-what (get-buffer name))
                               (ponteggio-what-garzone ponteggio-garzone-agent directory)))
                (should (equal (funcall state) '(idle)))
@@ -858,8 +866,8 @@ tried together."
                (should (equal (ponteggio-test--until
                                (lambda () (and (equal (funcall state) '(waiting "Bash")) t)))
                               t))
-               (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) "! 1"))
-               (should (equal (ponteggio-snapshot-waiting (ponteggio-pontata-read)) (list name)))
+               (should (equal (ponteggio-test--riga) "! 1"))
+               (should (equal (ponteggio-test--waiting) (list name)))
                ;; Leave is given: the tool, and the end of the turn.
                (funcall answer)
                (should (equal (ponteggio-test--until (lambda () (and (equal (funcall state) '(idle)) t)))
@@ -868,12 +876,12 @@ tried together."
                (funcall answer)
                (should (equal (ponteggio-test--until (lambda () (and (equal (funcall state) '(gone)) t)))
                               t))
-               (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) ""))
+               (should (equal (ponteggio-test--riga) ""))
                ;; It is started again: the same name, a new terminal, and it tells again.
                (should (equal (ponteggio-test--until (lambda () (not (get-buffer-process name))))
                               t))
                (with-current-buffer name (ponteggio-garzone-again))
-               (should (equal (ponteggio-snapshot-agents (ponteggio-pontata-read)) (list name)))
+               (should (equal (ponteggio-test--names) (list name)))
                (should (equal (buffer-local-value 'ponteggio-buffer-what (get-buffer name))
                               (ponteggio-what-garzone ponteggio-garzone-agent directory)))
                (should (equal (funcall state) '(idle)))
@@ -1182,7 +1190,7 @@ as envrc gives one."
               "What a line shows of a text is one line, and fits."
               (list (sinopia-gen-string "ab\n`"))
               (lambda (text)
-                (let ((brief (ponteggio-sessione--brief text)))
+                (let ((brief (ponteggio-brief text)))
                   (and (not (string-search "\n" brief)) (<= (string-width brief) 160))))))
 
 (defun ponteggio-test--apply (old patch)
@@ -1354,7 +1362,7 @@ agent asks it."
            (ponteggio-sessione directory)
            ;; What is read of a session just opened is what it was opened with, and it has
            ;; no id: the agent gives it one when the session begins.
-           (pcase-let ((`(,opened) (ponteggio-snapshot-agents (ponteggio-pontata-read)))
+           (pcase-let ((`(,opened) (ponteggio-test--names))
                        (`(sessione ,agent ,folder ,nothing)
                         (buffer-local-value 'ponteggio-buffer-what (get-buffer name))))
              (should (equal (list opened agent folder nothing) (list name 'stand-in directory nil)))
@@ -1396,10 +1404,10 @@ agent asks it."
              (should (equal (funcall state) '(working)))
              (with-current-buffer name
                (should-error (ponteggio-sessione-say "more") :type 'user-error))
-             (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) ""))
+             (should (equal (ponteggio-test--riga) ""))
              (should (equal (funcall is '(waiting "Write")) t))
-             (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) "! 1"))
-             (should (equal (ponteggio-snapshot-waiting (ponteggio-pontata-read)) (list name)))
+             (should (equal (ponteggio-test--riga) "! 1"))
+             (should (equal (ponteggio-test--waiting) (list name)))
              (should (equal (funcall text) asked))
              ;; Leave is given: it works, the tool changes the file, and the turn ends.
              (with-current-buffer name (ponteggio-sessione-yes))
@@ -1420,7 +1428,7 @@ agent asks it."
              ;; The process ends: the session is gone, and nothing is said to nobody.
              (delete-process (get-buffer-process name))
              (should (equal (funcall is '(gone)) t))
-             (should (equal (ponteggio-pontata-line (ponteggio-pontata-read)) ""))
+             (should (equal (ponteggio-test--riga) ""))
              (with-current-buffer name
                (should-error (ponteggio-sessione-say "more") :type 'user-error))
              ;; It is taken up again, in its buffer: what was read is there, and what the agent
