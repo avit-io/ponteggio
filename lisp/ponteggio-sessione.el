@@ -478,10 +478,7 @@ AGENT is a name of `ponteggio-agents', and `ponteggio-garzone-agent' when it is
 not said.  Interactively it asks where, and the project one is in is proposed;
 with a prefix argument it asks which agent too."
   (interactive
-   (list (read-directory-name "Session in: "
-                              (if-let* ((project (project-current))) (project-root project)))
-         (and current-prefix-arg
-              (intern (completing-read "Agent: " (seq-map #'car ponteggio-agents) nil t)))))
+   (list (ponteggio-read-directory) (ponteggio-read-agent)))
   (ponteggio-go (ponteggio-sessione-start directory agent)))
 
 (keymap-set ponteggio-command-map "S" #'ponteggio-sessione)

@@ -43,8 +43,8 @@ lavora ──► fermo ──► = guardi ──► a porti da te ──► il c
                        └────► da buttare ──► D
 #+end_example
 
-1. *Apri*: =w= sull'elenco, o =C-c p w=. Dai un nome al lavoro (=pdf=), scegli
-   terminale o testo, e gli dici che cosa fare.
+1. *Apri*: =C-c p w g= nel terminale, =C-c p w S= in testo; sull'elenco =w g= e
+   =w S=. Dai un nome al lavoro (=pdf=), e gli dici che cosa fare.
 2. *Guardi*: ~=~, quando è fermo o quando vuoi.
 3. *Correggi*: =s=, e riguardi. È il giro che si fa di più.
 4. *Porti*: =a=. Le sue modifiche sono nella tua cartella, come se le avessi
@@ -159,7 +159,7 @@ api  ~/src/api/
 
 1. /Fatto./ *Dove lavora, nel valore.* Il garzone ha il cantiere e, se c'è,
    il worktree.
-2. /Fatto./ *Aprire*: =w= e =C-c p w=.
+2. /Fatto./ *Aprire*: =w= come prefisso, =C-c p w=.
 3. *Guardare*: ~=~, al posto di =d=.
 4. *Portare*: =a=.
 5. *Pulire*: =D=.

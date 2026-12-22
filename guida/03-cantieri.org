@@ -41,9 +41,11 @@ Va bene per lavorare insieme. Per affidare un lavoro e rivederlo alla fine
 conviene una cartella solo sua: un /worktree/ di git, una seconda copia dei
 file dello stesso repository.
 
-1. =C-c p w=, o =w= sull'elenco (=C-c p e=).
-2. Emacs chiede il nome del lavoro, e propone =claude-1=: scrivi =pdf=.
-3. Chiede se nel terminale o in testo, e il garzone parte.
+1. =C-c p w g= nel terminale, =C-c p w S= in testo: gli stessi due tasti, con =w=
+   davanti. Sull'elenco (=C-c p e=) =w g= e =w S=.
+2. =RET= accetta il cantiere, che è già proposto.
+3. Emacs chiede il nome del lavoro, e propone =claude-1=: scrivi =pdf=, e il
+   garzone parte.
 
 Lavora in =api.ponteggio/pdf=, accanto ad =api=, su un ramo =pdf=, e i tuoi file
 restano come sono. Ha i programmi del tuo cantiere, e nell'elenco sta lì
