@@ -38,8 +38,9 @@ Ponteggio, perché niente di Ponteggio sta in una finestra; e niente di Ponteggi
 schermo alle spalle.
 
 ```elisp
-;; Che cosa è un buffer, e come sta chi ci lavora, sono valori: delle somme.
-(ponteggio-what-garzone 'claude "/work/api/")             ; ⇒ (garzone claude "/work/api/")
+;; Chi è un garzone, e come sta, sono valori: delle somme. L'id è suo, il nome è del buffer.
+(ponteggio-what-garzone "1" 'claude "/work/api/" '(terminal))
+;; ⇒ (garzone "1" claude "/work/api/" (terminal))
 
 ;; Lo stato dopo un evento è una funzione pura.
 (ponteggio-state-after '((working)) '(done t))            ; ⇒ ((idle))
@@ -48,8 +49,8 @@ schermo alle spalle.
 (ponteggio-snapshot-line (ponteggio-snapshot-read))         ; ⇒ "! 1"
 ```
 
-Il codice è in inglese: il cantiere è lo `space`, lo stato lo `state`. Un garzone in terminale è
-`(garzone …)`, uno in testo `(sessione …)`.
+Il codice è in inglese: il cantiere è lo `space`, lo stato lo `state`, il canale il `channel`:
+`(terminal)`, o `(text …)` con la conversazione.
 
 ## L'idea
 
