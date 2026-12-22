@@ -54,7 +54,7 @@ Give `done', or `refused' if it says that it cannot be.  A line one is asked for
   (pcase-exhaustive act
     ('say (ponteggio-work-test--press "s"))
     ('yes (ponteggio-work-test--press "r" "y"))
-    ('always (ponteggio-work-test--press "r" "a"))
+    ('always (ponteggio-work-test--press "r" "!"))
     ('no (ponteggio-work-test--press "r" "n"))
     ('again (ponteggio-work-test--press "G"))
     ('close (ponteggio-work-test--press "k"))))
@@ -69,9 +69,11 @@ Give `done', or `refused' if it says that it cannot be.  A line one is asked for
            ('say (if (ponteggio-text-p ponteggio-buffer-what)
                      (ponteggio-sessione-say "go on")
                    (ponteggio-send "go on" buffer)))
-           ('yes (ponteggio-sessione-yes))
-           ('always (ponteggio-sessione-always))
-           ('no (ponteggio-sessione-no))
+           ((or 'yes 'always 'no)
+            (unless (ponteggio-text-p ponteggio-buffer-what) (user-error "It asks by itself"))
+            (switch-to-buffer buffer)
+            (seq-do (lambda (key) (call-interactively (key-binding (kbd key))))
+                    (list "r" (pcase act ('yes "y") ('always "!") (_ "n")))))
            ('again (ponteggio-garzone-again))
            ('close (kill-buffer buffer))))))))
 
@@ -167,7 +169,7 @@ And the list is where it was, with its windows: one does it from there."
                     ((tell 1 (nil . (done t))) (again 1) (tell 1 (nil . (ask 1 "Bash" nil))))
                     ((close 1))))
                  (sinopia-gen-map (lambda (steps) (seq-drop steps 2)) (ponteggio-garzone-test--gen-steps))))
-          (sinopia-gen-element '(("y" . t) ("a" . always) ("n" . nil))))
+          (sinopia-gen-element '(("y" . t) ("!" . always) ("n" . nil))))
     (lambda (before after answer)
       (ponteggio-work-test--after
        (append before '((tell 1 (nil . (ready "s-1" nil))) (tell 1 (nil . (ask 1 "Bash" nil))))) 0
@@ -227,6 +229,34 @@ that waits, which would take it for the answer; nor to one in text in its turn."
   "The laws of what one does from the list.")
 
 (seq-do #'sinopia-law-ert ponteggio-work-test-laws)
+
+(ert-deftest keys-answer-only-a-question ()
+  "No key gives leave, or denies it, but in the question, where one has it before one's eyes.
+Each key of a garzone in text that asks, and each of the list on its row, is pressed."
+  (seq-do
+   (pcase-lambda (`(,map ,where))
+     (let ((keys nil))
+       (map-keymap (lambda (event _) (push (key-description (vector event)) keys))
+                   (let ((own (copy-keymap map))) (set-keymap-parent own nil) own))
+       (should (member "r" keys))
+       (seq-do
+        (lambda (key)
+          (ponteggio-work-test--after
+           '((open 0 testo "/w/api/") (tell 0 (nil . (ask 1 "Bash" nil)))) 0
+           (lambda (_ids id)
+             (ponteggio-snapshot-test--on id)
+             (select-window (get-buffer-window "*Ponteggio*"))
+             (when (eq where 'there) (switch-to-buffer (ponteggio-garzone-test--get id)))
+             (when-let* ((command (key-binding (kbd key))) ((commandp command)))
+               (cl-letf (((symbol-function 'read-directory-name) (lambda (&rest _) "/w/api/"))
+                         ((symbol-function 'completing-read) (lambda (&rest _) (user-error "No"))))
+                 (condition-case nil
+                     (ponteggio-work-test--try (lambda () (call-interactively command)))
+                   (error nil))))
+             (should-not (seq-some (lambda (heard) (eq (nth 1 heard) 'answer))
+                                   ponteggio-garzone-test--heard)))))
+        keys)))
+   (list (list ponteggio-list-mode-map 'list) (list ponteggio-sessione-mode-map 'there))))
 
 (ert-deftest ponteggio-acts-laws-see-what-counts ()
   "The cases have garzoni of each channel that wait, are in a turn, idle and gone."

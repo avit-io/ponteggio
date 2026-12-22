@@ -92,9 +92,8 @@ If it cannot be, THEN is not called, and a note says why."
      (let ((brief (ponteggio-brief text)))
        (if (string-empty-p brief) "" (format "  %s %s\n" (if ok "=" "!") brief))))
     (`(note ,text) (format "  # %s\n" text))
-    (`(ask ,_ ,tool ,request)
-     (format "  ? %s asks leave: y, %sor n\n" tool
-             (if (ponteggio-sessione-option request 'always) "a for always, " "")))
+    (`(ask ,_ ,tool ,_)
+     (format "  ? %s asks leave: r shows it, to answer\n" tool))
     (`(answered ,_ ,yes) (pcase yes ('always "  = yes, always\n") ('nil "  ! no\n") (_ "  = yes\n")))
     (`(done ,ok) (if ok "" "\n! the turn failed\n"))
     (`(end) "\n~ the session has ended\n")
@@ -240,14 +239,11 @@ tells is not heard."
 ;;;; The effect
 
 (defvar-keymap ponteggio-sessione-mode-map
-  :doc "The keys of a session: RET writes something to say, s says a line; y, a and n
-answer a request; m chooses the mode of the agent; d shows the changes of the
-turn; o sets a goal; C-c C-c stops the turn."
+  :doc "The keys of a session: RET writes something to say, s says a line; r shows what
+is asked, to answer it; m chooses the mode of the agent; d shows the changes of
+the turn; o sets a goal; C-c C-c stops the turn."
   "RET" #'ponteggio-sessione-write
   "s" #'ponteggio-sessione-say
-  "y" #'ponteggio-sessione-yes
-  "n" #'ponteggio-sessione-no
-  "a" #'ponteggio-sessione-always
   "m" #'ponteggio-sessione-set-mode
   "d" #'ponteggio-sessione-review
   "o" #'ponteggio-sessione-goal
@@ -337,13 +333,6 @@ more, nothing is answered: an answer is to what one has read."
     (user-error "It asks this no more"))
   (ponteggio-canale-answer
    (ponteggio-sessione-channel (buffer-local-value 'ponteggio-buffer-what buffer)) buffer ask yes))
-
-(defun ponteggio-sessione--answer (yes)
-  "Answer the first thing the agent of the session one is on asks: YES, or no."
-  (ponteggio-sessione-answer (current-buffer)
-                             (or (assq 'ask ponteggio-buffer-pending)
-                                 (user-error "Nothing is asked here"))
-                             yes))
 
 (defun ponteggio-sessione-changes (buffer &optional all)
   "The patches of the changes the session in BUFFER tells, in order.
@@ -444,23 +433,6 @@ in another, THEN is not called, and a note says why."
     (ponteggio-canale-mode
      (ponteggio-sessione-channel (buffer-local-value 'ponteggio-buffer-what buffer))
      buffer id then)))
-
-(defun ponteggio-sessione-yes ()
-  "Give the agent of the session one is on the leave it asks, for this once."
-  (interactive nil ponteggio-sessione-mode)
-  (ponteggio-sessione--answer t))
-
-(defun ponteggio-sessione-always ()
-  "Give the agent of the session one is on the leave it asks, for always.
-How long always is, and for what, is the agent's: Claude Code keeps it for the
-session."
-  (interactive nil ponteggio-sessione-mode)
-  (ponteggio-sessione--answer 'always))
-
-(defun ponteggio-sessione-no ()
-  "Deny the agent of the session one is on the leave it asks."
-  (interactive nil ponteggio-sessione-mode)
-  (ponteggio-sessione--answer nil))
 
 (defun ponteggio-sessione-start (directory &optional agent first mode)
   "Open a session in DIRECTORY with AGENT, and give its buffer; show it nowhere.
