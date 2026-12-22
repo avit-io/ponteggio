@@ -10,7 +10,11 @@
 ;;; Code:
 
 (require 'cl-lib)
+(require 'comint)
+(require 'diff-mode)
+(require 'dired)
 (require 'ert)
+(require 'project)
 (require 'seq)
 (require 'sinopia-law)
 (require 'ponteggio)
@@ -67,7 +71,7 @@ Give `done', or `refused' if it says that it cannot be.  A line one is asked for
        (lambda ()
          (pcase-exhaustive act
            ('say (if (ponteggio-text-p ponteggio-buffer-what)
-                     (ponteggio-sessione-say "go on")
+                     (call-interactively (key-binding (kbd "s")))
                    (ponteggio-send "go on" buffer)))
            ((or 'yes 'always 'no)
             (unless (ponteggio-text-p ponteggio-buffer-what) (user-error "It asks by itself"))
@@ -229,6 +233,69 @@ that waits, which would take it for the answer; nor to one in text in its turn."
   "The laws of what one does from the list.")
 
 (seq-do #'sinopia-law-ert ponteggio-work-test-laws)
+
+(ert-deftest keys-say-look-answer-agree ()
+  "The keys s, r and = are one thing each, wherever they are: to say, to answer, to look.
+That they do it is of the laws of the acts, which press them here and there."
+  (seq-do
+   (pcase-lambda (`(,key . ,commands))
+     (let ((bound (seq-map (lambda (map) (keymap-lookup map key))
+                           (list ponteggio-command-map ponteggio-list-mode-map
+                                 ponteggio-sessione-mode-map))))
+       (should (equal (list key bound) (list key commands)))))
+   '(("s" ponteggio-send ponteggio-list-say ponteggio-sessione-say)
+     ("r" nil ponteggio-answer ponteggio-answer)
+     ("=" nil nil ponteggio-sessione-review))))
+
+(ert-deftest keys-are-of-emacs ()
+  "Where Emacs has a key for what one does, it is that key: Emacs itself is the judge."
+  (seq-do
+   (pcase-lambda (`(,map ,key ,command ,theirs ,their-command))
+     (should (equal (list key (keymap-lookup map key)) (list key command)))
+     (should (equal (list key (keymap-lookup theirs key)) (list key their-command))))
+   `((,ponteggio-command-map "b" ponteggio-show ,project-prefix-map project-switch-to-buffer)
+     (,ponteggio-command-map "n" ponteggio-next ,goto-map next-error)
+     (,ponteggio-question-mode-map "y" ponteggio-question-yes ,query-replace-map act)
+     (,ponteggio-question-mode-map "n" ponteggio-question-no ,query-replace-map skip)
+     (,ponteggio-question-mode-map "!" ponteggio-question-always ,query-replace-map automatic)
+     (,ponteggio-sessione-mode-map "=" ponteggio-sessione-review ,dired-mode-map dired-diff)
+     (,ponteggio-sessione-mode-map "+" ponteggio-sessione-goal ,dired-mode-map dired-create-directory)
+     (,ponteggio-sessione-mode-map "n" ponteggio-sessione-next ,diff-mode-shared-map diff-hunk-next)
+     (,ponteggio-sessione-mode-map "p" ponteggio-sessione-previous
+                                   ,diff-mode-shared-map diff-hunk-prev)
+     (,ponteggio-sessione-mode-map "C-c C-c" ponteggio-sessione-stop
+                                   ,comint-mode-map comint-interrupt-subjob)
+     (,ponteggio-list-mode-map "+" ponteggio-list-open ,dired-mode-map dired-create-directory)
+     (,ponteggio-list-mode-map "<mouse-2>" ponteggio-list-go-mouse
+                               ,dired-mode-map dired-mouse-find-file-other-window))))
+
+(ert-deftest keys-follow-a-click ()
+  "A click on the name of a garzone goes to it, and one on the title of a space to its directory.
+Elsewhere on the row it is a click, and no more: one can put point there."
+  (ponteggio-work-test--after
+   '((open 0 testo "/w/api/")) 0
+   (lambda (_ids id)
+     (ponteggio-snapshot-test--on id)
+     (let* ((window (get-buffer-window "*Ponteggio*"))
+            (row (window-point window))
+            (follows (lambda (where)
+                       (eq (get-text-property where 'mouse-face (window-buffer window)) 'highlight)))
+            (click (lambda (where)
+                     (select-window window)
+                     (let ((there (list window where '(0 . 0) 0 nil where)))
+                       (funcall (key-binding [mouse-2]) (list 'mouse-2 there))))))
+       (should (eq (keymap-lookup ponteggio-list-mode-map "<follow-link>") 'mouse-face))
+       (with-current-buffer "*Ponteggio*"
+         (let ((name (save-excursion (goto-char row) (re-search-forward "[^ ]") (match-beginning 0))))
+           (should (funcall follows name))
+           (should-not (funcall follows (save-excursion (goto-char row) (1- (pos-eol)))))
+           (should (funcall follows (point-min)))
+           (goto-char (point-max))
+           (save-window-excursion
+             (funcall click name)
+             (should (eq (window-buffer) (ponteggio-garzone-test--get id))))
+           (cl-letf (((symbol-function 'find-file) (lambda (file &rest _) (throw 'went file))))
+             (should (equal (catch 'went (funcall click (point-min))) "/w/api/")))))))))
 
 (ert-deftest keys-answer-only-a-question ()
   "No key gives leave, or denies it, but in the question, where one has it before one's eyes.

@@ -16,8 +16,8 @@ Se la shell esce (=exit=), il buffer resta. =C-c p G= la rilancia lì;
 
 * Mandargli la riga
 
-| =C-c p l=     | manda al terminale del progetto la riga su cui sei, o la regione        |
-| =C-u C-c p l= | chiede a quale terminale: anche a un garzone nel canale terminale, per cui una riga è un messaggio |
+| =C-c p s=     | manda al terminale del progetto la riga su cui sei, o la regione        |
+| =C-u C-c p s= | chiede a quale terminale: anche a un garzone nel canale terminale, per cui una riga è un messaggio |
 
 È come se la scrivessi lì, e tu resti dove sei: nel file con il comando
 di test, in un appunto con i comandi del deploy. Più righe sono più
@@ -95,7 +95,7 @@ a tmux:
 | i pane                     | le finestre: =C-x 3=, =C-x 2=, =C-x o=, =C-x 0=      |
 | lo zoom (=prefix z=)       | un tab con il solo buffer: =C-x t b=, poi =C-x t 0= |
 | una shell nel pane         | =C-c p t=                                           |
-| =send-keys=                | =C-c p l=                                           |
+| =send-keys=                | =C-c p s=                                           |
 | il copy mode               | =C-c C-e= con eat, =C-c C-t= con vterm              |
 | quale pane ti aspetta      | la riga, e =C-c p n=                                |
 

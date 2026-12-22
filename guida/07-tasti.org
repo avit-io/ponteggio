@@ -5,65 +5,72 @@
 
 Dopo il prefisso che hai scelto (qui =C-c p=), in =ponteggio-command-map=:
 
-| =t= | =ponteggio-terminal=       | il terminale del progetto; col prefisso, un altro      |
-| =l= | =ponteggio-send=           | la riga o la regione al terminale; col prefisso, a quale |
-| =g= | =ponteggio-garzone=        | un garzone nel canale terminale, dove sei; col prefisso, quale agente |
-| =S= | =ponteggio-sessione=       | un garzone nel canale testo, dove sei; col prefisso, quale agente |
-| =w g= | =ponteggio-worktree-garzone= | come =g=, su un worktree suo |
-| =w S= | =ponteggio-worktree-sessione= | come =S=, su un worktree suo |
-| =G= | =ponteggio-garzone-again=  | rilancia il garzone uscito; in testo riprende la conversazione |
-| =n= | =ponteggio-next=           | il prossimo garzone che ti aspetta, in qualunque cantiere |
-| =s= | =ponteggio-show=           | va a un garzone, di qualunque cantiere; chiede come =C-x b= |
-| =e= | =ponteggio-list=           | l'elenco dei garzoni per cantiere, =*Ponteggio*=: =RET= ci va, =TAB= apre e chiude, =r= risponde, =s= gli dice una riga, =G= rilancia, =k= chiude, =+= ne apre un altro, =w g= e =w S= su un worktree suo |
+| =t=   | =ponteggio-terminal=          | il terminale del progetto; col prefisso, un altro                                                                                                                                                                              |
+| =s=   | =ponteggio-send=              | la riga o la regione al terminale; col prefisso, a quale                                                                                                                                                                       |
+| =g=   | =ponteggio-garzone=           | un garzone nel canale terminale, dove sei; col prefisso, quale agente                                                                                                                                                          |
+| =S=   | =ponteggio-sessione=          | un garzone nel canale testo, dove sei; col prefisso, quale agente                                                                                                                                                              |
+| =w g= | =ponteggio-worktree-garzone=  | come =g=, su un worktree suo                                                                                                                                                                                                   |
+| =w S= | =ponteggio-worktree-sessione= | come =S=, su un worktree suo                                                                                                                                                                                                   |
+| =G=   | =ponteggio-garzone-again=     | rilancia il garzone uscito; in testo riprende la conversazione                                                                                                                                                                 |
+| =n=   | =ponteggio-next=              | il prossimo garzone che ti aspetta, in qualunque cantiere                                                                                                                                                                      |
+| =b=   | =ponteggio-show=              | va a un garzone, di qualunque cantiere; chiede come =C-x b=                                                                                                                                                                    |
+| =l=   | =ponteggio-list=              | l'elenco dei garzoni per cantiere, =*Ponteggio*=: =RET=, o un clic sul nome, ci va, =TAB= apre e chiude, =r= risponde, =s= gli dice una riga, =G= rilancia, =k= chiude, =+= ne apre un altro, =w g= e =w S= su un worktree suo |
 
 Nessuno di questi dispone le finestre: tutto compare come con =C-x b=,
 dove si vede già o nella finestra in cui sei.
 
 Nel buffer di un garzone in testo:
 
-| =RET=      | =ponteggio-sessione-write=    | scrivi all'agente, in un buffer |
-| =s=        | =ponteggio-sessione-say=      | gli dici una riga              |
-| =y=        | =ponteggio-sessione-yes=      | dai il permesso che chiede     |
-| =a=        | =ponteggio-sessione-always=   | lo dai sempre, se è offerto    |
-| =n=        | =ponteggio-sessione-no=       | lo neghi                       |
-| =d=        | =ponteggio-sessione-review=   | le modifiche del turno, diff   |
-| =m=        | =ponteggio-sessione-set-mode= | la modalità dell'agente        |
-| =o=        | =ponteggio-sessione-goal=     | un obiettivo del garzone       |
-| =C-c C-c=  | =ponteggio-sessione-stop=     | fermi il turno                 |
+| =RET=     | =ponteggio-sessione-write=    | scrivi all'agente, in un buffer |
+| =s=       | =ponteggio-sessione-say=      | gli dici una riga               |
+| =r=       | =ponteggio-answer=            | rispondi a ciò che chiede       |
+| =n=       | =ponteggio-sessione-next=     | alla cosa che hai detto dopo    |
+| =p=       | =ponteggio-sessione-previous= | a quella prima                  |
+| ~=~       | =ponteggio-sessione-review=   | le modifiche del turno, diff    |
+| =m=       | =ponteggio-sessione-set-mode= | la modalità dell'agente         |
+| =+=       | =ponteggio-sessione-goal=     | un obiettivo in più             |
+| =C-c C-c= | =ponteggio-sessione-stop=     | fermi il turno                  |
+
+Nella domanda, quella che =r= apre, qui e dall'elenco:
+
+| =y= | =ponteggio-question-yes=    | sì, per questa volta     |
+| =!= | =ponteggio-question-always= | sì, sempre, se è offerto |
+| =n= | =ponteggio-question-no=     | no                       |
+| =q= | =ponteggio-question-leave=  | la lasci: aspetta ancora |
 
 Nel buffer dove scrivi all'agente, quello che =RET= apre:
 
-| =C-c C-c=  | =ponteggio-sessione-send=     | lo dici all'agente             |
-| =C-c C-k=  | =ponteggio-sessione-leave=    | lo lasci, senza dirlo          |
+| =C-c C-c= | =ponteggio-sessione-send=  | lo dici all'agente    |
+| =C-c C-k= | =ponteggio-sessione-leave= | lo lasci, senza dirlo |
 
 * I tasti di Emacs che servono
 
 Buffer, finestre e tab (capitolo 2):
 
-| =C-x b=       | va a un buffer                  | =C-x k=       | chiude un buffer                 |
-| =C-x 3=       | divide a destra                 | =C-x 2=       | divide sotto                     |
-| =C-x o=       | finestra successiva             | =C-x 0=       | chiude questa finestra           |
-| =C-x 1=       | resta solo questa finestra      | =C-x +=       | finestre larghe uguali           |
-| =C-x t b=     | un buffer in un tab nuovo: lo zoom | =C-x t 0=  | chiude il tab                    |
-| =C-x t o=     | tab successivo                  | =C-x t RET=   | un tab per nome                  |
+| =C-x b=   | va a un buffer                     | =C-x k=     | chiude un buffer       |
+| =C-x 3=   | divide a destra                    | =C-x 2=     | divide sotto           |
+| =C-x o=   | finestra successiva                | =C-x 0=     | chiude questa finestra |
+| =C-x 1=   | resta solo questa finestra         | =C-x +=     | finestre larghe uguali |
+| =C-x t b= | un buffer in un tab nuovo: lo zoom | =C-x t 0=   | chiude il tab          |
+| =C-x t o= | tab successivo                     | =C-x t RET= | un tab per nome        |
 
 Dentro un terminale eat (capitolo 4):
 
-| =C-c C-e= | leggere e copiare, come un buffer | =C-c C-j=         | torna al programma |
-| =C-c C-c= | manda =C-c= al programma      | =C-y=                 | incolla         |
+| =C-c C-e= | leggere e copiare, come un buffer | =C-c C-j= | torna al programma |
+| =C-c C-c= | manda =C-c= al programma          | =C-y=     | incolla            |
 
 Dentro un terminale vterm:
 
-| =C-c C-t= | copy mode: entra, esce        | =RET= (nel copy mode) | copia ed esce   |
-| =C-c C-c= | manda =C-c= al programma      | =C-y=                 | incolla         |
+| =C-c C-t= | copy mode: entra, esce   | =RET= (nel copy mode) | copia ed esce |
+| =C-c C-c= | manda =C-c= al programma | =C-y=                 | incolla       |
 
 * Le opzioni
 
-| =ponteggio-agents=              | =claude=, =qwen=, =shell= | gli agenti: un nome e come si lancia; =shell= è il terminale |
-| =ponteggio-garzone-agent=       | =claude=                  | quale agente parte se non lo chiedi                     |
+| =ponteggio-agents=              | =claude=, =qwen=, =shell= | gli agenti: un nome e come si lancia; =shell= è il terminale     |
+| =ponteggio-garzone-agent=       | =claude=                  | quale agente parte se non lo chiedi                              |
 | =ponteggio-garzone-terminal=    | =ponteggio-garzone-term=  | il terminale; =ponteggio-garzone-eat=, =ponteggio-garzone-vterm= |
-| =ponteggio-garzone-environment= | niente                    | che cosa togliere o mettere nell'ambiente di un garzone |
-| =display-buffer-alist=          | di Emacs                  | dove compare un buffer, anche un garzone (capitolo 2)   |
+| =ponteggio-garzone-environment= | niente                    | che cosa togliere o mettere nell'ambiente di un garzone          |
+| =display-buffer-alist=          | di Emacs                  | dove compare un buffer, anche un garzone (capitolo 2)            |
 
 * I segni di un garzone
 

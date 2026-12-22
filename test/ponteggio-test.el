@@ -137,9 +137,9 @@ The windows are put back as they were, and the buffers are killed."
        (lambda ()
          (seq-do (lambda (name) (ponteggio-test--agent name (ponteggio-state-idle))) names)
          (ponteggio-list)
-         (should (equal (seq-map #'key-binding (list (kbd "RET") (kbd "TAB") "n" "p" "g" "q"))
+         (should (equal (seq-map #'key-binding (list (kbd "RET") (kbd "TAB") "n" "p" "g" "q" "S"))
                         '(ponteggio-list-go ponteggio-list-toggle next-line previous-line
-                                            revert-buffer quit-window)))
+                                            revert-buffer quit-window undefined)))
          ;; Closed, one is on the title, and the rows are not seen; opened again it is so.
          ;; Of who has told nothing there is no more to open, and it is said.
          (goto-char (point-min))
@@ -1401,6 +1401,37 @@ Nil if the lines the patch says were there are not."
       (funcall tell '(said "y") '(change "c" "pc") '(done t))
       (should (equal (ponteggio-sessione-changes (current-buffer)) '("pc")))
       (should (equal (ponteggio-sessione-changes (current-buffer) t) '("pa" "pb" "pc"))))))
+
+(sinopia-law-ert
+ (sinopia-law
+  'said-is-where-n-stops
+  "In a session n stops at each thing one said, in order, and at nothing else; p goes back.
+What is said is quoted as one says it, and a reply can quote so too: n does not stop there."
+  (list (sinopia-gen-list
+         (sinopia-gen-element '((said "x") (said "two\nlines") (reply "> x\n") (reply "y")
+                                (use "Bash" "ls") (note "n") (done t)))))
+  (lambda (events)
+    (with-temp-buffer
+      (ponteggio-sessione-mode)
+      (seq-do (lambda (event) (ponteggio-sessione-event (current-buffer) event)) events)
+      (let* ((said (seq-keep (pcase-lambda (`(,what ,text)) (and (eq what 'said) text)) events))
+             (stops (lambda (go)
+                      (named-let on ((found nil))
+                        (if (condition-case nil (progn (funcall go) t) (user-error nil))
+                            (on (cons (point) found))
+                          found))))
+             (first (lambda (text) (concat "> " (car (split-string text "\n")))))
+             (forth (progn (goto-char (point-min)) (reverse (funcall stops #'ponteggio-sessione-next))))
+             (back (progn (goto-char (point-max)) (funcall stops #'ponteggio-sessione-previous))))
+        (and (equal forth back)
+             (equal (seq-map (lambda (at) (goto-char at)
+                               (buffer-substring-no-properties at (pos-eol)))
+                             forth)
+                    (seq-map first said))
+             ;; A count goes that far, as everywhere.
+             (or (null forth)
+                 (progn (goto-char (point-min)) (ponteggio-sessione-next (length forth))
+                        (= (point) (car (last forth)))))))))))
 
 (ert-deftest ponteggio-sessione-patch-is-the-lines-that-changed ()
   "The diff of a change: the lines that changed, and three around them."

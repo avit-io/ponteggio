@@ -165,12 +165,13 @@ Nil for what is no session, or whose agent does not say."
 (defun ponteggio-sessione-text (event before)
   "The text EVENT adds to its session, after BEFORE: what is shown of it.
 A change keeps its patch on its text, and what you say is marked: the review
-reads there the changes, and where a turn begins."
+reads there the changes, and where a turn begins, and \\<ponteggio-sessione-mode-map>\\[ponteggio-sessione-next] goes there."
   (let ((text (ponteggio-sessione-show event before)))
     (pcase event
       ((or `(change ,_ ,patch) `(aside ,_ (change ,_ ,patch)))
        (propertize text 'ponteggio-change patch))
-      (`(said ,_) (propertize text 'ponteggio-said t))
+      ;; A mark of its own: two things said one after the other are two.
+      (`(said ,what) (propertize text 'ponteggio-said (list what)))
       (_ text))))
 
 (defun ponteggio-sessione--keeping-the-end (buffer change)
@@ -240,13 +241,16 @@ tells is not heard."
 
 (defvar-keymap ponteggio-sessione-mode-map
   :doc "The keys of a session: RET writes something to say, s says a line; r shows what
-is asked, to answer it; m chooses the mode of the agent; d shows the changes of
-the turn; o sets a goal; C-c C-c stops the turn."
+is asked, to answer it; n and p go to the next thing one said, and to the one
+before; = shows the changes of the turn; + adds a goal; m chooses the mode of
+the agent; C-c C-c stops the turn."
   "RET" #'ponteggio-sessione-write
   "s" #'ponteggio-sessione-say
+  "n" #'ponteggio-sessione-next
+  "p" #'ponteggio-sessione-previous
+  "=" #'ponteggio-sessione-review
+  "+" #'ponteggio-sessione-goal
   "m" #'ponteggio-sessione-set-mode
-  "d" #'ponteggio-sessione-review
-  "o" #'ponteggio-sessione-goal
   "C-c C-c" #'ponteggio-sessione-stop)
 
 (define-derived-mode ponteggio-sessione-mode special-mode "Sessione"
@@ -372,6 +376,35 @@ shown where Emacs shows what a command makes: Ponteggio says nothing of where."
          (read-only-mode 1)
          (goto-char (point-min)))
        (pop-to-buffer review)))))
+
+(defun ponteggio-sessione--said ()
+  "Where the things one said begin in this session, in order."
+  (named-let collect ((at (point-min)) (found nil))
+    (if (>= at (point-max))
+        (reverse found)
+      (collect (next-single-property-change at 'ponteggio-said nil (point-max))
+               (if (get-text-property at 'ponteggio-said)
+                   ;; An empty line is before it, or two after a reply.
+                   (cons (save-excursion (goto-char at) (skip-chars-forward "\n") (point)) found)
+                 found)))))
+
+(defun ponteggio-sessione-next (&optional n)
+  "Go to the next thing one said in this session, or to the one N after.
+A negative N goes back."
+  (interactive "p" ponteggio-sessione-mode)
+  (let* ((n (or n 1))
+         (here (point))
+         (said (if (> n 0)
+                   (seq-filter (lambda (at) (> at here)) (ponteggio-sessione--said))
+                 (reverse (seq-filter (lambda (at) (< at here)) (ponteggio-sessione--said))))))
+    (unless (zerop n)
+      (goto-char (or (nth (1- (abs n)) said)
+                     (user-error "You said nothing more %s here" (if (> n 0) "after" "before")))))))
+
+(defun ponteggio-sessione-previous (&optional n)
+  "Go to the thing one said before in this session, or to the one N before."
+  (interactive "p" ponteggio-sessione-mode)
+  (ponteggio-sessione-next (- (or n 1))))
 
 (defun ponteggio-sessione-goal (text)
   "Set TEXT as a goal of the session one is on.
