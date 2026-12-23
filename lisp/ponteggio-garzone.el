@@ -19,8 +19,8 @@
 ;; garzone.  From there on nothing is of the terminal: the state is in `ponteggio-events'.
 ;;
 ;; Emacs has to be a server, for emacsclient to reach it: `server-start', or emacs --daemon.
-;; shortcut: Claude Code tells when it asks leave, not when leave is given: it waits until
-;; the tool it asked for has finished, or the turn has.
+;; Claude Code tells when it asks leave, not when leave is given: the key one gives it with is
+;; heard in the terminal, `ponteggio-garzone-hear-answer'.
 ;;
 ;; Which agent it is, is a value: `ponteggio-agent', its command, how it is started so that it
 ;; tells, and the codec that reads what it tells.  Those are the handles; the events, the state
@@ -521,15 +521,21 @@ starts, to show it: the terminal is born as large as the window it is in."
 ;; Who opens a garzone asks the same, whatever the command: where, and with a prefix argument
 ;; which agent.  In what way one speaks to it, and if it is on a worktree, the command says.
 
+(defun ponteggio-project-here ()
+  "The root of the project one is in, or nil if there is none.
+After \\[project-switch-project] it is the one chosen there."
+  (and-let* ((project (project-current))) (project-root project)))
+
 (defun ponteggio-space-here ()
   "The space one means where one is, to propose it.
-On the list, that at point; in the worktree of a garzone, its space; or else the
-project."
-  (or (and (derived-mode-p 'ponteggio-list-mode) (ponteggio-list-space))
+One that was chosen, with \\[project-switch-project], before all.  Then on the list that at
+point; in the worktree of a garzone, its space; or else the project."
+  (or (and (bound-and-true-p project-current-directory-override) (ponteggio-project-here))
+      (and (derived-mode-p 'ponteggio-list-mode) (ponteggio-list-space))
       (seq-some (pcase-lambda (`((garzone ,_ ,_ ,space ,_ ,worktree) . ,_))
                   (and worktree (string-prefix-p worktree (expand-file-name default-directory)) space))
                 (ponteggio-snapshot-all (ponteggio-snapshot-read)))
-      (and-let* ((project (project-current))) (project-root project))))
+      (ponteggio-project-here)))
 
 (defun ponteggio-read-directory ()
   "Ask where to open a garzone: the space one means here is proposed."
@@ -557,7 +563,7 @@ with a prefix argument it asks which agent too."
 
 (defun ponteggio-terminal--here ()
   "The directory whose terminal one means: the project one is in, or where one is."
-  (if-let* ((project (project-current))) (project-root project) default-directory))
+  (or (ponteggio-project-here) default-directory))
 
 (defun ponteggio-terminal--of (directory)
   "The buffer of the terminal of DIRECTORY that runs, or nil if there is none."

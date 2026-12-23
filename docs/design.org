@@ -383,7 +383,8 @@ rispondere, ~=~ guardare che cosa è cambiato.
 Che garzone si apre lo dice il comando, e non un menu. Su un worktree è lo
 stesso comando con =w= davanti, come =C-x 4= apre in un'altra finestra e
 =C-x t= in un altro tab. Chi apre chiede sempre la stessa cosa: dove, e propone
-il cantiere in cui sei, o quello sotto il cursore nell'elenco. Su un worktree
+il cantiere in cui sei, o quello sotto il cursore nell'elenco; ma se il progetto
+l'hai appena scelto con =C-x p p=, è quello, dovunque tu sia. Su un worktree
 chiede anche il nome del lavoro. =C-u= davanti chiede quale agente. =RET=
 accetta ciò che è proposto.
 
@@ -655,12 +656,13 @@ sezione: una legge nominata qui è un test, o [[file:passi.org][passi]] dice che
 
 ** Agire dall'elenco
 
-| Legge                             | Che cosa dice                                                                 |
-|-----------------------------------+-------------------------------------------------------------------------------|
-| =act-is-on-the-garzone-one-is-on= | un gesto cambia il garzone sotto il cursore, anche rinominato, e nessun altro |
-| =act-does-what-its-buffer-does=   | detto dall'elenco o nel buffer del garzone, un gesto lascia le stesse cose    |
-| =act-answers-what-was-read=       | la risposta va alla domanda che hai letto, o a nessuna                        |
-| =act-only-what-the-channel-can=   | ciò che un canale non sa fare non cambia niente                               |
+| Legge                                 | Che cosa dice                                                                 |
+|---------------------------------------+-------------------------------------------------------------------------------|
+| =act-is-on-the-garzone-one-is-on=     | un gesto cambia il garzone sotto il cursore, anche rinominato, e nessun altro |
+| =act-does-what-its-buffer-does=       | detto dall'elenco o nel buffer del garzone, un gesto lascia le stesse cose    |
+| =act-answers-what-was-read=           | la risposta va alla domanda che hai letto, o a nessuna                        |
+| =opening-is-in-the-project-you-chose= | dopo =C-x p p= si apre nel progetto scelto, da qualunque posto                |
+| =act-only-what-the-channel-can=       | ciò che un canale non sa fare non cambia niente                               |
 
 ** I tasti
 
