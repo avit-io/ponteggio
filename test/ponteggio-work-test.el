@@ -408,6 +408,55 @@ and + takes it, without asking."
                              (keymap-lookup ponteggio-list-mode-map key))))
                '("w g" "w S"))))))
 
+(ert-deftest opening-is-in-the-project-you-chose ()
+  "After C-x p p, who opens a garzone or a terminal proposes the project one chose there.
+Wherever one was: on the list, on a garzone or on a title, in the worktree of a
+garzone, in a file."
+  (let* ((top (file-name-as-directory (make-temp-file "chosen" t)))
+         (chosen (file-name-as-directory (expand-file-name "dagger" top)))
+         (work (get-buffer-create " in the worktree"))
+         (project-list-file (expand-file-name "projects" top))
+         (project--list 'unset)
+         ;; Where COMMAND would open, or asks if it should.  Emacs can write it with a ~.
+         (proposed (lambda (command)
+                     (catch 'proposed
+                       (cl-letf (((symbol-function 'read-directory-name)
+                                  (lambda (_ &optional directory &rest _)
+                                    (throw 'proposed (expand-file-name (or directory default-directory)))))
+                                 ((symbol-function 'ponteggio-garzone)
+                                  (if (eq command 'ponteggio-terminal)
+                                      (lambda (directory _) (throw 'proposed (expand-file-name directory)))
+                                    (symbol-function 'ponteggio-garzone)))
+                                 (project-switch-commands command))
+                         (project-switch-project chosen))))))
+    (unwind-protect
+        (ponteggio-snapshot-test--with-list
+         (lambda ()
+           (make-directory (expand-file-name ".git" chosen) t)
+           (with-current-buffer work
+             (setq-local default-directory "/w/api.ponteggio/one/lib/")
+             (setq-local ponteggio-buffer-what
+                         (ponteggio-garzone-new 'quiet "/w/api/" '(terminal) "/w/api.ponteggio/one/")))
+           (let* ((id (car (ponteggio-garzone-test--step nil '(open 0 testo "/w/api/"))))
+                  (row (lambda (at)
+                         (ponteggio-snapshot-test--on at)
+                         (select-window (get-buffer-window "*Ponteggio*")))))
+             (seq-do
+              (pcase-lambda (`(,name ,go))
+                (seq-do (lambda (command)
+                          (save-window-excursion
+                            (funcall go)
+                            (should (equal (list name command (funcall proposed command))
+                                           (list name command chosen)))))
+                        '(ponteggio-garzone ponteggio-sessione ponteggio-worktree-garzone
+                                            ponteggio-worktree-sessione ponteggio-terminal)))
+              `((row ,(lambda () (funcall row id)))
+                (title ,(lambda () (funcall row "/w/api/")))
+                (worktree ,(lambda () (switch-to-buffer work)))
+                (file ,(lambda () (switch-to-buffer "*scratch*"))))))))
+      (kill-buffer work)
+      (delete-directory top t))))
+
 (ert-deftest ponteggio-acts-open-one-that-has-no-terminal ()
   "+ opens in text who can be spoken to in no other way."
   (ponteggio-snapshot-test--with-list
