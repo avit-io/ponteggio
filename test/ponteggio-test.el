@@ -410,6 +410,41 @@ It is written here again, and not taken from the code, to be compared with it."
                 (equal (ponteggio-test--after-hooks hooks)
                        (seq-reduce #'ponteggio-test--hook-says hooks '(idle))))))
 
+(sinopia-law-ert
+ (sinopia-law 'answer-in-the-terminal-is-heard
+              "The key that answers what is asked in a terminal ends the wait, before any hook does.
+After any hooks: who waited works, and nothing is asked.  One that chooses, or
+that did not go to the program, or that is given when nothing is asked, changes
+nothing.  And the next hook finds it as if it had answered by itself."
+              (list (sinopia-gen-list (ponteggio-test--gen-event))
+                    (sinopia-gen-element '((eat-self-input ?\r t) (eat-self-input ?1 t) (eat-self-input 27 t)
+                                           (eat-self-input backtab t) (vterm-send-return return t)
+                                           (vterm--self-insert ?3 t) (term-send-raw ?2 t)
+                                           (eat-self-input up nil) (eat-self-input ?a nil)
+                                           (eat-self-input ?0 nil)
+                                           (next-line ?\r nil) (undefined ?1 nil) (nil ?\r nil)))
+                    (ponteggio-test--gen-event))
+              (pcase-lambda (hooks `(,command ,key ,answers) next)
+                (with-temp-buffer
+                  (setq-local ponteggio-buffer-what (ponteggio-garzone-new 'claude "/w/" '(terminal)))
+                  (ponteggio-state-tell (current-buffer) (seq-mapcat #'ponteggio-event-told hooks))
+                  (let* ((see (lambda () (list ponteggio-buffer-state ponteggio-buffer-pending
+                                               ponteggio-buffer-known)))
+                         (before (funcall see))
+                         (waits (eq (car ponteggio-buffer-state) 'waiting)))
+                    (let ((this-command command) (last-command-event key))
+                      (ponteggio-garzone-hear-answer))
+                    (and (if (and waits answers)
+                             (and (equal ponteggio-buffer-state '(working))
+                                  (not (assq 'ask ponteggio-buffer-pending))
+                                  (equal ponteggio-buffer-known (nth 2 before)))
+                           (equal (funcall see) before))
+                         (progn
+                           (ponteggio-state-tell (current-buffer) (ponteggio-event-told next))
+                           (or (eq (car next) 'notice)
+                               (equal ponteggio-buffer-state
+                                      (ponteggio-test--after-hooks (append hooks (list next))))))))))))
+
 (ert-deftest ponteggio-hooks-follow-a-turn ()
   "A turn of Claude Code, a hook after the other, and the state after each."
   (let ((hooks '((start) (prompt "x") (permission "Bash" nil) (notice "permission_prompt") (tool "Bash" nil)
@@ -672,6 +707,32 @@ Its size is taken once, as it starts: what the window does before is lost."
           (set-process-query-on-exit-flag process nil))
         (kill-buffer buffer))
       (delete-directory directory t))))
+
+(ert-deftest ponteggio-garzone-hears-the-keys-of-its-terminal ()
+  "The keys as they come: a number answers, an arrow does not, nor a key when one reads back."
+  (skip-unless (and (locate-library "eat") (file-executable-p "/usr/bin/env")))
+  (let* ((server-process t)
+         (ponteggio-garzone-terminal #'ponteggio-garzone-eat)
+         (ponteggio-agents
+          (list (cons 'claude (ponteggio-agent '("cat") #'ponteggio-agent-plain-launch
+                                               ponteggio-event-codec))))
+         (buffer (ponteggio-garzone-open
+                  "eat-keys" (ponteggio-garzone-new 'claude temporary-file-directory '(terminal)))))
+    (unwind-protect
+        (save-window-excursion
+          (switch-to-buffer buffer)
+          (let ((press (lambda (keys)
+                         (ponteggio-state-tell buffer (ponteggio-event-told '(permission "Bash" nil)))
+                         (execute-kbd-macro keys)
+                         (car ponteggio-buffer-state))))
+            (should (equal (funcall press [up]) 'waiting))
+            (should (equal (funcall press "1") 'working))
+            (should (equal (funcall press "\r") 'working))
+            (eat-emacs-mode)
+            (should (equal (funcall press [?\C-a]) 'waiting))))
+      (when-let* ((process (get-buffer-process buffer)))
+        (set-process-query-on-exit-flag process nil))
+      (kill-buffer buffer))))
 
 (ert-deftest ponteggio-garzone-that-is-killed-is-gone ()
   "An agent that ends without telling it is gone all the same."

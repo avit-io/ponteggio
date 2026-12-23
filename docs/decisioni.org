@@ -152,6 +152,20 @@ modifica: si legge come diff.
 Mentre leggi, la richiesta può sparire o cambiare: per questo si tiene quale
 era, e di quale avvio.
 
+** Nel terminale la tua risposta è un tasto (2026-12-23)
+
+Claude Code racconta che chiede, e poi che lo strumento ha finito: del tuo sì non
+dice niente. Con dei test che girano per minuti il garzone restava =!= mentre
+lavorava. Il tasto però passa da Emacs, e quello si ascolta, solo nei terminali dei
+garzoni e solo mentre uno chiede.
+
+- /Scartato: leggere lo schermo/ per vedere se la domanda c'è ancora. Cambia a ogni
+  versione dell'agente.
+- /Scartato: basta andarci/, come per =•=. Uno che chiede è fermo anche dopo che
+  l'hai guardato.
+- Un numero scritto nel motivo di un no conta come risposta un momento prima: sei
+  lì davanti, e lo sai.
+
 ** A chi aspetta nel terminale non si scrive (2026-12-22)
 
 Una riga mandata a un garzone nel terminale è battuta come sulla tastiera.

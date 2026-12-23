@@ -459,8 +459,12 @@ Per questo Emacs dev'essere un server.
 | =Stop=, =StopFailure=, =Interrupt=                   | =done=                     |
 | =SessionEnd=                                         | =end=                      |
 
-L'agente non dice quando gli rispondi: il primo hook che non è una
-notifica chiude anche ciò che era chiesto.
+L'agente non dice quando gli rispondi: il primo hook dopo il tuo sì arriva quando
+lo strumento ha finito, e può essere mezz'ora dopo. Ma rispondi con un tasto, ed è
+Emacs a darglielo: un numero, =RET=, =ESC= o =S-TAB= battuti nel suo terminale
+chiudono ciò che era chiesto. Le frecce no, perché scelgono soltanto; e nemmeno un
+tasto premuto mentre rileggi, che al programma non arriva. Se non è bastato, il
+primo hook che non è una notifica chiude comunque.
 
 ** ACP: Claude Code e Qwen Code in testo
 
@@ -607,12 +611,13 @@ sezione: una legge nominata qui è un test, o [[file:passi.org][passi]] dice che
 
 ** Le fonti
 
-| Legge                                         | Che cosa dice                                                       |
-|-----------------------------------------------+---------------------------------------------------------------------|
-| =ponteggio-event-codec-there-and-back=        | un hook scritto e riletto è lo stesso                               |
-| =ponteggio-event-codec-settles=               | un hook riscritto una volta non cambia più                          |
-| =hook-tells-the-state=                        | da ogni sequenza di hook, lo stato è quello della tabella qui sopra |
-| =ponteggio-sessione-patch-gives-the-new-text= | la patch di una modifica, applicata al vecchio, dà il nuovo         |
+| Legge                                         | Che cosa dice                                                                                   |
+|-----------------------------------------------+-------------------------------------------------------------------------------------------------|
+| =ponteggio-event-codec-there-and-back=        | un hook scritto e riletto è lo stesso                                                           |
+| =ponteggio-event-codec-settles=               | un hook riscritto una volta non cambia più                                                      |
+| =hook-tells-the-state=                        | da ogni sequenza di hook, lo stato è quello della tabella qui sopra                             |
+| =answer-in-the-terminal-is-heard=             | il tasto con cui rispondi chiude la richiesta prima di ogni hook; gli altri non cambiano niente |
+| =ponteggio-sessione-patch-gives-the-new-text= | la patch di una modifica, applicata al vecchio, dà il nuovo                                     |
 
 ** La riga e l'elenco
 
@@ -642,11 +647,11 @@ sezione: una legge nominata qui è un test, o [[file:passi.org][passi]] dice che
 
 ** La pagina su Ponteggio
 
-| Legge                             | Che cosa dice                                                          |
-|-----------------------------------+------------------------------------------------------------------------|
-| =about-says-what-is-missing=      | ciò che manca ha una riga che lo dice, e sotto che cosa fare           |
+| Legge                             | Che cosa dice                                                                 |
+|-----------------------------------+-------------------------------------------------------------------------------|
+| =about-says-what-is-missing=      | ciò che manca ha una riga che lo dice, e sotto che cosa fare                  |
 | =about-asks-only-who-is-there=    | la versione si chiede agli agenti il cui programma si trova, e a nessun altro |
-| =about-reads-and-changes-nothing= | da sola la pagina legge soltanto                                       |
+| =about-reads-and-changes-nothing= | da sola la pagina legge soltanto                                              |
 
 ** Agire dall'elenco
 

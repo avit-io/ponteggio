@@ -168,8 +168,9 @@ is not read, and neither is one that lacks the field that says it.")
 
 (defun ponteggio-event-told (event)
   "What EVENT, of a hook, says in the language of every garzone: a list.
-An agent in its terminal does not say when you answer: so whatever comes after
-a request closes it.  But a notification does not: if it asks, it is one more
+An agent in its terminal does not say when you answer.  The key you answer with
+does, `ponteggio-garzone-hear-answer', and whatever comes after a request closes
+it.  But a notification does not: if it asks, it is one more
 request, and the first that was asked is the one that is said; if it does not,
 it is nothing.  A request has what the tool is given where ACP has it."
   (let ((closed (ponteggio-told-answered 'hook t)))
@@ -214,6 +215,37 @@ hear."
     (pcase (ponteggio-garzone--told buffer payload)
       (`(ok ,event) (ponteggio-state-tell buffer (ponteggio-event-told event)))))
   nil)
+
+;;;; Your answer, in its terminal
+
+;; An agent in its terminal says when it asks, and when the tool has finished: between the two,
+;; as long as the tool runs, it says nothing, and it would seem to wait still.  But the answer is
+;; a key, and Emacs is who gives it to the program.
+
+(defconst ponteggio-garzone-answers
+  '(?\r return 27 escape backtab ?1 ?2 ?3 ?4 ?5 ?6 ?7 ?8 ?9)
+  "The keys that answer what an agent asks in its terminal, as events.
+Claude Code and Qwen Code ask with a list: a number, or RET, chooses, ESC says
+no, and S-TAB yes for the session.  The arrows only move.")
+
+(defconst ponteggio-garzone-typing
+  '(eat-self-input vterm--self-insert vterm-send-return vterm-send-escape term-send-raw)
+  "The commands that give the key one types to the program of a terminal.
+One of another command, as when one reads back, is for Emacs.")
+
+(defun ponteggio-garzone-hear-answer ()
+  "Take the key just given to the garzone here as your answer, if it asks.
+For `post-command-hook', in the buffer of a terminal.  If it still asks, as when
+there is another request after that one, its next hook says so."
+  ;; shortcut: a number typed in the reason of a no counts as the answer, a little before it is
+  ;; given; one is there, looking at it.  To be read from the screen if it is ever not enough.
+  (when (and (memq this-command ponteggio-garzone-typing)
+             (memq last-command-event ponteggio-garzone-answers)
+             (assq 'ask ponteggio-buffer-pending))
+    (ponteggio-state-tell (current-buffer) (list (ponteggio-told-answered 'hook t)))))
+
+;; It stays when the mode of the buffer changes, as what the buffer is does.
+(put 'ponteggio-garzone-hear-answer 'permanent-local-hook t)
 
 ;;;; What the agent is given
 
@@ -480,6 +512,8 @@ starts, to show it: the terminal is born as large as the window it is in."
         (ponteggio-pontata-mark what)))
     ;; Only an agent that tells has a state: a terminal has none, and is no garzone.
     (when codec
+      (with-current-buffer buffer
+        (add-hook 'post-command-hook #'ponteggio-garzone-hear-answer nil t))
       (ponteggio-state-begin buffer)
       (ponteggio-garzone--watch buffer))
     buffer))
