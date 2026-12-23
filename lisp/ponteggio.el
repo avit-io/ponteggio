@@ -20,6 +20,7 @@
 ;; - `ponteggio-harness': Ponteggio's own harness, a model with a prompt and tools
 ;; - `ponteggio-worktree': a garzone on a worktree of its own
 ;; - `ponteggio-acts': what one does to a garzone from the list
+;; - `ponteggio-about': what Ponteggio is, what it stands on, and how it is set
 ;;
 ;; The commands are `ponteggio-garzone' to open an agent in a terminal, `ponteggio-sessione'
 ;; to open it in a session, `ponteggio-worktree-garzone' on a worktree of its own,
@@ -39,6 +40,7 @@
 (require 'ponteggio-harness)
 (require 'ponteggio-worktree)
 (require 'ponteggio-acts)
+(require 'ponteggio-about)
 
 (provide 'ponteggio)
 ;;; ponteggio.el ends here

@@ -56,7 +56,8 @@
         ],
         "ocra": "ocra",
         "sinopia": "sinopia",
-        "taccuino": "taccuino"
+        "taccuino": "taccuino",
+        "spolvero": "spolvero"
       }
     },
     "sinopia": {
@@ -75,6 +76,37 @@
       "original": {
         "owner": "avit-io",
         "repo": "sinopia",
+        "type": "github"
+      }
+    },
+    "spolvero": {
+      "inputs": {
+        "nixpkgs": [
+          "spolvero",
+          "sinopia",
+          "nixpkgs"
+        ],
+        "ocra": [
+          "ocra"
+        ],
+        "sinopia": [
+          "sinopia"
+        ],
+        "taccuino": [
+          "taccuino"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798018458,
+        "narHash": "sha256-N8w9Y7DkLyjkNnd+NN6qqt7iz9RrXGlVZ30IYBUp+So=",
+        "owner": "avit-io",
+        "repo": "spolvero",
+        "rev": "b261a12d9a850a16c2b0a63385632987398c55c1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "avit-io",
+        "repo": "spolvero",
         "type": "github"
       }
     },

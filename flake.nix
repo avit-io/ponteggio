@@ -5,13 +5,20 @@
   # (tools/good-parts.el). Its nixpkgs is ours: one Emacs for both.
   inputs.sinopia.url = "github:avit-io/sinopia";
   inputs.nixpkgs.follows = "sinopia/nixpkgs";
+  # Spolvero: the pages are written on it.  Its Sinopia, its Ocra and its Taccuino are ours.
+  inputs.spolvero = {
+    url = "github:avit-io/spolvero";
+    inputs.sinopia.follows = "sinopia";
+    inputs.ocra.follows = "ocra";
+    inputs.taccuino.follows = "taccuino";
+  };
   # Ocra, the visual language of avit-io, which writes the site. As source, without evaluating
   # its flake.
   inputs.ocra = { url = "github:avit-io/ocra"; flake = false; };
   # Taccuino: the skills taken from others, written in .agents/skills and checked. It has no inputs.
   inputs.taccuino.url = "github:avit-io/taccuino";
 
-  outputs = { self, nixpkgs, sinopia, ocra, taccuino }:
+  outputs = { self, nixpkgs, sinopia, spolvero, ocra, taccuino }:
     let
       # ponytail: x86_64-linux only, like Sinopia; genAttrs over systems when needed.
       system = "x86_64-linux";
@@ -32,8 +39,9 @@
     in
     {
       # For those who want Ponteggio in their own Emacs: it joins the packages of every Emacs,
-      # with Sinopia, so `emacs.pkgs.withPackages (epkgs: [ epkgs.ponteggio ])` has both.
-      overlays.default = nixpkgs.lib.composeExtensions sinopia.overlays.default (final: prev: {
+      # with Sinopia and Spolvero, so `emacs.pkgs.withPackages (epkgs: [ epkgs.ponteggio ])` has
+      # the three.  The overlay of Spolvero has that of Sinopia in it.
+      overlays.default = nixpkgs.lib.composeExtensions spolvero.overlays.default (final: prev: {
         emacsPackagesFor = emacs: (prev.emacsPackagesFor emacs).overrideScope (efinal: eprev: {
           ponteggio = efinal.trivialBuild {
             pname = "ponteggio";
@@ -41,7 +49,7 @@
             src = ./lisp;
             # acp: the Agent Client Protocol, in which a session speaks to its agent; mcp-server-lib:
             # the tools it is given, over MCP.
-            packageRequires = [ efinal.sinopia efinal.acp efinal.mcp-server-lib ];
+            packageRequires = [ efinal.sinopia efinal.spolvero efinal.acp efinal.mcp-server-lib ];
           };
         });
       });
@@ -73,10 +81,10 @@
           } ''
           export HOME=$TMPDIR
           cp -r $src/. . && chmod -R u+w .
-          emacs --batch -Q -L lisp -L ${sinopia}/lisp --eval '(setq byte-compile-error-on-warn t)' \
+          emacs --batch -Q -L lisp -L ${sinopia}/lisp -L ${spolvero}/lisp --eval '(setq byte-compile-error-on-warn t)' \
             -f batch-byte-compile lisp/*.el
           rm -f lisp/*.elc
-          emacs --batch -Q -L lisp -L ${sinopia}/lisp -l ${sinopia}/tools/good-parts.el \
+          emacs --batch -Q -L lisp -L ${sinopia}/lisp -L ${spolvero}/lisp -l ${sinopia}/tools/good-parts.el \
             $(for test in test/*-test.el; do echo "-l $test"; done) -f ert-run-tests-batch-and-exit
           touch $out
         '';
