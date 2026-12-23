@@ -1,5 +1,50 @@
 {
   "nodes": {
+    "bottega": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797957728,
+        "narHash": "sha256-P/7w6FRNH9xl0VqB7JzTs/F7dRPaZY5OWQVXyTumvJ0=",
+        "owner": "avit-io",
+        "repo": "bottega",
+        "rev": "8fdebd3aba1213eba79b44bfea9120b6ce38945a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "avit-io",
+        "repo": "bottega",
+        "type": "github"
+      }
+    },
+    "capitolato": {
+      "inputs": {
+        "bottega": "bottega",
+        "nixpkgs": [
+          "sinopia",
+          "nixpkgs"
+        ],
+        "ocra": [
+          "ocra"
+        ],
+        "rapid": "rapid",
+        "sinopia": [
+          "sinopia"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798037553,
+        "narHash": "sha256-GViyU/C04n0L9Tz1+ODG+hl2PkphkeOCHhbQiDG5dNw=",
+        "owner": "avit-io",
+        "repo": "capitolato",
+        "rev": "a12444568585e2779f6bc405e36ca6b1dd7e2ed8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "avit-io",
+        "repo": "capitolato",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1796759870,
@@ -48,16 +93,34 @@
         "type": "github"
       }
     },
+    "rapid": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1740385128,
+        "narHash": "sha256-GT8thcMb5IH7KSFiK7p2IpThK9daDvZwqOGAP8eELko=",
+        "owner": "flyingmutant",
+        "repo": "rapid",
+        "rev": "7adc026a03621808fcbc07e70c6a36933b0e0d7a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "flyingmutant",
+        "ref": "v1.2.0",
+        "repo": "rapid",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
+        "capitolato": "capitolato",
         "nixpkgs": [
           "sinopia",
           "nixpkgs"
         ],
         "ocra": "ocra",
         "sinopia": "sinopia",
-        "taccuino": "taccuino",
-        "spolvero": "spolvero"
+        "spolvero": "spolvero",
+        "taccuino": "taccuino"
       }
     },
     "sinopia": {

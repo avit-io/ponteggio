@@ -17,8 +17,16 @@
   inputs.ocra = { url = "github:avit-io/ocra"; flake = false; };
   # Taccuino: the skills taken from others, written in .agents/skills and checked. It has no inputs.
   inputs.taccuino.url = "github:avit-io/taccuino";
+  # Capitolato: only its skill is taken, how claims are proposed and code is written against them.
+  # Its nixpkgs, its Sinopia and its Ocra are ours.
+  inputs.capitolato = {
+    url = "github:avit-io/capitolato";
+    inputs.nixpkgs.follows = "sinopia/nixpkgs";
+    inputs.sinopia.follows = "sinopia";
+    inputs.ocra.follows = "ocra";
+  };
 
-  outputs = { self, nixpkgs, sinopia, spolvero, ocra, taccuino }:
+  outputs = { self, nixpkgs, sinopia, spolvero, ocra, taccuino, capitolato }:
     let
       # ponytail: x86_64-linux only, like Sinopia; genAttrs over systems when needed.
       system = "x86_64-linux";
@@ -34,7 +42,10 @@
       # nix run .#skills writes them there.
       skills = taccuino.lib.compose pkgs {
         root = ./.;
-        from = { inherit (sinopia.lib.skills) good-parts law-first refactoring; };
+        from = {
+          inherit (sinopia.lib.skills) good-parts law-first refactoring;
+          inherit (capitolato.lib.skills) capitolato;
+        };
       };
     in
     {
