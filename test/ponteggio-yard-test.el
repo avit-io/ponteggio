@@ -18,7 +18,8 @@
 (require 'ponteggio)
 (let ((here (file-name-directory (or load-file-name buffer-file-name))))
   (seq-do (lambda (name) (require name (expand-file-name (symbol-name name) here)))
-          '(ponteggio-garzone-test ponteggio-seen-test ponteggio-test ponteggio-laws)))
+          '(ponteggio-garzone-test ponteggio-seen-test ponteggio-snapshot-test ponteggio-test
+                                    ponteggio-laws)))
 
 ;;;; The yard
 
@@ -183,6 +184,90 @@ asked for, the last first: each (ID . WHAT)."
   (let ((opened (seq-count (lambda (step) (eq (car step) 'open)) yard)))
     (and (eq (car step) 'again) (= (% (nth 1 step) opened) garzone))))
 
+;;;; La risposta nel terminale
+
+;; A terminal is what one sees of it, a value: its state, what is open and what is known.
+
+(defun yard--in-terminal (terminal happens)
+  "TERMINAL after HAPPENS, called in the buffer of a garzone that is as it says."
+  (pcase-let ((`(,state ,pending ,known) terminal))
+    (with-temp-buffer
+      (setq-local ponteggio-buffer-what (ponteggio-garzone-new 'claude "/w/" '(terminal)))
+      (setq-local ponteggio-buffer-state state)
+      (setq-local ponteggio-buffer-pending pending)
+      (setq-local ponteggio-buffer-known known)
+      ;; Who begins to wait says so in the echo area.
+      (let ((inhibit-message t)) (funcall happens))
+      (list ponteggio-buffer-state ponteggio-buffer-pending ponteggio-buffer-known))))
+
+(defun yard-reports (terminal hook)
+  (yard--in-terminal
+   terminal (lambda () (ponteggio-state-tell (current-buffer) (ponteggio-event-told hook)))))
+
+(defun yard-press (terminal key)
+  (pcase-let ((`(,command ,event ,_) key))
+    (yard--in-terminal
+     terminal (lambda ()
+                (let ((this-command command) (last-command-event event))
+                  (ponteggio-garzone-hear-answer))))))
+
+(defconst yard-working (ponteggio-state-working))
+(defun yard-how (terminal) (nth 0 terminal))
+(defun yard-asking-p (terminal) (yard--tag-p (nth 1 terminal) 'ask))
+(defun yard-known (terminal) (nth 2 terminal))
+(defun yard-responds-p (key) (nth 2 key))
+(defun yard-notifies-p (hook) (eq (car hook) 'notice))
+
+;;;; Il progetto scelto
+
+(defun yard--from (place then)
+  "Call THEN from PLACE: on a row of the list, on a title, in a worktree, in a file."
+  (let ((work (generate-new-buffer " in the worktree")))
+    (unwind-protect
+        (ponteggio-snapshot-test--with-list
+         (lambda ()
+           (with-current-buffer work
+             (setq-local default-directory "/w/api.ponteggio/one/lib/")
+             (setq-local ponteggio-buffer-what
+                         (ponteggio-garzone-new 'quiet "/w/api/" '(terminal) "/w/api.ponteggio/one/")))
+           (let ((id (car (ponteggio-garzone-test--step nil '(open 0 testo "/w/api/"))))
+                 (on (lambda (at)
+                       (ponteggio-snapshot-test--on at)
+                       (select-window (get-buffer-window "*Ponteggio*")))))
+             (pcase-exhaustive place
+               ('row (funcall on id))
+               ('title (funcall on "/w/api/"))
+               ('worktree (switch-to-buffer work))
+               ('file (switch-to-buffer "*scratch*"))))
+           (funcall then)))
+      (kill-buffer work))))
+
+(defun yard-opens-in (place project opening)
+  "Where OPENING opens, or asks if it should, after C-x p p from PLACE to PROJECT."
+  (let* ((top (file-name-as-directory (make-temp-file "chosen" t)))
+         (chosen (expand-file-name project top))
+         (project-list-file (expand-file-name "projects" top))
+         (project--list 'unset)
+         ;; Emacs can write it with a ~.
+         (caught (lambda (directory) (throw 'opens (file-relative-name (expand-file-name directory) top)))))
+    (unwind-protect
+        (progn
+          (make-directory (expand-file-name ".git" chosen) t)
+          (yard--from
+           place
+           (lambda ()
+             (catch 'opens
+               (cl-letf (((symbol-function 'read-directory-name)
+                          (lambda (_ &optional directory &rest _)
+                            (funcall caught (or directory default-directory))))
+                         ((symbol-function 'ponteggio-garzone)
+                          (if (eq opening 'ponteggio-terminal)
+                              (lambda (directory _) (funcall caught directory))
+                            (symbol-function 'ponteggio-garzone)))
+                         (project-switch-commands opening))
+                 (project-switch-project chosen))))))
+      (delete-directory top t))))
+
 ;;;; Where the cases come from
 
 (defun yard-gen-garzone ()
@@ -246,6 +331,32 @@ It goes on, or it has ended and a helper is not back."
 (defalias 'yard-gen-later #'ponteggio-test--gen-turns)
 (defun yard-gen-order () (sinopia-gen-element '("fix it" "a\nb")))
 (defun yard-gen-pieces () (sinopia-gen-list (sinopia-gen-string "ab `\n")))
+
+(defun yard-gen-terminal ()
+  "A generator of garzoni in a terminal: after any hooks, and many of them ask."
+  (sinopia-gen-map
+   (pcase-lambda (`(,hooks ,last))
+     (seq-reduce #'yard-reports (append hooks last) (list (ponteggio-state-idle) nil nil)))
+   (sinopia-gen-tuple
+    (list (sinopia-gen-list (ponteggio-test--gen-event))
+          (sinopia-gen-element '(nil nil ((prompt "go on") (permission "Bash" ((command . "make"))))
+                                     ((prompt "go on") (notice "permission_prompt"))
+                                     ((prompt "go on") (permission "Edit" nil) (notice "permission_prompt"))))))))
+
+(defun yard-gen-key ()
+  "A generator of keys: the command that takes it, its event, and whether it answers."
+  (sinopia-gen-element
+   '((eat-self-input ?\r t) (eat-self-input ?1 t) (eat-self-input 27 t) (eat-self-input backtab t)
+     (vterm-send-return return t) (vterm--self-insert ?3 t) (term-send-raw ?2 t)
+     (eat-self-input up nil) (eat-self-input ?a nil) (eat-self-input ?0 nil)
+     (next-line ?\r nil) (undefined ?1 nil) (nil ?\r nil))))
+
+(defalias 'yard-gen-hook #'ponteggio-test--gen-event)
+(defun yard-gen-place () (sinopia-gen-element '(row title worktree file)))
+(defun yard-gen-folder () (sinopia-gen-element '("dagger/" "api/")))
+(defun yard-gen-opening ()
+  (sinopia-gen-element '(ponteggio-garzone ponteggio-sessione ponteggio-worktree-garzone
+                                           ponteggio-worktree-sessione ponteggio-terminal)))
 
 (seq-do #'ponteggio-laws-ert (ponteggio-laws))
 

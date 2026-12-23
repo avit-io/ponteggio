@@ -1024,8 +1024,56 @@ Passarci sopra mentre scegli un buffer non toglie niente; sceglierlo sì.
 | =ponteggio-event-codec-there-and-back=        | un hook scritto e riletto è lo stesso                                                           |
 | =ponteggio-event-codec-settles=               | un hook riscritto una volta non cambia più                                                      |
 | =hook-tells-the-state=                        | da ogni sequenza di hook, lo stato è quello della tabella qui sopra                             |
-| =answer-in-the-terminal-is-heard=             | il tasto con cui rispondi chiude la richiesta prima di ogni hook; gli altri non cambiano niente |
 | =ponteggio-sessione-patch-gives-the-new-text= | la patch di una modifica, applicata al vecchio, dà il nuovo                                     |
+
+*** =answer-in-the-terminal-is-heard=
+
+Il tasto con cui rispondi nel terminale chiude la richiesta, prima di ogni hook; gli altri non cambiano niente.
+
+#+begin_src capitolato
+(claim Terminal Type)                            ; un garzone nel terminale: il suo stato, ciò che è aperto, ciò che si sa
+(claim Hook Type)
+(claim Key Type)                                 ; un tasto, e a chi va: al programma o a Emacs
+
+(claim press    (→ Terminal Key Terminal))
+(claim reports  (→ Terminal Hook Terminal))      ; l'agente esegue un hook
+(claim asking   (→ Terminal Bool))               ; ha chiesto, e nessuno ha risposto?
+(claim how      (→ Terminal State))
+(claim known    (→ Terminal (List Fact)))
+(claim working  State)
+(claim responds (→ Key Bool))                    ; va al programma, ed è un tasto con cui si risponde?
+(claim notifies (→ Hook Bool))                   ; è una notifica?
+
+(claim it-works-as-soon-as-you-answer
+  (Π ((terminal Terminal) (key Key))
+    (→ (≡ (asking terminal) true)
+       (≡ (responds key) true)
+       (≡ (how (press terminal key)) working))))
+
+(claim it-asks-no-more
+  (Π ((terminal Terminal) (key Key))
+    (→ (≡ (responds key) true)
+       (≡ (asking (press terminal key)) false))))
+
+(claim what-is-known-stays
+  (Π ((terminal Terminal) (key Key))
+    (≡ (known (press terminal key)) (known terminal))))
+
+(claim another-key-changes-nothing
+  (Π ((terminal Terminal) (key Key))
+    (→ (≡ (responds key) false)
+       (≡ (press terminal key) terminal))))
+
+(claim who-asks-nothing-hears-no-answer
+  (Π ((terminal Terminal) (key Key))
+    (→ (≡ (asking terminal) false)
+       (≡ (press terminal key) terminal))))
+
+(claim the-next-hook-does-not-notice
+  (Π ((terminal Terminal) (key Key) (hook Hook))
+    (→ (≡ (notifies hook) false)
+       (≡ (reports (press terminal key) hook) (reports terminal hook)))))
+#+end_src
 
 ** La riga e l'elenco
 
@@ -1068,8 +1116,22 @@ Passarci sopra mentre scegli un buffer non toglie niente; sceglierlo sì.
 | =act-is-on-the-garzone-one-is-on=     | un gesto cambia il garzone sotto il cursore, anche rinominato, e nessun altro |
 | =act-does-what-its-buffer-does=       | detto dall'elenco o nel buffer del garzone, un gesto lascia le stesse cose    |
 | =act-answers-what-was-read=           | la risposta va alla domanda che hai letto, o a nessuna                        |
-| =opening-is-in-the-project-you-chose= | dopo =C-x p p= si apre nel progetto scelto, da qualunque posto                |
 | =act-only-what-the-channel-can=       | ciò che un canale non sa fare non cambia niente                               |
+
+*** =opening-is-in-the-project-you-chose=
+
+Dopo =C-x p p= si apre nel progetto scelto, da qualunque posto.
+
+#+begin_src capitolato
+(claim Place Type)                               ; dove sei: su una riga dell'elenco, su un titolo, in un worktree, in un file
+(claim Opening Type)                             ; un comando che apre un garzone, o un terminale
+
+(claim opens-in (→ Place Folder Opening Folder)) ; da lì scegli il progetto, e poi il comando: dove apre
+
+(claim opening-is-in-the-project-you-chose
+  (Π ((place Place) (project Folder) (opening Opening))
+    (≡ (opens-in place project opening) project)))
+#+end_src
 
 ** I tasti
 

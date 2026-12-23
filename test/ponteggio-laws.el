@@ -358,7 +358,57 @@ altro."
     'finished-is-not-a-preview/nor-when-you-choose
     "Passarci sopra mentre scegli un buffer non toglie niente; sceglierlo sì."
     (list (yard-gen-yard) (yard-gen-garzone))
-    (lambda (yard garzone) (not (yard-listens-p (yard-choose yard garzone)))))))
+    (lambda (yard garzone) (not (yard-listens-p (yard-choose yard garzone)))))
+   (sinopia-law
+    'answer-in-the-terminal-is-heard/it-works-as-soon-as-you-answer
+    "Il tasto con cui rispondi nel terminale chiude la richiesta, prima di ogni hook; gli altri
+non cambiano niente."
+    (list (yard-gen-terminal) (yard-gen-key))
+    (lambda (terminal key)
+      (if (and (yard-asking-p terminal) (yard-responds-p key))
+          (equal (yard-how (yard-press terminal key)) yard-working)
+        'beside)))
+   (sinopia-law
+    'answer-in-the-terminal-is-heard/it-asks-no-more
+    "Il tasto con cui rispondi nel terminale chiude la richiesta, prima di ogni hook; gli altri
+non cambiano niente."
+    (list (yard-gen-terminal) (yard-gen-key))
+    (lambda (terminal key)
+      (if (yard-responds-p key) (not (yard-asking-p (yard-press terminal key))) 'beside)))
+   (sinopia-law
+    'answer-in-the-terminal-is-heard/what-is-known-stays
+    "Il tasto con cui rispondi nel terminale chiude la richiesta, prima di ogni hook; gli altri
+non cambiano niente."
+    (list (yard-gen-terminal) (yard-gen-key))
+    (lambda (terminal key) (equal (yard-known (yard-press terminal key)) (yard-known terminal))))
+   (sinopia-law
+    'answer-in-the-terminal-is-heard/another-key-changes-nothing
+    "Il tasto con cui rispondi nel terminale chiude la richiesta, prima di ogni hook; gli altri
+non cambiano niente."
+    (list (yard-gen-terminal) (yard-gen-key))
+    (lambda (terminal key)
+      (if (not (yard-responds-p key)) (equal (yard-press terminal key) terminal) 'beside)))
+   (sinopia-law
+    'answer-in-the-terminal-is-heard/who-asks-nothing-hears-no-answer
+    "Il tasto con cui rispondi nel terminale chiude la richiesta, prima di ogni hook; gli altri
+non cambiano niente."
+    (list (yard-gen-terminal) (yard-gen-key))
+    (lambda (terminal key)
+      (if (not (yard-asking-p terminal)) (equal (yard-press terminal key) terminal) 'beside)))
+   (sinopia-law
+    'answer-in-the-terminal-is-heard/the-next-hook-does-not-notice
+    "Il tasto con cui rispondi nel terminale chiude la richiesta, prima di ogni hook; gli altri
+non cambiano niente."
+    (list (yard-gen-terminal) (yard-gen-key) (yard-gen-hook))
+    (lambda (terminal key hook)
+      (if (not (yard-notifies-p hook))
+          (equal (yard-reports (yard-press terminal key) hook) (yard-reports terminal hook))
+        'beside)))
+   (sinopia-law
+    'opening-is-in-the-project-you-chose
+    "Dopo C-x p p si apre nel progetto scelto, da qualunque posto."
+    (list (yard-gen-place) (yard-gen-folder) (yard-gen-opening))
+    (lambda (place project opening) (equal (yard-opens-in place project opening) project)))))
 
 (defun ponteggio-laws-ert (law)
   "Make LAW a test: it holds, and it speaks of one case in 20 at least.
