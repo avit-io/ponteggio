@@ -509,3 +509,16 @@ leggere.
 
 =AGENTS.md= dice le due skill col loro percorso, perché il lettore non le
 trova da sé: =rg --files= salta le cartelle nascoste.
+
+** Le leggi sono =claim= nel disegno, una sezione alla volta (2026-12-23)
+
+Una legge stava in due posti: la frase nel disegno, e il test. Chi leggeva
+la frase non sapeva che cosa il test provasse davvero, e il test non si
+leggeva senza sapere com'è fatto Ponteggio. Ora sotto la frase c'è la legge, in
+=claim=, e il test ne esce: se cambia un lato solo, =nix flake check= lo dice.
+
+Si comincia da chi è un garzone, dallo stato e da chi ha finito. Le altre
+restano nelle tabelle, coi loro test a mano, finché non tocca a loro.
+
+Ciò che succede ai garzoni non è un valore: un cantiere, nelle leggi, è la
+lista dei passi che ci portano, e si ripercorre una volta.

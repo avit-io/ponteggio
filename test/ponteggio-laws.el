@@ -1,0 +1,382 @@
+;;; ponteggio-laws.el --- The laws of design.org, as tests  -*- lexical-binding: t; -*-
+
+;;; Commentary:
+;; Capitolato wrote it from design.org: a law changes there, and not here.
+;; Its words are functions of who requires this, and begin with `yard-'.
+
+;;; Code:
+
+(require 'ert)
+(require 'seq)
+(require 'sinopia-law)
+
+(defun ponteggio-laws ()
+  "The laws of design.org."
+  (list
+   (sinopia-law
+    'garzone-is-who-was-opened/it-is-what-was-asked
+    "Id, agente, cantiere, canale e worktree sono sempre quelli con cui è stato aperto."
+    (list (yard-gen-yard) (yard-gen-garzone))
+    (lambda (yard garzone)
+      (if (yard-there-p yard garzone)
+          (equal (yard-who yard garzone) (yard-asked yard garzone))
+        'beside)))
+   (sinopia-law
+    'garzone-is-who-was-opened/no-two-have-one-id
+    "Id, agente, cantiere, canale e worktree sono sempre quelli con cui è stato aperto."
+    (list (yard-gen-yard) (yard-gen-garzone) (yard-gen-garzone))
+    (lambda (yard garzone other)
+      (if (and (not (equal garzone other)) (yard-there-p yard garzone) (yard-there-p yard other))
+          (not (yard-one-id-p yard garzone other))
+        'beside)))
+   (sinopia-law
+    'garzone-is-who-was-opened/there-is-nobody-else
+    "Id, agente, cantiere, canale e worktree sono sempre quelli con cui è stato aperto."
+    (list (yard-gen-yard))
+    (lambda (yard) (equal (yard-strangers yard) 0)))
+   (sinopia-law
+    'garzone-works-in-its-worktree/in-the-worktree
+    "Lavora nel worktree, se ne ha uno, o nel cantiere, e coi programmi del cantiere."
+    (list (yard-gen-yard) (yard-gen-garzone))
+    (lambda (yard garzone)
+      (if (yard-has-worktree-p yard garzone)
+          (equal (yard-works-in yard garzone) (yard-worktree yard garzone))
+        'beside)))
+   (sinopia-law
+    'garzone-works-in-its-worktree/or-in-the-space
+    "Lavora nel worktree, se ne ha uno, o nel cantiere, e coi programmi del cantiere."
+    (list (yard-gen-yard) (yard-gen-garzone))
+    (lambda (yard garzone)
+      (if (and (yard-there-p yard garzone) (not (yard-has-worktree-p yard garzone)))
+          (equal (yard-works-in yard garzone) (yard-space yard garzone))
+        'beside)))
+   (sinopia-law
+    'garzone-works-in-its-worktree/with-the-programs-of-the-space
+    "Lavora nel worktree, se ne ha uno, o nel cantiere, e coi programmi del cantiere."
+    (list (yard-gen-yard) (yard-gen-garzone))
+    (lambda (yard garzone)
+      (if (yard-has-programs-p yard garzone)
+          (equal (yard-programs-of yard garzone) (yard-space yard garzone))
+        'beside)))
+   (sinopia-law
+    'garzone-rename-changes-only-the-name/it-has-the-new-name
+    "Rinominare cambia il nome e nient'altro, prima o dopo un evento è lo stesso."
+    (list (yard-gen-yard) (yard-gen-garzone) (yard-gen-name))
+    (lambda (yard garzone new)
+      (if (yard-there-p yard garzone)
+          (equal (yard-name (yard-rename yard garzone new) garzone) new)
+        'beside)))
+   (sinopia-law
+    'garzone-rename-changes-only-the-name/the-others-keep-theirs
+    "Rinominare cambia il nome e nient'altro, prima o dopo un evento è lo stesso."
+    (list (yard-gen-yard) (yard-gen-garzone) (yard-gen-garzone) (yard-gen-name))
+    (lambda (yard garzone other new)
+      (if (not (equal garzone other))
+          (equal (yard-name (yard-rename yard garzone new) other) (yard-name yard other))
+        'beside)))
+   (sinopia-law
+    'garzone-rename-changes-only-the-name/nothing-else-changes
+    "Rinominare cambia il nome e nient'altro, prima o dopo un evento è lo stesso."
+    (list (yard-gen-yard) (yard-gen-garzone) (yard-gen-garzone) (yard-gen-name))
+    (lambda (yard garzone anyone new)
+      (equal (yard-look (yard-rename yard garzone new) anyone) (yard-look yard anyone))))
+   (sinopia-law
+    'garzone-rename-changes-only-the-name/before-or-after-is-the-same
+    "Rinominare cambia il nome e nient'altro, prima o dopo un evento è lo stesso."
+    (list (yard-gen-yard) (yard-gen-garzone) (yard-gen-garzone) (yard-gen-name) (yard-gen-news))
+    (lambda (yard garzone anyone new news)
+      (equal (yard-look (yard-tells (yard-rename yard garzone new) garzone news) anyone)
+             (yard-look (yard-rename (yard-tells yard garzone news) garzone new) anyone))))
+   (sinopia-law
+    'garzone-again-keeps-who-it-is/it-is-who-it-was
+    "Rilanciare conserva id, nome, agente, cantiere e canale."
+    (list (yard-gen-yard) (yard-gen-garzone) (yard-gen-garzone))
+    (lambda (yard garzone anyone)
+      (equal (yard-who (yard-again yard garzone) anyone) (yard-who yard anyone))))
+   (sinopia-law
+    'garzone-again-keeps-who-it-is/it-has-its-name
+    "Rilanciare conserva id, nome, agente, cantiere e canale."
+    (list (yard-gen-yard) (yard-gen-garzone) (yard-gen-garzone))
+    (lambda (yard garzone anyone)
+      (equal (yard-name (yard-again yard garzone) anyone) (yard-name yard anyone))))
+   (sinopia-law
+    'garzone-again-keeps-who-it-is/it-is-one-run-more
+    "Rilanciare conserva id, nome, agente, cantiere e canale."
+    (list (yard-gen-yard) (yard-gen-garzone))
+    (lambda (yard garzone)
+      (if (yard-there-p yard garzone)
+          (equal (yard-runs (yard-again yard garzone) garzone) (+ (yard-runs yard garzone) 1))
+        'beside)))
+   (sinopia-law
+    'garzone-old-run-tells-nothing
+    "Un evento di un avvio passato non cambia niente."
+    (list (yard-gen-yard) (yard-gen-garzone) (yard-gen-garzone) (yard-gen-news))
+    (lambda (yard garzone anyone news)
+      (if (yard-there-p yard garzone)
+          (equal (yard-look (yard-tells-late (yard-again yard garzone) garzone news) anyone)
+                 (yard-look (yard-again yard garzone) anyone))
+        'beside)))
+   (sinopia-law
+    'garzone-tells-only-of-itself
+    "L'evento di un garzone non cambia gli altri."
+    (list (yard-gen-yard) (yard-gen-garzone) (yard-gen-garzone) (yard-gen-news))
+    (lambda (yard garzone other news)
+      (if (not (equal garzone other))
+          (equal (yard-look (yard-tells yard garzone news) other) (yard-look yard other))
+        'beside)))
+   (sinopia-law
+    'ponteggio-sessione-waits-when-something-is-asked
+    "Aspetta quando qualcosa è chiesto e senza risposta, e solo allora."
+    (list (yard-gen-events))
+    (lambda (events)
+      (eq (not (yard-waits-p (yard-state events))) (not (yard-asks-p (yard-open events))))))
+   (sinopia-law
+    'ponteggio-sessione-is-not-idle-while-a-helper-works
+    "Non è fermo finché un aiutante non è tornato."
+    (list (yard-gen-events))
+    (lambda (events)
+      (if (yard-helped-p (yard-open events)) (not (equal (yard-state events) yard-idle)) 'beside)))
+   (sinopia-law
+    'ponteggio-sessione-is-in-a-turn-from-what-you-say-to-its-end/at-first-there-is-none
+    "Un turno va da ciò che dici alla sua fine."
+    (list)
+    (lambda nil (not (yard-turn-p (yard-open nil)))))
+   (sinopia-law
+    'ponteggio-sessione-is-in-a-turn-from-what-you-say-to-its-end/it-begins-when-you-speak
+    "Un turno va da ciò che dici alla sua fine."
+    (list (yard-gen-events) (yard-gen-order))
+    (lambda (events order) (yard-turn-p (yard-open (append events (list (yard-says order)))))))
+   (sinopia-law
+    'ponteggio-sessione-is-in-a-turn-from-what-you-say-to-its-end/nothing-else-begins-it
+    "Un turno va da ciò che dici alla sua fine."
+    (list (yard-gen-events) (yard-gen-event))
+    (lambda (events event)
+      (if (and (not (yard-turn-p (yard-open events))) (not (yard-speaks-p event)))
+          (not (yard-turn-p (yard-open (append events (list event)))))
+        'beside)))
+   (sinopia-law
+    'ponteggio-sessione-is-in-a-turn-from-what-you-say-to-its-end/it-ends-with-what-closes-it
+    "Un turno va da ciò che dici alla sua fine."
+    (list (yard-gen-events) (yard-gen-event))
+    (lambda (events event)
+      (if (and (yard-turn-p (yard-open events)) (yard-closes-p event))
+          (not (yard-turn-p (yard-open (append events (list event)))))
+        'beside)))
+   (sinopia-law
+    'ponteggio-sessione-is-in-a-turn-from-what-you-say-to-its-end/nothing-else-ends-it
+    "Un turno va da ciò che dici alla sua fine."
+    (list (yard-gen-events) (yard-gen-event))
+    (lambda (events event)
+      (if (and (yard-turn-p (yard-open events)) (not (yard-closes-p event)))
+          (yard-turn-p (yard-open (append events (list event))))
+        'beside)))
+   (sinopia-law
+    'state-ready-begins-again/it-is-idle
+    "Dopo ready è fermo, e niente è aperto."
+    (list (yard-gen-events))
+    (lambda (events) (equal (yard-state (append events (list yard-ready))) yard-idle)))
+   (sinopia-law
+    'state-ready-begins-again/nothing-is-open
+    "Dopo ready è fermo, e niente è aperto."
+    (list (yard-gen-events))
+    (lambda (events) (null (yard-open (append events (list yard-ready))))))
+   (sinopia-law
+    'known-reply-is-its-pieces
+    "Di una risposta a pezzi si sa ciò che si sa dell'intera, e niente di quella prima."
+    (list (yard-gen-events) (yard-gen-pieces))
+    (lambda (events pieces)
+      (if (not (null pieces))
+          (equal (yard-answer (append events (cons yard-note (yard-replies pieces))))
+                 (yard-first-line (yard-whole pieces)))
+        'beside)))
+   (sinopia-law
+    'known-is-of-this-turn/nothing-else-is-left
+    "Quando gli parli, di prima restano solo gli obiettivi e la modalità."
+    (list (yard-gen-events) (yard-gen-order))
+    (lambda (events order)
+      (equal (yard-known (append events (list (yard-says order))))
+             (yard-known (append (yard-lasting events) (list (yard-says order)))))))
+   (sinopia-law
+    'known-is-of-this-turn/the-goals-are-left
+    "Quando gli parli, di prima restano solo gli obiettivi e la modalità."
+    (list (yard-gen-events) (yard-gen-order))
+    (lambda (events order)
+      (equal (yard-goals (append events (list (yard-says order)))) (yard-goals events))))
+   (sinopia-law
+    'known-is-of-this-turn/the-mode-is-left
+    "Quando gli parli, di prima restano solo gli obiettivi e la modalità."
+    (list (yard-gen-events) (yard-gen-order))
+    (lambda (events order)
+      (equal (yard-mode (append events (list (yard-says order)))) (yard-mode events))))
+   (sinopia-law
+    'known-is-of-this-turn/what-you-said-is-known-until-you-speak
+    "Quando gli parli, di prima restano solo gli obiettivi e la modalità."
+    (list (yard-gen-events) (yard-gen-order) (yard-gen-later))
+    (lambda (events order later)
+      (if (yard-silent-p later)
+          (equal (yard-said (append events (cons (yard-says order) later))) order)
+        'beside)))
+   (sinopia-law
+    'state-gone-closes-everything/it-is-gone
+    "Dopo end niente è aperto, e ciò che arriva tardi non lo riporta al lavoro."
+    (list (yard-gen-events) (yard-gen-late))
+    (lambda (events late)
+      (if (not (yard-revives-p late))
+          (equal (yard-state (append events (cons yard-end late))) yard-gone)
+        'beside)))
+   (sinopia-law
+    'state-gone-closes-everything/nothing-is-open
+    "Dopo end niente è aperto, e ciò che arriva tardi non lo riporta al lavoro."
+    (list (yard-gen-events) (yard-gen-late))
+    (lambda (events late)
+      (if (not (yard-revives-p late))
+          (null (yard-open (append events (cons yard-end late))))
+        'beside)))
+   (sinopia-law
+    'finished-is-what-you-missed/who-is-shown-has-none
+    "Ha • chi ha smesso di lavorare senza che si vedesse, e da allora non si è visto; e nessun
+altro."
+    (list (yard-gen-yard) (yard-gen-garzone))
+    (lambda (yard garzone)
+      (if (yard-shown-p yard garzone) (not (yard-missed-p yard garzone)) 'beside)))
+   (sinopia-law
+    'finished-is-what-you-missed/who-works-has-none
+    "Ha • chi ha smesso di lavorare senza che si vedesse, e da allora non si è visto; e nessun
+altro."
+    (list (yard-gen-yard) (yard-gen-garzone))
+    (lambda (yard garzone)
+      (if (yard-works-p yard garzone) (not (yard-missed-p yard garzone)) 'beside)))
+   (sinopia-law
+    'finished-is-what-you-missed/who-stops-unseen-has-it
+    "Ha • chi ha smesso di lavorare senza che si vedesse, e da allora non si è visto; e nessun
+altro."
+    (list (yard-gen-yard) (yard-gen-garzone) (yard-gen-ending))
+    (lambda (yard garzone ending)
+      (if (and (yard-works-p yard garzone)
+               (not (yard-shown-p yard garzone))
+               (not (yard-works-p (yard-stops yard garzone ending) garzone)))
+          (yard-missed-p (yard-stops yard garzone ending) garzone)
+        'beside)))
+   (sinopia-law
+    'finished-is-what-you-missed/who-stops-while-you-look-has-none
+    "Ha • chi ha smesso di lavorare senza che si vedesse, e da allora non si è visto; e nessun
+altro."
+    (list (yard-gen-yard) (yard-gen-garzone) (yard-gen-ending))
+    (lambda (yard garzone ending)
+      (if (and (yard-works-p yard garzone) (yard-shown-p yard garzone))
+          (not (yard-missed-p (yard-stops yard garzone ending) garzone))
+        'beside)))
+   (sinopia-law
+    'finished-is-what-you-missed/who-starts-again-has-none
+    "Ha • chi ha smesso di lavorare senza che si vedesse, e da allora non si è visto; e nessun
+altro."
+    (list (yard-gen-yard) (yard-gen-garzone))
+    (lambda (yard garzone)
+      (if (yard-there-p yard garzone)
+          (not (yard-missed-p (yard-again yard garzone) garzone))
+        'beside)))
+   (sinopia-law
+    'finished-is-what-you-missed/who-has-it-keeps-it
+    "Ha • chi ha smesso di lavorare senza che si vedesse, e da allora non si è visto; e nessun
+altro."
+    (list (yard-gen-yard) (yard-gen-step) (yard-gen-garzone))
+    (lambda (yard step garzone)
+      (if (and (yard-missed-p yard garzone)
+               (yard-there-p (yard-happens yard step) garzone)
+               (not (yard-works-p (yard-happens yard step) garzone))
+               (not (yard-shown-p (yard-happens yard step) garzone))
+               (not (yard-restarts-p yard step garzone)))
+          (yard-missed-p (yard-happens yard step) garzone)
+        'beside)))
+   (sinopia-law
+    'finished-is-what-you-missed/nobody-else-gets-it
+    "Ha • chi ha smesso di lavorare senza che si vedesse, e da allora non si è visto; e nessun
+altro."
+    (list (yard-gen-yard) (yard-gen-step) (yard-gen-garzone))
+    (lambda (yard step garzone)
+      (if (and (not (yard-missed-p yard garzone)) (not (yard-works-p yard garzone)))
+          (not (yard-missed-p (yard-happens yard step) garzone))
+        'beside)))
+   (sinopia-law
+    'finished-goes-when-seen/it-is-taken-away
+    "Vederlo toglie il suo •, e non cambia nient'altro, né di lui né degli altri."
+    (list (yard-gen-yard) (yard-gen-garzone))
+    (lambda (yard garzone)
+      (if (yard-missed-p yard garzone)
+          (not (yard-missed-p (yard-see yard garzone) garzone))
+        'beside)))
+   (sinopia-law
+    'finished-goes-when-seen/the-others-keep-it
+    "Vederlo toglie il suo •, e non cambia nient'altro, né di lui né degli altri."
+    (list (yard-gen-yard) (yard-gen-garzone) (yard-gen-garzone))
+    (lambda (yard garzone other)
+      (if (and (not (equal garzone other)) (yard-missed-p yard other))
+          (yard-missed-p (yard-see yard garzone) other)
+        'beside)))
+   (sinopia-law
+    'finished-goes-when-seen/nobody-gets-it
+    "Vederlo toglie il suo •, e non cambia nient'altro, né di lui né degli altri."
+    (list (yard-gen-yard) (yard-gen-garzone) (yard-gen-garzone))
+    (lambda (yard garzone anyone)
+      (if (not (yard-missed-p yard anyone))
+          (not (yard-missed-p (yard-see yard garzone) anyone))
+        'beside)))
+   (sinopia-law
+    'finished-goes-when-seen/nothing-else-changes
+    "Vederlo toglie il suo •, e non cambia nient'altro, né di lui né degli altri."
+    (list (yard-gen-yard) (yard-gen-garzone) (yard-gen-garzone))
+    (lambda (yard garzone anyone)
+      (equal (yard-look (yard-see yard garzone) anyone) (yard-look yard anyone))))
+   (sinopia-law
+    'finished-is-not-a-preview/passing-over-takes-none-away
+    "Passarci sopra mentre scegli un buffer non toglie niente; sceglierlo sì."
+    (list (yard-gen-yard) (yard-gen-garzone))
+    (lambda (yard garzone)
+      (if (yard-missed-p yard garzone) (yard-missed-p (yard-preview yard) garzone) 'beside)))
+   (sinopia-law
+    'finished-is-not-a-preview/the-one-you-choose-is-seen
+    "Passarci sopra mentre scegli un buffer non toglie niente; sceglierlo sì."
+    (list (yard-gen-yard) (yard-gen-garzone))
+    (lambda (yard garzone)
+      (if (yard-missed-p yard garzone)
+          (not (yard-missed-p (yard-choose yard garzone) garzone))
+        'beside)))
+   (sinopia-law
+    'finished-is-not-a-preview/the-ones-you-pass-over-are-not
+    "Passarci sopra mentre scegli un buffer non toglie niente; sceglierlo sì."
+    (list (yard-gen-yard) (yard-gen-garzone) (yard-gen-garzone))
+    (lambda (yard garzone other)
+      (if (and (not (equal garzone other)) (yard-missed-p yard other))
+          (yard-missed-p (yard-choose yard garzone) other)
+        'beside)))
+   (sinopia-law
+    'finished-is-not-a-preview/nothing-is-left-behind
+    "Passarci sopra mentre scegli un buffer non toglie niente; sceglierlo sì."
+    (list (yard-gen-yard))
+    (lambda (yard) (not (yard-listens-p (yard-preview yard)))))))
+
+(defun ponteggio-laws-ert (law)
+  "Make LAW a test: it holds, and it speaks of one case in 20 at least.
+One that speaks of less is green for nothing: the cases are to be made better."
+  (let ((name (sinopia-law-name law))
+        (says (lambda (&rest case)
+                (list (pcase (ignore-errors (apply (sinopia-law-prop law) case))
+                        ('nil (list 'counterexample case))
+                        ('beside 'beside))))))
+    (ert-set-test
+     name
+     (make-ert-test
+      :name name
+      :documentation (sinopia-law-doc law)
+      :body (lambda ()
+              (let ((tally (sinopia-law-tally law says)))
+                (when-let* ((found (seq-find #'consp (seq-map #'car tally))))
+                  (ert-fail (cons name found)))
+                (when (> (alist-get 'beside tally 0) 95)
+                  (ert-fail (list name 'speaks-of-too-few-cases)))))))))
+
+(provide 'ponteggio-laws)
+;; Local Variables:
+;; byte-compile-warnings: (not unresolved free-vars)
+;; End:
+;;; ponteggio-laws.el ends here

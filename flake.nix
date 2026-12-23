@@ -17,7 +17,8 @@
   inputs.ocra = { url = "github:avit-io/ocra"; flake = false; };
   # Taccuino: the skills taken from others, written in .agents/skills and checked. It has no inputs.
   inputs.taccuino.url = "github:avit-io/taccuino";
-  # Capitolato: only its skill is taken, how claims are proposed and code is written against them.
+  # Capitolato: it writes the laws that are claims in the design as tests, and its skill says how
+  # claims are proposed and code is written against them.
   # Its nixpkgs, its Sinopia and its Ocra are ours.
   inputs.capitolato = {
     url = "github:avit-io/capitolato";
@@ -97,6 +98,16 @@
           rm -f lisp/*.elc
           emacs --batch -Q -L lisp -L ${sinopia}/lisp -L ${spolvero}/lisp -l ${sinopia}/tools/good-parts.el \
             $(for test in test/*-test.el; do echo "-l $test"; done) -f ert-run-tests-batch-and-exit
+          touch $out
+        '';
+
+        # The laws that are claims in the design are the tests there are: who changes one side only
+        # is told.  To write them again: make laws.
+        laws = pkgs.runCommand "ponteggio-test-laws"
+          { nativeBuildInputs = [ capitolato.packages.${system}.elisp ]; } ''
+          export HOME=$TMPDIR
+          cp ${./docs/design.org} design.org
+          capitolato-elisp design.org ponteggio-laws yard | diff -u ${./test/ponteggio-laws.el} -
           touch $out
         '';
 

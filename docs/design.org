@@ -579,36 +579,440 @@ Ogni legge ha un nome, ed è un test con quel nome. Un difetto comincia da
 qui: prima la legge che lo vede, poi il codice. Un test legge questa
 sezione: una legge nominata qui è un test, o [[file:passi.org][passi]] dice che cosa manca.
 
+Una legge è scritta in uno di due modi. Nelle tabelle è una frase, e il suo test è scritto a mano.
+Dove sotto la frase c'è un blocco, la legge è quella: sono dei =claim=, [[https://avit-io.github.io/capitolato/][Capitolato]] ne fa
+=test/ponteggio-laws.el=, e che cosa vogliono dire le parole lo dice =test/ponteggio-yard-test.el=.
+
 ** Il garzone
 
-| Legge                                  | Che cosa dice                                                                     |
-|----------------------------------------+-----------------------------------------------------------------------------------|
-| =garzone-is-who-was-opened=            | id, agente, cantiere, canale e worktree sono sempre quelli con cui è stato aperto |
-| =garzone-works-in-its-worktree=        | lavora nel worktree, se ne ha uno, o nel cantiere, e coi programmi del cantiere   |
-| =garzone-rename-changes-only-the-name= | rinominare cambia il nome e nient'altro, prima o dopo un evento è lo stesso       |
-| =garzone-again-keeps-who-it-is=        | rilanciare conserva id, nome, agente, cantiere e canale                           |
-| =garzone-old-run-tells-nothing=        | un evento di un avvio passato non cambia niente                                   |
-| =garzone-tells-only-of-itself=         | l'evento di un garzone non cambia gli altri                                       |
+Queste leggi parlano di alcuni garzoni aperti insieme, e di ciò che succede loro.
+
+#+begin_src capitolato
+(claim Yard Type)       ; i garzoni aperti, e ciò che ne vedi
+(claim Garzone Type)    ; uno di loro
+(claim News Type)       ; ciò che un garzone racconta, nel suo canale
+(claim Look Type)       ; tutto ciò che di un garzone si vede, meno il nome
+(claim Name Type)
+
+(claim there (→ Yard Garzone Bool))         ; c'è, e non è chiuso?
+(claim look  (→ Yard Garzone Look))
+(claim name  (→ Yard Garzone Name))
+(claim tells (→ Yard Garzone News Yard))
+#+end_src
+
+*** =garzone-is-who-was-opened=
+
+Id, agente, cantiere, canale e worktree sono sempre quelli con cui è stato aperto.
+
+#+begin_src capitolato
+(claim Who Type)
+(claim who       (→ Yard Garzone Who))            ; che cosa ne dice il suo buffer
+(claim asked     (→ Yard Garzone Who))            ; che cosa hai chiesto, aprendolo
+(claim one-id    (→ Yard Garzone Garzone Bool))   ; hanno lo stesso id?
+(claim strangers (→ Yard Nat))                    ; quanti ce ne sono che nessuno ha aperto
+
+(claim it-is-what-was-asked
+  (Π ((yard Yard) (garzone Garzone))
+    (→ (≡ (there yard garzone) true)
+       (≡ (who yard garzone) (asked yard garzone)))))
+
+(claim no-two-have-one-id
+  (Π ((yard Yard) (garzone Garzone) (other Garzone))
+    (→ (¬ (≡ garzone other))
+       (≡ (there yard garzone) true)
+       (≡ (there yard other) true)
+       (≡ (one-id yard garzone other) false))))
+
+(claim there-is-nobody-else
+  (Π ((yard Yard)) (≡ (strangers yard) 0)))
+#+end_src
+
+*** =garzone-works-in-its-worktree=
+
+Lavora nel worktree, se ne ha uno, o nel cantiere, e coi programmi del cantiere.
+
+#+begin_src capitolato
+(claim Folder Type)
+(claim space        (→ Yard Garzone Folder))
+(claim has-worktree (→ Yard Garzone Bool))
+(claim worktree     (→ Yard Garzone Folder))
+(claim works-in     (→ Yard Garzone Folder))
+(claim has-programs (→ Yard Garzone Bool))        ; ha chiesto dei programmi, partendo?
+(claim programs-of  (→ Yard Garzone Folder))      ; e di quale cartella
+
+(claim in-the-worktree
+  (Π ((yard Yard) (garzone Garzone))
+    (→ (≡ (has-worktree yard garzone) true)
+       (≡ (works-in yard garzone) (worktree yard garzone)))))
+
+(claim or-in-the-space
+  (Π ((yard Yard) (garzone Garzone))
+    (→ (≡ (there yard garzone) true)
+       (≡ (has-worktree yard garzone) false)
+       (≡ (works-in yard garzone) (space yard garzone)))))
+
+(claim with-the-programs-of-the-space
+  (Π ((yard Yard) (garzone Garzone))
+    (→ (≡ (has-programs yard garzone) true)
+       (≡ (programs-of yard garzone) (space yard garzone)))))
+#+end_src
+
+*** =garzone-rename-changes-only-the-name=
+
+Rinominare cambia il nome e nient'altro, prima o dopo un evento è lo stesso.
+
+#+begin_src capitolato
+(claim rename (→ Yard Garzone Name Yard))
+
+(claim it-has-the-new-name
+  (Π ((yard Yard) (garzone Garzone) (new Name))
+    (→ (≡ (there yard garzone) true)
+       (≡ (name (rename yard garzone new) garzone) new))))
+
+(claim the-others-keep-theirs
+  (Π ((yard Yard) (garzone Garzone) (other Garzone) (new Name))
+    (→ (¬ (≡ garzone other))
+       (≡ (name (rename yard garzone new) other) (name yard other)))))
+
+(claim nothing-else-changes
+  (Π ((yard Yard) (garzone Garzone) (anyone Garzone) (new Name))
+    (≡ (look (rename yard garzone new) anyone) (look yard anyone))))
+
+(claim before-or-after-is-the-same
+  (Π ((yard Yard) (garzone Garzone) (anyone Garzone) (new Name) (news News))
+    (≡ (look (tells (rename yard garzone new) garzone news) anyone)
+       (look (rename (tells yard garzone news) garzone new) anyone))))
+#+end_src
+
+*** =garzone-again-keeps-who-it-is=
+
+Rilanciare conserva id, nome, agente, cantiere e canale.
+
+#+begin_src capitolato
+(claim again (→ Yard Garzone Yard))       ; finisce, e lo rilanci
+(claim runs  (→ Yard Garzone Nat))        ; quanti avvii ha avuto
+
+(claim it-is-who-it-was
+  (Π ((yard Yard) (garzone Garzone) (anyone Garzone))
+    (≡ (who (again yard garzone) anyone) (who yard anyone))))
+
+(claim it-has-its-name
+  (Π ((yard Yard) (garzone Garzone) (anyone Garzone))
+    (≡ (name (again yard garzone) anyone) (name yard anyone))))
+
+(claim it-is-one-run-more
+  (Π ((yard Yard) (garzone Garzone))
+    (→ (≡ (there yard garzone) true)
+       (≡ (runs (again yard garzone) garzone) (+ (runs yard garzone) 1)))))
+#+end_src
+
+*** =garzone-old-run-tells-nothing=
+
+Un evento di un avvio passato non cambia niente.
+
+#+begin_src capitolato
+(claim tells-late (→ Yard Garzone News Yard))   ; lo racconta l'avvio di prima
+
+(claim garzone-old-run-tells-nothing
+  (Π ((yard Yard) (garzone Garzone) (anyone Garzone) (news News))
+    (→ (≡ (there yard garzone) true)
+       (≡ (look (tells-late (again yard garzone) garzone news) anyone)
+          (look (again yard garzone) anyone)))))
+#+end_src
+
+*** =garzone-tells-only-of-itself=
+
+L'evento di un garzone non cambia gli altri.
+
+#+begin_src capitolato
+(claim garzone-tells-only-of-itself
+  (Π ((yard Yard) (garzone Garzone) (other Garzone) (news News))
+    (→ (¬ (≡ garzone other))
+       (≡ (look (tells yard garzone news) other) (look yard other)))))
+#+end_src
 
 ** Lo stato
 
-| Legge                                                          | Che cosa dice                                                                     |
-|----------------------------------------------------------------+-----------------------------------------------------------------------------------|
-| =ponteggio-sessione-waits-when-something-is-asked=             | aspetta quando qualcosa è chiesto e senza risposta, e solo allora                 |
-| =ponteggio-sessione-is-not-idle-while-a-helper-works=          | non è fermo finché un aiutante non è tornato                                      |
-| =ponteggio-sessione-is-in-a-turn-from-what-you-say-to-its-end= | un turno va da ciò che dici alla sua fine, uno alla volta                         |
-| =state-ready-begins-again=                                     | dopo =ready= è fermo, e niente è aperto                                           |
-| =known-reply-is-its-pieces=                                    | di una risposta a pezzi si sa ciò che si sa dell'intera, e niente di quella prima |
-| =known-is-of-this-turn=                                        | quando gli parli, di prima restano solo gli obiettivi e la modalità               |
-| =state-gone-closes-everything=                                 | dopo =end= niente è aperto, e ciò che arriva tardi non lo riporta al lavoro       |
+Queste parlano degli eventi di un garzone, uno dopo l'altro, e di che cosa se ne ricava.
+
+#+begin_src capitolato
+(claim Event Type)
+(claim State Type)
+(claim Order Type)       ; una cosa che gli dici
+
+(claim state (→ (List Event) State))
+(claim open  (→ (List Event) (List Event)))      ; ciò che è aperto
+(claim idle  State)
+(claim gone  State)
+
+(claim ready Event)
+(claim end   Event)
+(claim note  Event)
+(claim says  (→ Order Event))                    ; gli parli
+#+end_src
+
+*** =ponteggio-sessione-waits-when-something-is-asked=
+
+Aspetta quando qualcosa è chiesto e senza risposta, e solo allora.
+
+#+begin_src capitolato
+(claim waits (→ State Bool))
+(claim asks  (→ (List Event) Bool))              ; c'è una richiesta?
+
+(claim ponteggio-sessione-waits-when-something-is-asked
+  (Π ((events (List Event)))
+    (≡ (waits (state events)) (asks (open events)))))
+#+end_src
+
+*** =ponteggio-sessione-is-not-idle-while-a-helper-works=
+
+Non è fermo finché un aiutante non è tornato.
+
+#+begin_src capitolato
+(claim helped (→ (List Event) Bool))             ; c'è un aiutante?
+
+(claim ponteggio-sessione-is-not-idle-while-a-helper-works
+  (Π ((events (List Event)))
+    (→ (≡ (helped (open events)) true)
+       (¬ (≡ (state events) idle)))))
+#+end_src
+
+*** =ponteggio-sessione-is-in-a-turn-from-what-you-say-to-its-end=
+
+Un turno va da ciò che dici alla sua fine.
+
+#+begin_src capitolato
+(claim turn   (→ (List Event) Bool))             ; c'è un turno?
+(claim speaks (→ Event Bool))                    ; sei tu che gli parli?
+(claim closes (→ Event Bool))                    ; il turno è finito, o il processo, o è un altro avvio?
+
+(claim at-first-there-is-none
+  (≡ (turn (open nil)) false))
+
+(claim it-begins-when-you-speak
+  (Π ((events (List Event)) (order Order))
+    (≡ (turn (open (++ events (list (says order))))) true)))
+
+(claim nothing-else-begins-it
+  (Π ((events (List Event)) (event Event))
+    (→ (≡ (turn (open events)) false)
+       (≡ (speaks event) false)
+       (≡ (turn (open (++ events (list event)))) false))))
+
+(claim it-ends-with-what-closes-it
+  (Π ((events (List Event)) (event Event))
+    (→ (≡ (turn (open events)) true)
+       (≡ (closes event) true)
+       (≡ (turn (open (++ events (list event)))) false))))
+
+(claim nothing-else-ends-it
+  (Π ((events (List Event)) (event Event))
+    (→ (≡ (turn (open events)) true)
+       (≡ (closes event) false)
+       (≡ (turn (open (++ events (list event)))) true))))
+#+end_src
+
+*** =state-ready-begins-again=
+
+Dopo =ready= è fermo, e niente è aperto.
+
+#+begin_src capitolato
+(claim it-is-idle
+  (Π ((events (List Event))) (≡ (state (++ events (list ready))) idle)))
+
+(claim nothing-is-open
+  (Π ((events (List Event))) (≡ (open (++ events (list ready))) nil)))
+#+end_src
+
+*** =known-reply-is-its-pieces=
+
+Di una risposta a pezzi si sa ciò che si sa dell'intera, e niente di quella prima.
+
+#+begin_src capitolato
+(claim Text Type)
+(claim replies    (→ (List Text) (List Event)))  ; una risposta, un pezzo alla volta
+(claim whole      (→ (List Text) Text))
+(claim first-line (→ Text Text))
+(claim answer     (→ (List Event) Text))         ; come comincia la sua risposta
+
+(claim known-reply-is-its-pieces
+  (Π ((events (List Event)) (pieces (List Text)))
+    (→ (¬ (≡ pieces nil))
+       (≡ (answer (++ events (:: note (replies pieces))))
+          (first-line (whole pieces))))))
+#+end_src
+
+*** =known-is-of-this-turn=
+
+Quando gli parli, di prima restano solo gli obiettivi e la modalità.
+
+#+begin_src capitolato
+(claim Known Type)
+(claim Goal Type)
+(claim Mode Type)
+(claim known   (→ (List Event) Known))           ; tutto ciò che se ne sa
+(claim goals   (→ (List Event) (List Goal)))
+(claim mode    (→ (List Event) Mode))
+(claim said    (→ (List Event) Order))           ; l'ultima cosa che gli hai detto
+(claim lasting (→ (List Event) (List Event)))    ; solo gli obiettivi e la modalità
+(claim silent  (→ (List Event) Bool))            ; non gli parli mai?
+
+(claim nothing-else-is-left
+  (Π ((events (List Event)) (order Order))
+    (≡ (known (++ events (list (says order))))
+       (known (++ (lasting events) (list (says order)))))))
+
+(claim the-goals-are-left
+  (Π ((events (List Event)) (order Order))
+    (≡ (goals (++ events (list (says order)))) (goals events))))
+
+(claim the-mode-is-left
+  (Π ((events (List Event)) (order Order))
+    (≡ (mode (++ events (list (says order)))) (mode events))))
+
+(claim what-you-said-is-known-until-you-speak
+  (Π ((events (List Event)) (order Order) (later (List Event)))
+    (→ (≡ (silent later) true)
+       (≡ (said (++ events (:: (says order) later))) order))))
+#+end_src
+
+*** =state-gone-closes-everything=
+
+Dopo =end= niente è aperto, e ciò che arriva tardi non lo riporta al lavoro.
+
+#+begin_src capitolato
+(claim revives (→ (List Event) Bool))            ; c'è un avvio nuovo, o gli parli?
+
+(claim it-is-gone
+  (Π ((events (List Event)) (late (List Event)))
+    (→ (≡ (revives late) false)
+       (≡ (state (++ events (:: end late))) gone))))
+
+(claim nothing-is-open
+  (Π ((events (List Event)) (late (List Event)))
+    (→ (≡ (revives late) false)
+       (≡ (open (++ events (:: end late))) nil))))
+#+end_src
 
 ** Chi ha finito
 
-| Legge                         | Che cosa dice                                                                                     |
-|-------------------------------+---------------------------------------------------------------------------------------------------|
-| =finished-is-what-you-missed= | ha =•= chi ha smesso di lavorare senza che si vedesse, e da allora non si è visto; e nessun altro |
-| =finished-goes-when-seen=     | vederlo toglie il suo =•=, e non cambia nient'altro, né di lui né degli altri                     |
-| =finished-is-not-a-preview=   | passarci sopra mentre scegli un buffer non toglie niente; sceglierlo sì                           |
+#+begin_src capitolato
+(claim Step Type)                                ; una cosa che succede, o che guardi
+(claim happens (→ Yard Step Yard))
+(claim missed  (→ Yard Garzone Bool))            ; ha il •?
+(claim shown   (→ Yard Garzone Bool))            ; una finestra lo mostra?
+(claim works   (→ Yard Garzone Bool))            ; è a metà di qualcosa?
+(claim restarts (→ Yard Step Garzone Bool))      ; quel passo lo rilancia?
+#+end_src
+
+*** =finished-is-what-you-missed=
+
+Ha =•= chi ha smesso di lavorare senza che si vedesse, e da allora non si è visto; e nessun altro.
+
+#+begin_src capitolato
+(claim Ending Type)                              ; come smette: finisce il turno, o il processo
+(claim stops (→ Yard Garzone Ending Yard))
+
+(claim who-is-shown-has-none
+  (Π ((yard Yard) (garzone Garzone))
+    (→ (≡ (shown yard garzone) true)
+       (≡ (missed yard garzone) false))))
+
+(claim who-works-has-none
+  (Π ((yard Yard) (garzone Garzone))
+    (→ (≡ (works yard garzone) true)
+       (≡ (missed yard garzone) false))))
+
+(claim who-stops-unseen-has-it
+  (Π ((yard Yard) (garzone Garzone) (ending Ending))
+    (→ (≡ (works yard garzone) true)
+       (≡ (shown yard garzone) false)
+       (≡ (works (stops yard garzone ending) garzone) false)
+       (≡ (missed (stops yard garzone ending) garzone) true))))
+
+(claim who-stops-while-you-look-has-none
+  (Π ((yard Yard) (garzone Garzone) (ending Ending))
+    (→ (≡ (works yard garzone) true)
+       (≡ (shown yard garzone) true)
+       (≡ (missed (stops yard garzone ending) garzone) false))))
+
+(claim who-starts-again-has-none
+  (Π ((yard Yard) (garzone Garzone))
+    (→ (≡ (there yard garzone) true)
+       (≡ (missed (again yard garzone) garzone) false))))
+
+(claim who-has-it-keeps-it
+  (Π ((yard Yard) (step Step) (garzone Garzone))
+    (→ (≡ (missed yard garzone) true)
+       (≡ (there (happens yard step) garzone) true)
+       (≡ (works (happens yard step) garzone) false)
+       (≡ (shown (happens yard step) garzone) false)
+       (≡ (restarts yard step garzone) false)
+       (≡ (missed (happens yard step) garzone) true))))
+
+(claim nobody-else-gets-it
+  (Π ((yard Yard) (step Step) (garzone Garzone))
+    (→ (≡ (missed yard garzone) false)
+       (≡ (works yard garzone) false)
+       (≡ (missed (happens yard step) garzone) false))))
+#+end_src
+
+*** =finished-goes-when-seen=
+
+Vederlo toglie il suo =•=, e non cambia nient'altro, né di lui né degli altri.
+
+#+begin_src capitolato
+(claim see (→ Yard Garzone Yard))                ; la finestra in cui sei lo mostra
+
+(claim it-is-taken-away
+  (Π ((yard Yard) (garzone Garzone))
+    (→ (≡ (missed yard garzone) true)
+       (≡ (missed (see yard garzone) garzone) false))))
+
+(claim the-others-keep-it
+  (Π ((yard Yard) (garzone Garzone) (other Garzone))
+    (→ (¬ (≡ garzone other))
+       (≡ (missed yard other) true)
+       (≡ (missed (see yard garzone) other) true))))
+
+(claim nobody-gets-it
+  (Π ((yard Yard) (garzone Garzone) (anyone Garzone))
+    (→ (≡ (missed yard anyone) false)
+       (≡ (missed (see yard garzone) anyone) false))))
+
+(claim nothing-else-changes
+  (Π ((yard Yard) (garzone Garzone) (anyone Garzone))
+    (≡ (look (see yard garzone) anyone) (look yard anyone))))
+#+end_src
+
+*** =finished-is-not-a-preview=
+
+Passarci sopra mentre scegli un buffer non toglie niente; sceglierlo sì.
+
+#+begin_src capitolato
+(claim preview (→ Yard Yard))                    ; passi su tutti, e poi lasci stare
+(claim choose  (→ Yard Garzone Yard))            ; passi su tutti, e scegli lui
+(claim listens (→ Yard Bool))                    ; resta qualcosa da fare al minibuffer?
+
+(claim passing-over-takes-none-away
+  (Π ((yard Yard) (garzone Garzone))
+    (→ (≡ (missed yard garzone) true)
+       (≡ (missed (preview yard) garzone) true))))
+
+(claim the-one-you-choose-is-seen
+  (Π ((yard Yard) (garzone Garzone))
+    (→ (≡ (missed yard garzone) true)
+       (≡ (missed (choose yard garzone) garzone) false))))
+
+(claim the-ones-you-pass-over-are-not
+  (Π ((yard Yard) (garzone Garzone) (other Garzone))
+    (→ (¬ (≡ garzone other))
+       (≡ (missed yard other) true)
+       (≡ (missed (choose yard garzone) other) true))))
+
+(claim nothing-is-left-behind
+  (Π ((yard Yard)) (≡ (listens (preview yard)) false)))
+#+end_src
 
 ** Le fonti
 

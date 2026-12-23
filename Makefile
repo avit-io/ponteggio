@@ -16,7 +16,11 @@ ACP     ?= ../acp.el
 # beside this one, or MCP=… its root.  In the shell of Nix it is already there.
 MCP     ?= ../mcp-server-lib.el
 
-.PHONY: test compile site
+# Capitolato (avit-io/capitolato), which writes test/ponteggio-laws.el from the claims of the design:
+# a clone beside this one, or CAPITOLATO=… its root, with Bottega beside it, or BOTTEGA=… its root.
+CAPITOLATO ?= ../capitolato
+
+.PHONY: test compile laws site
 
 # The laws, as tests of ERT. The ones of the effect give the frame of the batch a size.
 test:
@@ -28,6 +32,11 @@ compile:
 	$(EMACS) --batch -Q -L lisp -L $(ACP) -L $(MCP) -L $(SINOPIA)/lisp -L $(SPOLVERO)/lisp --eval '(setq byte-compile-error-on-warn t)' \
 	  -f batch-byte-compile lisp/*.el; \
 	  status=$$?; rm -f lisp/*.elc; exit $$status
+
+# The laws that are claims in docs/design.org, written again as tests.
+laws:
+	$(CAPITOLATO)/bin/capitolato-elisp docs/design.org ponteggio-laws yard > _laws.el
+	mv _laws.el test/ponteggio-laws.el
 
 # The site, in _build/ponteggio: the guide, a page a chapter, as Ocra writes a folder of Org.
 site:
