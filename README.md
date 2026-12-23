@@ -90,6 +90,7 @@ terminale, dove gli altri tasti vanno a chi ci lavora.
 | `C-c p n` | `ponteggio-next`    | va al prossimo garzone che ti aspetta, e poi a chi ha finito e non l'hai visto, in qualunque cantiere |
 | `C-c p b` | `ponteggio-show`    | va a un garzone, di qualunque cantiere; chiede come `C-x b`           |
 | `C-c p l` | `ponteggio-list`    | i garzoni, per cantiere: che cosa chiede, che cosa fa, che cosa ha risposto; `RET` ci va, `TAB` apre il dettaglio, `r` risponde, `s` gli dice una riga, `G` rilancia, `k` chiude, `+` ne apre un altro, `w g` e `w S` su un worktree suo |
+| `C-c p a` | `ponteggio-about` | che cos'è Ponteggio, su che cosa sta e com'è messo: le versioni, gli agenti che trova, ciò che manca e come si fa |
 | `C-c p t` | `ponteggio-terminal` | va al terminale del progetto, e lo apre dove sei se non c'è; col prefisso, un altro |
 | `C-c p s` | `ponteggio-send` | manda la riga, o la regione, al terminale del progetto; col prefisso chiede a quale (diventerà: chiede sempre, e propone l'ultimo) |
 

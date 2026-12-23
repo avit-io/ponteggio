@@ -302,6 +302,73 @@ sotto il cursore:
 - *L'elenco resta dov'è.* Solo andare da qualcuno, o aprirlo, cambia ciò che
   vedi.
 
+** La pagina su Ponteggio
+
+=C-c p a= apre =*Su Ponteggio*=. Come =about-emacs= per Emacs, dice che
+cos'è Ponteggio e da dove cominciare; e in più com'è messo: su che cosa
+sta, e se c'è. È la pagina che apri la prima volta, e quella che apri
+quando qualcosa non va.
+
+#+begin_example
+Ponteggio 0.1.0
+Garzoni e terminali nei buffer di Emacs,
+e una riga che dice chi ti aspetta.
+
+[Apri l'elenco]  [Apri un garzone qui]  [La guida]
+
+Ora
+  3 garzoni in 2 cantieri · ! 1 • 1
+
+Su che cosa sta
+  Emacs           31.1
+  Sinopia         0.1.0  valori, leggi, effetti
+  Spolvero        0.1.0  le pagine
+  acp             0.18   il canale testo
+  mcp-server-lib  0.4    gli strumenti dei garzoni
+  eat             c'è    un terminale
+  vterm           —      un terminale
+
+Gli agenti
+  Agente  Versione              Canali
+  claude  2.0.14 (Claude Code)  terminale  manca claude-agent-acp
+  qwen    —                     —          manca qwen
+  shell   ?                     terminale
+
+Com'è messo
+  ✓  Emacs è un server
+  !  ponteggio-mode è spento
+    La riga di modo non dice chi ti aspetta.
+    M-x ponteggio-mode
+  ✓  i comandi sono sotto C-c p
+  ✓  git, per i worktree
+  !  manca rg (ripgrep)
+    Un garzone che legge soltanto cerca con quello.
+
+Dove leggere
+  [La guida]  [Il disegno]  [Il repository]
+
+[Copia queste informazioni]
+#+end_example
+
+- *Ora*: quanti garzoni ci sono, in quanti cantieri, e chi ti aspetta,
+  come lo dice la riga. Finché la pagina si vede, segue ciò che succede.
+- *Su che cosa sta*: la versione di Ponteggio, di Emacs e di ogni
+  libreria, e a che cosa serve; di una che non c'è, lo dice.
+- *Gli agenti*: per ognuno di quelli che Ponteggio conosce, se il suo
+  programma si trova, che versione dice, in quali canali può lavorare, e
+  che cosa manca per gli altri.
+- *Com'è messo*: ciò che Ponteggio vuole da Emacs. Ciò che manca ha sotto,
+  aperto, perché serve e come si fa.
+- I pulsanti sono comandi di Emacs, quelli che daresti tu. =g= rilegge.
+  «Copia» mette il testo della pagina dove Emacs tiene ciò che copi, per
+  una segnalazione.
+
+*Da sola la pagina legge soltanto.* La versione di un agente la chiede al
+suo programma, con =--version=, e a nessuno che non si trovi.
+
+La pagina è scritta su Spolvero: ciò che mostra è un valore, funzione di
+ciò che è stato letto.
+
 ** I comandi
 
 | =C-c p g= | un garzone nel canale terminale          | =C-c p n= | al prossimo =!=, e poi =•=          |
@@ -573,6 +640,14 @@ sezione: una legge nominata qui è un test, o [[file:passi.org][passi]] dice che
 | =list-keeps-what-is-closed=        | aggiornarsi non apre e non chiude niente                                          |
 | =list-opens-where-one-is=          | =C-c p l= mette il cursore sul garzone che hai davanti, o sul cantiere in cui sei |
 
+** La pagina su Ponteggio
+
+| Legge                             | Che cosa dice                                                          |
+|-----------------------------------+------------------------------------------------------------------------|
+| =about-says-what-is-missing=      | ciò che manca ha una riga che lo dice, e sotto che cosa fare           |
+| =about-asks-only-who-is-there=    | la versione si chiede agli agenti il cui programma si trova, e a nessun altro |
+| =about-reads-and-changes-nothing= | da sola la pagina legge soltanto                                       |
+
 ** Agire dall'elenco
 
 | Legge                             | Che cosa dice                                                                 |
@@ -654,6 +729,7 @@ ponteggio-pontata        garzone e stato, il buffer che li porta; la riga, l'ele
 ponteggio-worktree       un garzone su un worktree suo: git
 ponteggio-acts           i tuoi gesti dall'elenco, e la domanda
 ponteggio-strumenti      i tuoi gesti, dati a un garzone
+ponteggio-about          la pagina su Ponteggio: che cos'è, su che cosa sta, com'è messo
 #+end_example
 
 Le frecce vanno in un verso solo. I punti dove si tocca il mondo sono

@@ -199,6 +199,48 @@ quando si chiude, così chi non lo usa ha l'Emacs di sempre; e riscrive solo
 se c'è qualcosa di diverso da dire. Scartato un timer: arriva tardi, e gira
 anche quando non succede niente.
 
+** La pagina su Ponteggio, la prima scritta su Spolvero (2026-12-23)
+
+=C-c p a= apre =*Su Ponteggio*=: che cos'è, su che cosa sta, com'è messo.
+È un'applicazione di Spolvero, con una view che dà un lucido.
+
+Perché questa per prima: è una pagina nuova, e non c'è codice vecchio da
+adattare. Il primo tentativo di portare l'elenco su Spolvero costava più
+che scriverlo su =tabulated-list=, e da lì Spolvero è stato ridisegnato
+(Lucido). Una pagina di sola lettura fa girare tutto il giro (modello,
+messaggi, comandi, sottoscrizioni) su un caso piccolo; l'elenco viene
+dopo, ed è la stessa cosa con più righe.
+
+Viene prima dei passi 8 e 9 di =passi.org=, che dicono che le funzioni
+nuove vengono dopo: è stata chiesta ora, come prova di Spolvero.
+
+Le scelte:
+
+- /Dice anche com'è messo, non solo che cos'è./ =about-emacs= dice che
+  cos'è Emacs e da dove cominciare. Qui in più si legge se c'è ciò su cui
+  Ponteggio sta: è la pagina che si apre quando qualcosa non va, e quella
+  da copiare in una segnalazione.
+- /Da sola legge soltanto./ I fatti si leggono da Emacs. La versione di un
+  agente si chiede al suo programma con un piano di Sinopia che legge
+  (=sinopia-effect-ask=), e una legge lo dice. Ciò che cambia qualcosa lo
+  fai tu, con un pulsante, che è il comando che daresti.
+- /La versione arriva dopo./ Il programma di un agente ci mette a
+  rispondere: la pagina si apre subito, e la riga si riempie quando
+  risponde. Scartato: chiederla prima di mostrare la pagina, che ferma
+  Emacs per ogni agente.
+- /Ciò che manca è aperto./ Una condizione che non c'è ha sotto perché
+  serve e come si fa, già aperto: chi apre la pagina perché qualcosa non
+  va non deve cercarlo.
+- /=g= rilegge./ È la convenzione di Emacs per un buffer che si guarda.
+
+Scartato: scriverla con =insert= e i pulsanti di Emacs, com'è scritta
+=about-emacs=. Per una pagina sola sarebbe bastato; ma ciò che mostra non
+sarebbe un valore, e non ci sarebbero leggi su che cosa dice.
+
+Limiti. Che un programma si trovi non dice che funzioni: la pagina non
+prova gli hook né ACP. La versione è la prima riga di ciò che il programma
+risponde a =--version=, tagliata a 24 colonne.
+
 * Gli agenti
 
 ** Ponteggio esegue l'agente, non lo sostituisce (2026-12-18)
