@@ -54,7 +54,8 @@ asked for, the last first: each (ID . WHAT)."
     (pcase-let ((`((,name (garzone ,_ . ,who)) . ,how) (ponteggio-garzone-test--see id))
                 (`(open ,_ ,channel ,folder . ,worktree) asked))
       `((id . ,id) (name . ,name) (who . ,who)
-        (look . (,who ,how))
+        (unnamed . (,who ,how))
+        (look . (,name ,who ,how))
         (asked . (quiet ,folder ,(if (eq channel 'testo) '(text "s-1") '(terminal)) ,(car worktree)))
         (works-in . ,(buffer-local-value 'default-directory buffer))
         (programs-of . ,(alist-get id programs nil nil #'equal))
@@ -123,6 +124,7 @@ asked for, the last first: each (ID . WHAT)."
 (defun yard-works-in (yard garzone) (yard--part yard garzone 'works-in))
 (defun yard-has-programs-p (yard garzone) (and (yard-programs-of yard garzone) t))
 (defun yard-programs-of (yard garzone) (yard--part yard garzone 'programs-of))
+(defun yard-unnamed (yard garzone) (yard--part yard garzone 'unnamed))
 (defun yard-rename (yard garzone new) (yard--then yard 'to garzone 'rename new))
 (defun yard-again (yard garzone) (yard--then yard 'to garzone 'restart))
 (defun yard-runs (yard garzone) (yard--part yard garzone 'runs))
@@ -150,15 +152,16 @@ asked for, the last first: each (ID . WHAT)."
 (defun yard-revives-p (events) (yard--tag-p events 'ready 'said))
 (defun yard-silent-p (events) (not (yard--tag-p events 'said)))
 
-(defun yard-known (events)
-  "What is known after EVENTS; the order of the keys says nothing."
-  (seq-sort-by #'car #'string< (seq-reduce #'ponteggio-known-after events nil)))
+(defun yard--known (events)
+  "What is known after EVENTS."
+  (seq-reduce #'ponteggio-known-after events nil))
 
-(defun yard-goals (events) (alist-get 'goals (yard-known events)))
-(defun yard-mode (events) (alist-get 'mode (yard-known events)))
-(defun yard-said (events) (alist-get 'said (yard-known events)))
-(defun yard-answer (events) (ponteggio-first-line (or (alist-get 'reply (yard-known events)) "")))
-(defun yard-lasting (events) (seq-filter (lambda (event) (memq (car event) '(goal reached mode))) events))
+(defun yard-goals (events) (alist-get 'goals (yard--known events)))
+(defun yard-mode (events) (alist-get 'mode (yard--known events)))
+(defun yard-said (events) (alist-get 'said (yard--known events)))
+(defun yard-rest (events)
+  (seq-remove (lambda (fact) (memq (car fact) '(goals mode said))) (yard--known events)))
+(defun yard-answer (events) (ponteggio-first-line (or (alist-get 'reply (yard--known events)) "")))
 (defun yard-replies (pieces) (seq-map #'ponteggio-told-reply pieces))
 (defun yard-whole (pieces) (apply #'concat pieces))
 (defalias 'yard-first-line #'ponteggio-first-line)
@@ -188,22 +191,25 @@ asked for, the last first: each (ID . WHAT)."
 
 (defun yard-gen-yard ()
   "A generator of yards: any steps, and then some that finish unseen, and some that begin.
-In some, one works in a worktree, and in some one looks at a garzone at the end."
+In some, one works in a worktree, and in some one looks at a garzone at the end.
+In a few nobody has said anything yet: what happens the first time is seen there."
   (sinopia-gen-map
-   (pcase-lambda (`(,opening ,steps ,finish ,begin ,look))
+   (pcase-lambda (`(,opening ,steps ,finish ,begin ,look ,fresh))
      ;; The first two are one in each channel, and what happens knows it.
-     (append (seq-take steps 2) opening (seq-drop steps 2) '((away))
-             (seq-mapcat (lambda (place) `((to ,place tell ((prompt "go on") . (said "go on")))
-                                           (to ,place tell ((stop "Done.") . (done t)))))
-                         finish)
-             (seq-map (lambda (place) `(to ,place tell ((prompt "again") . (said "again")))) begin)
-             look))
+     (if fresh (append (seq-take steps 2) opening)
+       (append (seq-take steps 2) opening (seq-drop steps 2) '((away))
+               (seq-mapcat (lambda (place) `((to ,place tell ((prompt "go on") . (said "go on")))
+                                             (to ,place tell ((stop "Done.") . (done t)))))
+                           finish)
+               (seq-map (lambda (place) `(to ,place tell ((prompt "again") . (said "again")))) begin)
+               look)))
    (sinopia-gen-tuple
     (list (sinopia-gen-element '(nil ((open 0 testo "/w/api/" "/w/api.ponteggio/pdf/")) ((open 0 terminale "/w/web/" "/w/web.ponteggio/css/"))))
           (ponteggio-seen-test--gen-steps)
           (sinopia-gen-element '(nil (0 1) (0 1) (1 0) (0 1 2)))
           (sinopia-gen-element '(nil nil (0) (1) (0 1) (0 1)))
-          (sinopia-gen-element '(nil ((look 0)) ((look 1)) ((look 0))))))))
+          (sinopia-gen-element '(nil ((look 0)) ((look 1)) ((look 0))))
+          (sinopia-gen-element '(nil nil nil nil nil t))))))
 
 (defun yard-gen-step ()
   "A generator of what can happen next."

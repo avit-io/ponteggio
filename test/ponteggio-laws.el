@@ -67,19 +67,21 @@
           (equal (yard-name (yard-rename yard garzone new) garzone) new)
         'beside)))
    (sinopia-law
-    'garzone-rename-changes-only-the-name/the-others-keep-theirs
+    'garzone-rename-changes-only-the-name/nothing-else-of-it-changes
+    "Rinominare cambia il nome e nient'altro, prima o dopo un evento è lo stesso."
+    (list (yard-gen-yard) (yard-gen-garzone) (yard-gen-name))
+    (lambda (yard garzone new)
+      (if (yard-there-p yard garzone)
+          (equal (yard-unnamed (yard-rename yard garzone new) garzone) (yard-unnamed yard garzone))
+        'beside)))
+   (sinopia-law
+    'garzone-rename-changes-only-the-name/the-others-do-not-change
     "Rinominare cambia il nome e nient'altro, prima o dopo un evento è lo stesso."
     (list (yard-gen-yard) (yard-gen-garzone) (yard-gen-garzone) (yard-gen-name))
     (lambda (yard garzone other new)
       (if (not (equal garzone other))
-          (equal (yard-name (yard-rename yard garzone new) other) (yard-name yard other))
+          (equal (yard-look (yard-rename yard garzone new) other) (yard-look yard other))
         'beside)))
-   (sinopia-law
-    'garzone-rename-changes-only-the-name/nothing-else-changes
-    "Rinominare cambia il nome e nient'altro, prima o dopo un evento è lo stesso."
-    (list (yard-gen-yard) (yard-gen-garzone) (yard-gen-garzone) (yard-gen-name))
-    (lambda (yard garzone anyone new)
-      (equal (yard-look (yard-rename yard garzone new) anyone) (yard-look yard anyone))))
    (sinopia-law
     'garzone-rename-changes-only-the-name/before-or-after-is-the-same
     "Rinominare cambia il nome e nient'altro, prima o dopo un evento è lo stesso."
@@ -193,9 +195,7 @@
     'known-is-of-this-turn/nothing-else-is-left
     "Quando gli parli, di prima restano solo gli obiettivi e la modalità."
     (list (yard-gen-events) (yard-gen-order))
-    (lambda (events order)
-      (equal (yard-known (append events (list (yard-says order))))
-             (yard-known (append (yard-lasting events) (list (yard-says order)))))))
+    (lambda (events order) (null (yard-rest (append events (list (yard-says order)))))))
    (sinopia-law
     'known-is-of-this-turn/the-goals-are-left
     "Quando gli parli, di prima restano solo gli obiettivi e la modalità."
@@ -353,7 +353,12 @@ altro."
     'finished-is-not-a-preview/nothing-is-left-behind
     "Passarci sopra mentre scegli un buffer non toglie niente; sceglierlo sì."
     (list (yard-gen-yard))
-    (lambda (yard) (not (yard-listens-p (yard-preview yard)))))))
+    (lambda (yard) (not (yard-listens-p (yard-preview yard)))))
+   (sinopia-law
+    'finished-is-not-a-preview/nor-when-you-choose
+    "Passarci sopra mentre scegli un buffer non toglie niente; sceglierlo sì."
+    (list (yard-gen-yard) (yard-gen-garzone))
+    (lambda (yard garzone) (not (yard-listens-p (yard-choose yard garzone)))))))
 
 (defun ponteggio-laws-ert (law)
   "Make LAW a test: it holds, and it speaks of one case in 20 at least.

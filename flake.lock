@@ -32,11 +32,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798052649,
-        "narHash": "sha256-zA7tZyvGbjMjTEJvS52/015NIyftroXDbInDuY5K3/s=",
+        "lastModified": 1798056490,
+        "narHash": "sha256-osaFzvCP5pABB4xER0ls8kfg005vfqFYsBH9bjwAWAM=",
         "owner": "avit-io",
         "repo": "capitolato",
-        "rev": "b047ea66249c5bebc9428d922750f9a6d5612a04",
+        "rev": "d35adf128ebf26adb4cbe67964f75e56ac535abd",
         "type": "github"
       },
       "original": {

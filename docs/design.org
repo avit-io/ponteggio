@@ -591,7 +591,7 @@ Queste leggi parlano di alcuni garzoni aperti insieme, e di ciò che succede lor
 (claim Yard Type)       ; i garzoni aperti, e ciò che ne vedi
 (claim Garzone Type)    ; uno di loro
 (claim News Type)       ; ciò che un garzone racconta, nel suo canale
-(claim Look Type)       ; tutto ciò che di un garzone si vede, meno il nome
+(claim Look Type)       ; tutto ciò che di un garzone si vede, il suo nome compreso
 (claim Name Type)
 
 (claim there (→ Yard Garzone Bool))         ; c'è, e non è chiuso?
@@ -662,21 +662,23 @@ Lavora nel worktree, se ne ha uno, o nel cantiere, e coi programmi del cantiere.
 Rinominare cambia il nome e nient'altro, prima o dopo un evento è lo stesso.
 
 #+begin_src capitolato
-(claim rename (→ Yard Garzone Name Yard))
+(claim rename  (→ Yard Garzone Name Yard))
+(claim unnamed (→ Yard Garzone Look))             ; ciò che si vede, meno il nome
 
 (claim it-has-the-new-name
   (Π ((yard Yard) (garzone Garzone) (new Name))
     (→ (≡ (there yard garzone) true)
        (≡ (name (rename yard garzone new) garzone) new))))
 
-(claim the-others-keep-theirs
+(claim nothing-else-of-it-changes
+  (Π ((yard Yard) (garzone Garzone) (new Name))
+    (→ (≡ (there yard garzone) true)
+       (≡ (unnamed (rename yard garzone new) garzone) (unnamed yard garzone)))))
+
+(claim the-others-do-not-change
   (Π ((yard Yard) (garzone Garzone) (other Garzone) (new Name))
     (→ (¬ (≡ garzone other))
-       (≡ (name (rename yard garzone new) other) (name yard other)))))
-
-(claim nothing-else-changes
-  (Π ((yard Yard) (garzone Garzone) (anyone Garzone) (new Name))
-    (≡ (look (rename yard garzone new) anyone) (look yard anyone))))
+       (≡ (look (rename yard garzone new) other) (look yard other)))))
 
 (claim before-or-after-is-the-same
   (Π ((yard Yard) (garzone Garzone) (anyone Garzone) (new Name) (news News))
@@ -847,20 +849,18 @@ Di una risposta a pezzi si sa ciò che si sa dell'intera, e niente di quella pri
 Quando gli parli, di prima restano solo gli obiettivi e la modalità.
 
 #+begin_src capitolato
-(claim Known Type)
+(claim Fact Type)
 (claim Goal Type)
 (claim Mode Type)
-(claim known   (→ (List Event) Known))           ; tutto ciò che se ne sa
 (claim goals   (→ (List Event) (List Goal)))
 (claim mode    (→ (List Event) Mode))
 (claim said    (→ (List Event) Order))           ; l'ultima cosa che gli hai detto
-(claim lasting (→ (List Event) (List Event)))    ; solo gli obiettivi e la modalità
+(claim rest    (→ (List Event) (List Fact)))     ; ciò che se ne sa, oltre a queste tre cose
 (claim silent  (→ (List Event) Bool))            ; non gli parli mai?
 
 (claim nothing-else-is-left
   (Π ((events (List Event)) (order Order))
-    (≡ (known (++ events (list (says order))))
-       (known (++ (lasting events) (list (says order)))))))
+    (≡ (rest (++ events (list (says order)))) nil)))
 
 (claim the-goals-are-left
   (Π ((events (List Event)) (order Order))
@@ -1012,6 +1012,9 @@ Passarci sopra mentre scegli un buffer non toglie niente; sceglierlo sì.
 
 (claim nothing-is-left-behind
   (Π ((yard Yard)) (≡ (listens (preview yard)) false)))
+
+(claim nor-when-you-choose
+  (Π ((yard Yard) (garzone Garzone)) (≡ (listens (choose yard garzone)) false)))
 #+end_src
 
 ** Le fonti
