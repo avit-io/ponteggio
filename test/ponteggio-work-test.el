@@ -417,15 +417,15 @@ garzone, in a file."
          (work (get-buffer-create " in the worktree"))
          (project-list-file (expand-file-name "projects" top))
          (project--list 'unset)
-         ;; Where COMMAND would open, or asks if it should.
+         ;; Where COMMAND would open, or asks if it should.  Emacs can write it with a ~.
          (proposed (lambda (command)
                      (catch 'proposed
                        (cl-letf (((symbol-function 'read-directory-name)
                                   (lambda (_ &optional directory &rest _)
-                                    (throw 'proposed (or directory default-directory))))
+                                    (throw 'proposed (expand-file-name (or directory default-directory)))))
                                  ((symbol-function 'ponteggio-garzone)
                                   (if (eq command 'ponteggio-terminal)
-                                      (lambda (directory _) (throw 'proposed directory))
+                                      (lambda (directory _) (throw 'proposed (expand-file-name directory)))
                                     (symbol-function 'ponteggio-garzone)))
                                  (project-switch-commands command))
                          (project-switch-project chosen))))))
