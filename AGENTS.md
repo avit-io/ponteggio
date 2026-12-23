@@ -2,10 +2,11 @@
 
 Agents in buffers of Emacs, in Emacs Lisp on top of Sinopia. What it is: `docs/design.org`.
 
-Before changing anything read these two files, whole:
+Before changing anything read these three files, whole:
 
 - `.agents/skills/ponteggio-step/SKILL.md`: where each thing is written here.
 - `.agents/skills/law-first/SKILL.md`: the order of a change.
+- `.agents/skills/good-parts/SKILL.md`: the Emacs Lisp that is written here, without macros.
 
 If nothing has to behave in a new way, `.agents/skills/refactoring/SKILL.md`: in place of the second.
 
