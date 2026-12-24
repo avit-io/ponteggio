@@ -5,7 +5,7 @@ Da approvare prima del codice. Viene dopo i passi, e dopo [[https://github.com/a
 
 * Il problema
 
-Oggi un buffer è un garzone, e un garzone è un agente. Ma un garzone è una persona: un'identità, e
+Oggi un buffer è un garzone, e un garzone è un agente. Ma un garzone è una persona: un centro, e
 più agenti. Se ogni livello diventa un comando, è una matrioska: cantiere, garzone, agente,
 aiutante, e a ogni gesto si chiede a quale.
 
@@ -18,8 +18,10 @@ aiutante, e a ogni gesto si chiede a quale.
 1. *Aprire non cambia.* =C-c p g=, =C-c p S= e i due sul worktree aprono un garzone standard, con un
    agente: lo stesso gesto, lo stesso buffer, nessuna scelta.
 2. *Il tipo è il prefisso, non un livello.* Col prefisso oggi si sceglie l'agente; qui si sceglie
-   il tipo, con una domanda sola. Un tipo è un nome, con il suo colore e il suo primo agente. I
-   tipi standard sono gli agenti di oggi, senza colore: chi non ne definisce altri non se ne accorge.
+   il tipo, e lo si chiede una volta sola. Un tipo è un nome, con il suo centro, cioè colore e
+   autonomia, e il suo primo agente. I tipi standard sono gli agenti di oggi, senza colore e senza
+   autonomia: chi non ne definisce altri non se ne accorge. Un'autonomia vale solo per un garzone
+   aperto su un worktree suo, con =w g= o =w S=.
 3. *Un buffer è un agente.* I gesti nel buffer valgono per quell'agente, come oggi. In un garzone
    non si entra.
 4. *=+= aggiunge un agente.* Nell'elenco, su un garzone, =+= gli apre un altro agente. Per un altro
@@ -60,13 +62,16 @@ Nessun comando nuovo, e un'opzione: i tipi, accanto a =ponteggio-agents=.
 
 | Parola    | Oggi                                    | Qui                                              |
 |-----------+-----------------------------------------+--------------------------------------------------|
-| *garzone* | un agente al lavoro, nel suo buffer     | una persona: un'identità, e i suoi agenti        |
-| *tipo*    |                                         | un nome, con un colore e il primo agente         |
+| *garzone* | un agente al lavoro, nel suo buffer     | una persona: un centro, e i suoi agenti          |
+| *tipo*    |                                         | un nome, con un centro e il primo agente         |
 
-Il colore è di Garzone, e lì non è ancora scritto.
+Il centro, colore e autonomia, è di Garzone, che è al disegno. Ciò che lì è «una cartella sua», qui
+è il worktree.
 
 * Da decidere
 
 1. *Quale agente apre =+=.* Una domanda, come il prefisso: quale agente. E in quale canale.
 2. *Che cosa dice la riga di un garzone con più agenti*: lo stato, e l'«in breve».
 3. *Il nome di un buffer*, quando gli agenti sono più d'uno.
+4. *«Ti aspetta» e l'autonomia.* Oggi nessuno risponde a un permesso al posto tuo. Un garzone con
+   un'autonomia ne copre alcuni: la riga conta solo quelli che restano a te.
