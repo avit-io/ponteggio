@@ -322,6 +322,7 @@ Ora
 Su che cosa sta
   Emacs           31.1
   Sinopia         0.1.0  valori, leggi, effetti
+  Mestiere        0.1.0  gli eventi e i lettori
   Spolvero        0.1.0  le pagine
   acp             0.18   il canale testo
   mcp-server-lib  0.4    gli strumenti dei garzoni
