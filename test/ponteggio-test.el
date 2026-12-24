@@ -1428,8 +1428,11 @@ agent asks it."
          (id (lambda () (ponteggio-conversation (get-buffer name))))
          (text (lambda () (with-current-buffer name (buffer-string))))
          (is (lambda (wanted) (ponteggio-test--until (lambda () (equal (funcall state) wanted)))))
+         ;; It is ready when it would take a line.
          (ready (lambda () (ponteggio-test--until
-                            (lambda () (with-current-buffer name (ponteggio-acp--client))))))
+                            (lambda () (cdr (mestiere-after
+                                             (buffer-local-value 'ponteggio-acp-source (get-buffer name))
+                                             (mestiere-news-say "x")))))))
          (asked (concat "\n> write a.txt\n"
                         "\nI write it.\n"
                         "\n[Write] {\"file_path\":\"a.txt\",\"content\":\"hi\"}\n"

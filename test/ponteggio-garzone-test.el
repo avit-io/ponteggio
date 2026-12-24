@@ -184,73 +184,147 @@ A step has the place of the garzone it happens to, among those opened."
               (terminal waiting) (terminal gone) (terminal working)
               (text waiting) (text gone) (text working)))))
 
-(ert-deftest ponteggio-acp-hears-no-old-run ()
-  "What an agent that speaks ACP told, or failed to, before it was started again is not heard.
-The laws above have a source made here; this is that of ACP, with its library kept still."
-  (ponteggio-garzone-test--in-a-yard
-   (lambda ()
-     (let* ((buffer (ponteggio-garzone-test--get (ponteggio-garzone-test--open 'testo "/w/")))
-            (heard nil)                 ; what the library was given to call, each (WHAT . FUNCTION)
-            (keep (lambda (&rest keys)
-                    (setq heard (append heard
-                                        (seq-map (lambda (key) (cons key (plist-get keys key)))
-                                                 '(:on-notification :on-request :on-success :on-failure))))))
-            (call (lambda (key &rest arguments)
-                    (seq-do (pcase-lambda (`(,name . ,function))
-                              (and function (eq name key) (apply function arguments)))
-                            heard)))
-            (see (lambda () (ponteggio-garzone-test--see
-                             (ponteggio-garzone-id buffer))))
-            (piece '((method . "session/update")
-                     (params (update (sessionUpdate . "agent_message_chunk")
-                                     (content (type . "text") (text . "late")))))))
-       (cl-letf (((symbol-function 'acp-subscribe-to-notifications) keep)
-                 ((symbol-function 'acp-subscribe-to-requests) keep)
-                 ((symbol-function 'acp-send-request) keep)
-                 ((symbol-function 'ponteggio-acp--client) (lambda () 'client))
-                 ((symbol-function 'get-buffer-process) #'ignore))
-         (with-current-buffer buffer
-           (ponteggio-acp--listen 'client ponteggio-garzone-token)
-           (cl-letf (((symbol-function 'get-buffer-process) (lambda (_) t)))
-             (ponteggio-canale-say '(session ("x") nil) buffer "hello"))
-           (ponteggio-canale-mode '(session ("x") nil) buffer "plan" #'ignore)
-           ;; While it runs it is heard.
-           (let ((before (funcall see)))
-             (funcall call :on-notification piece)
-             (should-not (equal (funcall see) before)))
-           (ponteggio-sessione-event buffer (mestiere-told-end))
-           (ponteggio-garzone-again)
-           ;; Started again, nothing of before is.
-           (let ((before (funcall see)))
-             (funcall call :on-notification piece)
-             (funcall call :on-success '((stopReason . "end_turn")))
-             (funcall call :on-failure '((message . "the process has ended")))
-             (should (equal (funcall see) before)))))))))
+;;;; An agent that speaks ACP, with a process that is held still
 
-(ert-deftest ponteggio-acp-is-not-ready-when-it-has-ended ()
-  "That it has begun can be read when its process has ended already: it stays gone."
+(defun ponteggio-garzone-test--with-agent (test &optional first mode)
+  "Call TEST with a session in text, and what makes its process write and end.
+It is opened to be told FIRST, in MODE, if they are given.
+TEST takes (BUFFER WRITES ENDS HEARD): WRITES takes the messages the agent of a
+run writes, and the number of that run, from 0; ENDS the number; HEARD hears all
+that has come.  No program runs."
   (ponteggio-garzone-test--in-a-yard
    (lambda ()
-     (seq-do
-      (pcase-lambda (`(,lives . ,state))
-        (let* ((buffer (ponteggio-garzone-test--get (ponteggio-garzone-test--open 'testo "/w/")))
-               (process (make-pipe-process :name "agent" :noquery t))
-               (asked nil)
-               (answer (lambda (result) (funcall (plist-get asked :on-success) result))))
-          (cl-letf (((symbol-function 'acp-send-request)
-                     (lambda (&rest request) (setq asked request)))
-                    ((symbol-function 'acp-subscribe-to-notifications) #'ignore)
-                    ((symbol-function 'acp-subscribe-to-requests) #'ignore)
-                    ((symbol-function 'ponteggio-acp--servers) #'ignore))
-            (ponteggio-acp--begin (list (cons :process process)) buffer)
-            (funcall answer nil)
-            (unless lives
-              (delete-process process)
-              (ponteggio-sessione-event buffer (mestiere-told-end)))
-            (funcall answer '((sessionId . "s-2"))))
-          (should (equal (buffer-local-value 'ponteggio-buffer-state buffer) state))
-          (when lives (delete-process process))))
-      '((t idle) (nil gone))))))
+     (let ((made nil))
+       (cl-letf (((symbol-function 'executable-find) #'always)
+                 ((symbol-function 'make-process)
+                  (lambda (&rest keys)
+                    (let ((process (make-pipe-process :name "agent" :noquery t
+                                                      :buffer (plist-get keys :buffer))))
+                      (kill-buffer (plist-get keys :stderr))
+                      (setq made (append made (list (cons process keys))))
+                      process)))
+                 ((symbol-function 'process-send-string) #'ignore)
+                 ((symbol-function 'ponteggio-acp--servers) (lambda (_) [])))
+         (let* ((ponteggio-agents
+                 (list (cons 'still (ponteggio-agent nil nil nil (ponteggio-session '("x") '(reply))))))
+                (buffer (ponteggio-sessione-start "/" 'still first mode)))
+           (unwind-protect
+               (funcall test buffer
+                        (lambda (messages run)
+                          (pcase-let ((`(,process . ,keys) (nth run made)))
+                            (funcall (plist-get keys :filter) process
+                                     (mapconcat (lambda (message)
+                                                  (if (stringp message) message
+                                                    (concat (json-serialize message) "\n")))
+                                                messages ""))))
+                        (lambda (run)
+                          (pcase-let ((`(,process . ,keys) (nth run made)))
+                            (delete-process process)
+                            (funcall (plist-get keys :sentinel) process "finished\n")))
+                        (lambda ()
+                          (named-let next ((tries 200))
+                            (when (and (> tries 0)
+                                       (seq-some (lambda (one) (process-get (car one) 'ponteggio-news)) made))
+                              (accept-process-output nil 0.01)
+                              (next (1- tries))))))
+             (kill-buffer buffer))))))))
+
+(defconst ponteggio-garzone-test--begun
+  '(((id . 0) (result)) ((id . 1) (result (sessionId . "s-2"))))
+  "What an agent answers until it is ready.")
+
+(defun ponteggio-garzone-test--piece (text)
+  "TEXT, a piece of a reply, as an agent that speaks ACP writes it."
+  `((method . "session/update")
+    (params (update (sessionUpdate . "agent_message_chunk") (content (type . "text") (text . ,text))))))
+
+(ert-deftest ponteggio-acp-hears-no-old-run ()
+  "What an agent that speaks ACP wrote before it was started again is not heard."
+  (ponteggio-garzone-test--with-agent
+   (lambda (buffer writes ends heard)
+     (let ((text (lambda () (with-current-buffer buffer (buffer-string)))))
+       (funcall writes ponteggio-garzone-test--begun 0)
+       (funcall heard)
+       (with-current-buffer buffer (ponteggio-sessione-say "hello"))
+       (funcall writes (list (ponteggio-garzone-test--piece "now")) 0)
+       (funcall heard)
+       (should (string-search "now" (funcall text)))
+       (funcall ends 0)
+       (funcall heard)
+       (with-current-buffer buffer (ponteggio-garzone-again))
+       (let ((before (funcall text)))
+         (funcall writes (list (ponteggio-garzone-test--piece "late")
+                               '((id . 2) (result (stopReason . "end_turn")))
+                               '((id . 0) (error (message . "late")))) 0)
+         (funcall heard)
+         (should (equal (funcall text) before))
+         (should (equal (buffer-local-value 'ponteggio-buffer-state buffer) '(idle))))))))
+
+(ert-deftest ponteggio-acp-is-heard-in-order-to-the-end ()
+  "What an agent wrote before it ended is heard first, and then that it ended; and it stays gone."
+  (ponteggio-garzone-test--with-agent
+   (lambda (buffer writes ends heard)
+     (funcall writes ponteggio-garzone-test--begun 0)
+     (funcall heard)
+     (with-current-buffer buffer (ponteggio-sessione-say "hello"))
+     (funcall writes (list (ponteggio-garzone-test--piece "last words")) 0)
+     (funcall ends 0)
+     (funcall heard)
+     (should (equal (buffer-local-value 'ponteggio-buffer-state buffer) '(gone)))
+     (should (string-search
+              (concat "last words\n  # Agent process ended before completing request: finished\n"
+                      "\n~ the session has ended\n")
+              (with-current-buffer buffer (buffer-string)))))))
+
+(ert-deftest ponteggio-acp-says-nothing-out-of-the-mode ()
+  "What a session is opened to be told is said once the agent is in the mode, or never."
+  (seq-do
+   (pcase-lambda (`(,answers . ,said))
+     (ponteggio-garzone-test--with-agent
+      (lambda (buffer writes _ends heard)
+        (funcall writes ponteggio-garzone-test--begun 0)
+        (funcall heard)
+        (let ((told (lambda () (and (string-search "> go" (with-current-buffer buffer (buffer-string))) t))))
+          (should-not (funcall told))
+          (funcall writes answers 0)
+          (funcall heard)
+          (should (equal (funcall told) said))
+          ;; It comes to that mode later, by itself: what was not said is not said now.
+          (funcall writes '(((method . "session/update")
+                             (params (update (sessionUpdate . "current_mode_update")
+                                             (currentModeId . "plan")))))
+                   0)
+          (funcall heard)
+          (should (equal (funcall told) said))))
+      "go" "plan"))
+   '(((((id . 2) (result))) . t)
+     ((((id . 2) (error (message . "No such mode")))) . nil)
+     ((((method . "session/update")
+        (params (update (sessionUpdate . "current_mode_update") (currentModeId . "edits"))))
+       ((id . 2) (result)))
+      . nil))))
+
+(ert-deftest ponteggio-acp-reads-whole-lines ()
+  "A message can come in two times, and two in one; one that fails does not stop the next."
+  (ponteggio-garzone-test--with-agent
+   (lambda (buffer writes _ends heard)
+     (let ((line (concat (json-serialize (ponteggio-garzone-test--piece "one")) "\n"))
+           (inhibit-message t))
+       (funcall writes ponteggio-garzone-test--begun 0)
+       (funcall writes (list "npm warn\n" (substring line 0 20)) 0)
+       (funcall heard)
+       (should-not (string-search "one" (with-current-buffer buffer (buffer-string))))
+       (funcall writes (list (substring line 20) (ponteggio-garzone-test--piece " two")) 0)
+       (funcall heard)
+       (should (string-search "one two" (with-current-buffer buffer (buffer-string))))
+       (cl-letf* ((show (symbol-function 'ponteggio-sessione-event))
+                  ((symbol-function 'ponteggio-sessione-event)
+                   (lambda (buffer event)
+                     (if (equal event '(reply "bad")) (error "Cannot be shown")
+                       (funcall show buffer event)))))
+         (funcall writes (list (ponteggio-garzone-test--piece "bad") (ponteggio-garzone-test--piece " three")) 0)
+         (funcall heard))
+       (should (string-search "one two three" (with-current-buffer buffer (buffer-string))))))))
 
 (provide 'ponteggio-garzone-test)
 ;;; ponteggio-garzone-test.el ends here
