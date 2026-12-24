@@ -1301,14 +1301,13 @@ Ciò che scrivi e non dici è per quel garzone: lo ritrovi anche se cambia nome,
 
 ** I permessi e gli strumenti
 
-| Legge                                | Che cosa dice                                                                                        |
-|--------------------------------------+------------------------------------------------------------------------------------------------------|
-| =permission-reading-asks-nothing=    | un piano che non cambia il mondo non chiede                                                          |
-| =permission-no-change-without-a-yes= | ogni scrittura e ogni comando viene dopo un sì                                                       |
-| =permission-goes-by-the-kind=        | chiede per ogni effetto che cambia il mondo, anche uno che Sinopia ancora non ha, e per nessun altro |
-| =permission-always-is-no-wider=      | dopo un «sempre» passa solo ciò che quel sempre dice                                                 |
-| =space-is-the-boundary=              | nessun percorso fuori dal cantiere diventa un piano                                                  |
-| =tell-reaches-only-who-it-may=       | si scrive solo a chi le regole qui sopra permettono                                                  |
+Che cosa un modello può fare, e in quale cartella, lo dicono le leggi di Mestiere: si chiede prima
+di ogni cambiamento, un no chiude il piano, un «sempre» vale solo per ciò che dice, e nessun
+percorso esce dal cantiere. Qui ne resta una, su chi si può scrivere.
+
+| Legge                          | Che cosa dice                                             |
+|--------------------------------+-----------------------------------------------------------|
+| =tell-reaches-only-who-it-may= | si scrive solo a chi le regole degli strumenti permettono |
 
 *** =a-command-that-fails-is-said-to-fail=
 
