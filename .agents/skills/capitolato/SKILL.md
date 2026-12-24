@@ -43,18 +43,27 @@ one. Green is not a proof: no case tried broke it.
 ```
 
 `Π` is « for every », and binds each name with its type. In `(→ A B C)` A and B are the conditions,
-and C is what holds. A law is always an equality.
+and C is what holds. Most laws are that, and end with `(≡ A B)`.
 
-- **Every name has an origin**: a claim, or the `Π` where it is read. Names are words, not letters.
+That there is something is `(Σ Camera (λ (camera) …))`: « if the hotel is not full, there is a room
+that is free ». Use it when the sentence says « can » or « there is »; with no `Π` before it, it is
+an example. There are also `×` (and) and `Either` (or), but two claims are better than an `×`.
+
+- **Every name has an origin**: a claim, or the `Π` or `Σ` where it is read. Names are words, not
+  letters, and in a law a name is bound once.
 - **A name does not promise.** `(claim vuota Scorta)` says nothing of being empty. Call it `nuova`,
   and let a law say that it is empty.
 - **It does not say how the code is made.** If one can guess the code from the claims, they say too
   much. An operation is a question, not a method.
 - **An operation answers one question.** « Is it there? » and « how many? » are two.
-- There are `Nat`, `Bool`, numbers, `true`, `false`, `+`, `≡`, `¬`. Nothing else, and no syntax of
-  your own: if a claim needs more, say so to the person.
-- What cannot be said: that something exists, that two functions are equal, time, what happens at
-  once, what is done to the world. Leave it in words, or as an example, and say that it is one.
+- What is compared is made of the operations, numbers, `true`, `false`, `+`, and lists: `nil`,
+  `(list a b)`, `(:: a others)`, `++`, `length`. The types are `Nat`, `Bool`, those claimed, and
+  `(List T)`. No syntax of your own: if a claim needs more, say so to the person, and do not drop
+  what it was about.
+- What is done to the world is said as what is to be done, a list of moves, and the order is that of
+  the list: `(≡ (alla-partenza albergo camera) (list (chiudi-il-conto camera) (pulisci camera)))`.
+  It asks the program to decide first and act later: tell the person, it is their choice. That the
+  moves are then made, how long they take, and what happens at once, no claim says.
 
 In a design in Org the claims go under their sentence, in a block `#+begin_src capitolato`.
 Compare the two: if the claims say less than the sentence, tell the person what is left out.
@@ -68,6 +77,9 @@ Check them, before there is any code: `nix run github:avit-io/capitolato -- FILE
 - What you write is the code, and the file that binds the words of the claims to it: what each
   operation means here, and where the cases come from. It is short, and it computes nothing of its
   own: a person has to see at once that `occupata` means taken.
+- What a law says that there is, you give: a function from what the law has already, that is named
+  after the law. The test does not look for it, it tries what you give. If the law fails, either the
+  program or this function is wrong: find out which before changing one.
 - The cases come from the model as it is. If a test says that a condition hardly ever holds, make
   better cases, not another condition.
 - A counterexample is a scenario no one had thought of. Say it to the person as one: given, when,

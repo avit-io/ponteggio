@@ -4,7 +4,8 @@
 ;; docs/design.org names the laws, and the code answers to them.  This reads the design, and
 ;; docs/passi.org, which says how far the code is, and holds them to what there is:
 ;;
-;; - a law of the design is a test of its name, or has a row in passi.org, and not both;
+;; - a law of the design, a row of a table or a heading with its claims, is a test of its name, or
+;;   one for each claim, or it has a row in passi.org, and not both;
 ;; - a row that says a law holds, or has examples, names the tests that say so, and they are;
 ;; - the words of past versions are in as many names of lisp/ as passi.org says.
 ;;
@@ -45,9 +46,17 @@ Each is the list of its cells.  Only the rows whose first cell is a name in
                    (cons name rest))))
               section)))
 
+(defun ponteggio-disegno-headings (text)
+  "The names that are a heading of the third level in TEXT, as *** =this=."
+  (seq-keep (lambda (line)
+              (pcase line ((rx bos "*** =" (let name (+ (not (any "= ")))) "=" eos) name)))
+            (split-string text "\n")))
+
 (defun ponteggio-disegno-laws (design)
-  "The names of the laws of DESIGN, the text of design.org."
-  (seq-map #'car (ponteggio-disegno-rows design "Le leggi")))
+  "The names of the laws of DESIGN, the text of design.org.
+A law is a row of a table, or a heading with its claims under it."
+  (append (seq-map #'car (ponteggio-disegno-rows design "Le leggi"))
+          (ponteggio-disegno-headings design)))
 
 (defun ponteggio-disegno-steps (passi)
   "The laws PASSI, the text of passi.org, says are not there: (NAME STATE TESTS).
@@ -137,7 +146,11 @@ give them, and TESTP says whether a name is that of a test."
      (ponteggio-disegno-problems
       laws
       (ponteggio-disegno-steps (ponteggio-disegno--file "docs/passi.org"))
-      (lambda (name) (ert-test-boundp (intern name)))))))
+      ;; A law with more claims is a test for each, NAME/CLAIM.
+      (lambda (name)
+        (or (ert-test-boundp (intern name))
+            (seq-some (lambda (test) (string-prefix-p (concat name "/") (symbol-name (ert-test-name test))))
+                      (ert-select-tests t t))))))))
 
 (ert-deftest ponteggio-disegno-words-that-go-do-not-come-back ()
   "The words of past versions are in as many names as passi.org says."
@@ -155,11 +168,11 @@ give them, and TESTP says whether a name is that of a test."
 ;;;; The law of the guard
 
 (defun ponteggio-disegno-test--design (laws)
-  "A design that names LAWS, in two tables, as design.org does."
+  "A design that names LAWS, in a table and in headings, as design.org does."
   (concat "* Le parole\n| =no-law= | x |\n* Le leggi\n** Uno\n| Legge | Che cosa dice |\n|---+---|\n"
           (mapconcat (lambda (law) (format "| =%s=  | dice =altro= |\n" law)) (seq-take laws 2) "")
           "\n** Due\n\n"
-          (mapconcat (lambda (law) (format "| =%s= | dice |\n" law)) (seq-drop laws 2) "")
+          (mapconcat (lambda (law) (format "*** =%s=\nDice =altro=.\n" law)) (seq-drop laws 2) "")
           "* I limiti\n| =no-law-either= | x |\n"))
 
 (defun ponteggio-disegno-test--passi (steps)

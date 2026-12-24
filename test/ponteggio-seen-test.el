@@ -1,7 +1,8 @@
-;;; ponteggio-seen-test.el --- The laws of who has finished, unseen  -*- lexical-binding: t; -*-
+;;; ponteggio-seen-test.el --- Garzoni one looks at, or away from  -*- lexical-binding: t; -*-
 
 ;;; Commentary:
-;; The laws of docs/design.org, « Chi ha finito ».  The garzoni are those of
+;; The laws of who has finished are claims, in docs/design.org, « Chi ha finito »: here is what
+;; one does while they are tried.  The garzoni are those of
 ;; ponteggio-garzone-test.el; here one also looks at them, or away, or passes over them while
 ;; one chooses a buffer.  Without a screen Emacs does not say what a window shows, as it does
 ;; when it draws: here it is told, as it tells.
@@ -125,77 +126,9 @@ And of those that worked before it, those missed before it, and all opened so fa
                   (next (cdr steps) ids (seq-filter #'ponteggio-seen-test--works open)
                         (ponteggio-seen-test--missed)))))))))
 
-(defconst ponteggio-seen-test-laws
-  (list
-   (sinopia-law
-    'finished-is-what-you-missed
-    "Who has the sign stopped working while no window showed it, and none has since: no other.
-One that begins again has it no more, as there is a turn to wait for."
-    (list (ponteggio-seen-test--gen-steps))
-    (lambda (steps)
-      (ponteggio-seen-test--after
-       steps
-       (lambda (step open worked missed ids)
-         (seq-every-p
-          (lambda (id)
-            (let ((shown (eq (window-buffer) (ponteggio-garzone-test--get id)))
-                  (works (ponteggio-seen-test--works id))
-                  ;; Started again, it has finished nothing yet.
-                  (again (and (eq (car step) 'again)
-                              (equal id (nth (% (nth 1 step) (length ids)) ids)))))
-              (eq (and (member id (ponteggio-seen-test--missed)) t)
-                  (and (not shown) (not works) (not again)
-                       (or (member id worked) (member id missed))
-                       t))))
-          open)))))
-   (sinopia-law
-    'finished-goes-when-seen
-    "To look at one takes its sign away, and changes nothing else: of it, or of the others."
-    (list (ponteggio-seen-test--gen-steps) (sinopia-gen-nat))
-    (lambda (steps n)
-      (ponteggio-garzone-test--in-a-yard
-       (lambda ()
-         (switch-to-buffer "*scratch*")
-         (delete-other-windows)
-         (ponteggio-seen-test--draw)
-         (let* ((ids (seq-reduce #'ponteggio-seen-test--step steps nil))
-                (open (seq-filter #'ponteggio-garzone-test--get ids))
-                (one (and open (nth (% n (length open)) open)))
-                (see (lambda () (seq-map #'ponteggio-garzone-test--see open)))
-                (before (funcall see))
-                (missed (ponteggio-seen-test--missed)))
-           (or (null one)
-               (progn
-                 (ponteggio-seen-test--show (ponteggio-garzone-test--get one))
-                 (and (equal (ponteggio-seen-test--missed) (remove one missed))
-                      (equal (funcall see) before)))))))))
-   (sinopia-law
-    'finished-is-not-a-preview
-    "To pass over one while one chooses a buffer takes no sign away; the one chosen is seen."
-    (list (ponteggio-seen-test--gen-steps) (sinopia-gen-nat)
-          (sinopia-gen-element '(nil 0 1 2)))
-    (lambda (steps n then)
-      (ponteggio-garzone-test--in-a-yard
-       (lambda ()
-         (switch-to-buffer "*scratch*")
-         (delete-other-windows)
-         (ponteggio-seen-test--draw)
-         (let* ((ids (seq-reduce #'ponteggio-seen-test--step (append steps '((away))) nil))
-                (open (seq-filter #'ponteggio-garzone-test--get ids))
-                (missed (ponteggio-seen-test--missed))
-                (chosen (and then open (nth (% (+ n then) (length open)) open))))
-           (ponteggio-seen-test--choose (seq-map #'ponteggio-garzone-test--get open)
-                                            (and chosen (ponteggio-garzone-test--get chosen)))
-           (and (equal (ponteggio-seen-test--missed) (remove chosen missed))
-                ;; Nothing is left behind in Emacs.
-                (not (memq 'ponteggio-finished--look-after minibuffer-exit-hook)))))))))
-  "The laws of who has finished, unseen.")
-
-(seq-do #'sinopia-law-ert ponteggio-seen-test-laws)
-
 (ert-deftest ponteggio-seen-laws-see-what-counts ()
   "The cases of the laws have what they are about: one missed, one seen, one passed over."
-  (let* ((gen (car (sinopia-law-gens (car ponteggio-seen-test-laws))))
+  (let* ((gen (ponteggio-seen-test--gen-steps))
          (cases (seq-map (lambda (k) (sinopia-gen-run gen (* k 7919) (/ k 6))) (number-sequence 1 100)))
          (kinds (seq-map (lambda (steps)
                            (let ((kinds nil))

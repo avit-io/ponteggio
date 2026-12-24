@@ -410,41 +410,6 @@ It is written here again, and not taken from the code, to be compared with it."
                 (equal (ponteggio-test--after-hooks hooks)
                        (seq-reduce #'ponteggio-test--hook-says hooks '(idle))))))
 
-(sinopia-law-ert
- (sinopia-law 'answer-in-the-terminal-is-heard
-              "The key that answers what is asked in a terminal ends the wait, before any hook does.
-After any hooks: who waited works, and nothing is asked.  One that chooses, or
-that did not go to the program, or that is given when nothing is asked, changes
-nothing.  And the next hook finds it as if it had answered by itself."
-              (list (sinopia-gen-list (ponteggio-test--gen-event))
-                    (sinopia-gen-element '((eat-self-input ?\r t) (eat-self-input ?1 t) (eat-self-input 27 t)
-                                           (eat-self-input backtab t) (vterm-send-return return t)
-                                           (vterm--self-insert ?3 t) (term-send-raw ?2 t)
-                                           (eat-self-input up nil) (eat-self-input ?a nil)
-                                           (eat-self-input ?0 nil)
-                                           (next-line ?\r nil) (undefined ?1 nil) (nil ?\r nil)))
-                    (ponteggio-test--gen-event))
-              (pcase-lambda (hooks `(,command ,key ,answers) next)
-                (with-temp-buffer
-                  (setq-local ponteggio-buffer-what (ponteggio-garzone-new 'claude "/w/" '(terminal)))
-                  (ponteggio-state-tell (current-buffer) (seq-mapcat #'ponteggio-event-told hooks))
-                  (let* ((see (lambda () (list ponteggio-buffer-state ponteggio-buffer-pending
-                                               ponteggio-buffer-known)))
-                         (before (funcall see))
-                         (waits (eq (car ponteggio-buffer-state) 'waiting)))
-                    (let ((this-command command) (last-command-event key))
-                      (ponteggio-garzone-hear-answer))
-                    (and (if (and waits answers)
-                             (and (equal ponteggio-buffer-state '(working))
-                                  (not (assq 'ask ponteggio-buffer-pending))
-                                  (equal ponteggio-buffer-known (nth 2 before)))
-                           (equal (funcall see) before))
-                         (progn
-                           (ponteggio-state-tell (current-buffer) (ponteggio-event-told next))
-                           (or (eq (car next) 'notice)
-                               (equal ponteggio-buffer-state
-                                      (ponteggio-test--after-hooks (append hooks (list next))))))))))))
-
 (ert-deftest ponteggio-hooks-follow-a-turn ()
   "A turn of Claude Code, a hook after the other, and the state after each."
   (let ((hooks '((start) (prompt "x") (permission "Bash" nil) (notice "permission_prompt") (tool "Bash" nil)
@@ -1254,84 +1219,6 @@ as envrc gives one."
 (defun ponteggio-test--after (events)
   "The session after EVENTS, from idle: (STATE . PENDING)."
   (seq-reduce #'ponteggio-state-after events (list (ponteggio-state-idle))))
-
-(sinopia-law-ert
- (sinopia-law 'ponteggio-sessione-waits-when-something-is-asked
-              "A session waits when something is asked and not answered, and only then."
-              (list (ponteggio-test--gen-turns))
-              (lambda (events)
-                (pcase-let ((`(,state . ,pending) (ponteggio-test--after events)))
-                  (equal (eq (car state) 'waiting) (and (assq 'ask pending) t))))))
-
-(sinopia-law-ert
- (sinopia-law 'ponteggio-sessione-is-not-idle-while-a-helper-works
-              "While a helper sent is not back, the session is not idle."
-              (list (ponteggio-test--gen-turns))
-              (lambda (events)
-                (pcase-let ((`(,state . ,pending) (ponteggio-test--after events)))
-                  (or (not (assq 'helper pending)) (not (eq (car state) 'idle)))))))
-
-(sinopia-law-ert
- (sinopia-law 'ponteggio-sessione-is-in-a-turn-from-what-you-say-to-its-end
-              "A turn is from what you say to its end, or that of the agent, or a new beginning."
-              (list (ponteggio-test--gen-turns))
-              (lambda (events)
-                (equal (and (assq 'said (cdr (ponteggio-test--after events))) t)
-                       (seq-reduce (lambda (in event)
-                                     (pcase (car event) ('said t) ((or 'done 'end 'ready) nil) (_ in)))
-                                   events nil)))))
-
-(sinopia-law-ert
- (sinopia-law 'state-ready-begins-again
-              "Whatever was there, after it is ready it is idle, and nothing is open."
-              (list (ponteggio-test--gen-turns))
-              (lambda (events)
-                (equal (ponteggio-test--after (append events '((ready "s" nil)))) '((idle))))))
-
-(sinopia-law-ert
- (sinopia-law 'state-gone-closes-everything
-              "After its end nothing is open, and what is told late does not take it back to work."
-              (list (ponteggio-test--gen-turns) (ponteggio-test--gen-turns))
-              (lambda (events late)
-                (let ((late (seq-remove (lambda (event) (memq (car event) '(ready said))) late)))
-                  (equal (ponteggio-test--after (append events '((end)) late)) '((gone)))))))
-
-(sinopia-law-ert
- (sinopia-law 'known-reply-is-its-pieces
-              "Of a reply that comes in pieces is known what is of it whole: its first line.
-What was said before it, another reply too, is not in it."
-              (list (ponteggio-test--gen-turns)
-                    (sinopia-gen-list (sinopia-gen-string "ab `\n"))
-                    (sinopia-gen-string "ab\n"))
-              (lambda (events pieces other)
-                (let ((known (lambda (&rest replies)
-                               (ponteggio-first-line
-                                (or (alist-get
-                                     'reply (seq-reduce #'ponteggio-known-after
-                                                        (append events `((reply ,other) (note "x"))
-                                                                (seq-map #'ponteggio-told-reply replies))
-                                                        nil))
-                                    "")))))
-                  (or (null pieces)
-                      (and (equal (apply known pieces) (funcall known (apply #'concat pieces)))
-                           (equal (apply known pieces)
-                                  (ponteggio-first-line (apply #'concat pieces)))))))))
-
-(sinopia-law-ert
- (sinopia-law 'known-is-of-this-turn
-              "Once you say something, of what was known only your goals and its mode are left.
-What you said is known until you say something else."
-              (list (ponteggio-test--gen-turns) (ponteggio-test--gen-turns)
-                    (sinopia-gen-element '("fix it" "a\nb")))
-              (lambda (before after text)
-                (let* ((known (seq-reduce #'ponteggio-known-after before nil))
-                       (said (ponteggio-known-after known (ponteggio-told-said text)))
-                       (after (seq-remove (lambda (event) (eq (car event) 'said)) after)))
-                  (and (equal (seq-sort-by #'car #'string< said)
-                              (append (seq-filter #'identity (list (assq 'goals known) (assq 'mode known)))
-                                      (list (cons 'said text))))
-                       (equal (alist-get 'said (seq-reduce #'ponteggio-known-after after said))
-                              text))))))
 
 (sinopia-law-ert
  (sinopia-law 'ponteggio-sessione-shows-every-event
