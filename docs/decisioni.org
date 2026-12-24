@@ -412,6 +412,18 @@ il suo processo, e ciò che scrive è una riga che si porta di là senza aprirla
 - Un agente che finisce si sente dopo le sue ultime righe. Prima la fine le
   poteva superare.
 
+** Il ciclo del modello è uno (2026-12-24)
+
+Il giro fra il modello e i suoi strumenti era scritto due volte: qui, fra
+variabili di un buffer, e in Mestiere come fonte, con le leggi di ogni fonte. Resta
+quello. Di qua c'è ciò che tocca il mondo: la chiamata, il piano che si esegue,
+e la domanda.
+
+- Ciò che un garzone racconta, e ciò che si manda al modello, è uguale a prima: si
+  sono registrate venti scene, prima e dopo.
+- Tenere una fonte è scritto due volte, qui e per ACP: quindici righe, che per ora
+  restano dove sono. Alla terza, per gli hook, avranno un posto solo.
+
 ** Ciò che non sa di buffer è Mestiere (2026-12-24)
 
 Gli eventi, lo stato, i lettori e l'harness erano già funzioni su valori, ma per

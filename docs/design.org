@@ -45,7 +45,7 @@ nella guida. Il codice è in inglese: più sotto, come si chiama lì.
 | *nome*          | come si chiama un garzone: il nome del suo buffer. Dice che cosa fa, e lo cambi quando vuoi          |
 | *cantiere*      | la cartella per cui un garzone lavora. Si fissa quando si apre, e non cambia                         |
 | *canale*        | come gli parli: /terminale/, con l'interfaccia dell'agente, o /testo/, in un buffer di Emacs         |
-| *fonte*         | da dove arrivano i suoi eventi: gli hook, ACP, o il ciclo di Ponteggio                               |
+| *fonte*         | da dove arrivano i suoi eventi: gli hook, ACP, o il ciclo di un modello                               |
 | *evento*        | una cosa che un garzone racconta: un permesso chiesto, un turno finito                               |
 | *stato*         | come sta: /fermo/, /lavora/, /aspetta/, /uscito/                                                     |
 | *attesa*        | un garzone che aspetta te, e che cosa chiede                                                         |
@@ -488,11 +488,14 @@ Due eventi non arrivano da tutti e due gli agenti:
 
 ** Il ciclo: un modello con un harness
 
-Qui l'harness è Ponteggio. Ciò che dici si aggiunge alla conversazione e
-il modello è chiamato, nella lingua delle chat completion di OpenAI. Se
-chiede strumenti si eseguono, senza fermare Emacs, e il modello è chiamato
-di nuovo; una risposta senza strumenti chiude il turno. Fermarlo uccide
-il comando che gira e lascia il resto.
+Qui l'harness non è dell'agente: è un valore di Mestiere. Ciò che dici si
+aggiunge alla conversazione e il modello è chiamato, nella lingua delle chat
+completion di OpenAI. Se chiede strumenti si eseguono, senza fermare Emacs, e
+il modello è chiamato di nuovo; una risposta senza strumenti chiude il turno.
+Fermarlo uccide il comando che gira e lascia il resto.
+
+A che punto è il turno lo dice Mestiere, che tiene la conversazione; di qua si
+fa la chiamata, e si esegue ciò che il modello chiede.
 
 ** Che cosa si chiede a una fonte
 
@@ -1365,7 +1368,7 @@ ponteggio-pontata        garzone e stato, il buffer che li porta; la riga, l'ele
   └ ponteggio-garzone    il canale terminale, i suoi hook, e i terminali
   └ ponteggio-sessione   il canale testo: il buffer e i comandi
       └ ponteggio-acp        il processo di chi parla ACP, e le sue righe
-      └ ponteggio-harness    la fonte di un modello
+      └ ponteggio-harness    le chiamate a un modello, e i suoi strumenti
 ponteggio-worktree       un garzone su un worktree suo: git
 ponteggio-acts           i tuoi gesti dall'elenco, e la domanda
 ponteggio-strumenti      i tuoi gesti, dati a un garzone
