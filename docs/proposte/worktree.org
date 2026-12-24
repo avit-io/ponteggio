@@ -81,16 +81,21 @@ lavora ──► fermo ──► = guardi ──► a porti da te ──► il c
 ** Guardare: ~=~
 
 In =diff-mode=, tutto ciò che c'è lì e non nella tua cartella: i commit, le
-modifiche non committate, i file nuovi. =RET= su un pezzo apre il file del
-garzone in quel punto.
+modifiche non committate, i file nuovi. Ciò che git ignora no: ci sarebbe
+ogni =node_modules=. =RET= su un pezzo apre il file del garzone in quel punto.
+
+Si guarda tutto il worktree, anche se il cantiere è una cartella del
+repository: il garzone può aver cambiato altro, e va visto.
 
 Si parte dal punto in cui i due si separano, o da ciò che hai già portato. Così
 se tu vai avanti le tue modifiche non si mescolano, se il garzone si riallinea
 a te il diff resta il suo, e un file che da te è già uguale non c'è. Il suo
 indice non si tocca.
 
-Nel canale testo ~=~ c'è già: sono le modifiche che l'agente racconta. In un garzone senza worktree dice
-che non ce n'è uno: un modo solo di rivedere.
+Nel canale testo ~=~ c'è già: sono le modifiche che l'agente racconta. Senza un
+worktree restano quelle; con un worktree si legge dal disco, che sa anche ciò
+che ha cambiato la shell. Un garzone nel terminale senza worktree non ha né
+l'uno né l'altro, e lo dice.
 
 ** Portare: =a=
 
@@ -123,6 +128,8 @@ pdf: 2 commit e 3 file sono solo qui, e si perdono. Lo tolgo lo stesso? (yes or 
 Un commit che è anche in un altro ramo, tuo o mandato altrove, non si perde; e
 nemmeno un file che da te è uguale: dopo averlo portato, =D= non ha niente da
 dire. Se nel frattempo l'hai cambiato o buttato, torna a dirlo.
+Ciò che git ignora in ~=~ non si è visto: se c'è, e da te non è uguale, lo dice
+per nome, come =.envrc= o =node_modules/=.
 Poi ferma il garzone, chiude il buffer, toglie la cartella, il ramo su cui è, e
 quello che le aveva dato. I commit che dice sono quelli che si perdono togliendo
 questi. Ciò che è stato mandato altrove non lo tocca.
@@ -163,7 +170,7 @@ test, che parla di aprire. Vanno nel disegno insieme al codice.
 
 #+begin_src capitolato
 (claim Work Type)      ; un lavoro su un worktree: la tua cartella, la sua, la loro storia
-(claim File Type)      ; un file, per nome: può essere da te, da lui, o da tutti e due
+(claim File Type)      ; un file del repository, per nome, da te, da lui, o da tutti e due
 (claim Content Type)   ; com'è un file: il testo, se si esegue, o che non c'è
 
 (claim yours  (→ Work File Content))           ; com'è nella tua cartella, adesso
@@ -288,15 +295,6 @@ guardare fa =git add= da lui.
 - /Quanto ci mette./
 - /Un lavoro preso senza i suoi commit/: con uno squash i file sono uguali e non si vedono, ma se poi
   ne cambi uno quello torna.
-
-*** Da decidere
-
-1. *Ciò che git ignora.* Non si vede: se no ci sarebbe ogni =node_modules=. Ma allora =D= deve dire che
-   si perde anche quello che è solo lì, come un =.envrc=.
-2. *Tutto il worktree*, anche se il cantiere è una cartella del repository: il garzone può aver cambiato
-   altro, e va visto. Nessuna legge qui parla di cartelle.
-3. *Un garzone in testo senza worktree.* Oggi ~=~ mostra ciò che l'agente racconta. Più sopra è scritto
-   che dirà che non c'è un worktree: si perde qualcosa che c'è.
 
 * I passi
 
