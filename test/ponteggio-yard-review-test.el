@@ -126,12 +126,20 @@ in his, and the names he has touched."
          (funcall now (cons 'yours made) (cons 'parted (alist-get 'his known)))))
       ('(review) (ponteggio-worktree-changes yours his) known))))
 
+(defun review-test--objects (top)
+  "The names of all that git keeps for TOP: what it writes there has a new one."
+  (let ((objects (expand-file-name "objects" (expand-file-name
+                                              (string-trim (ponteggio-worktree-test--git
+                                                            top "rev-parse" "--git-common-dir"))
+                                              top))))
+    (seq-map (lambda (file) (file-relative-name file objects)) (directory-files-recursively objects ""))))
+
 (defun review-test--everything (top)
-  "All that one can see in TOP: files, branch, index, commits, and how much git keeps."
-  (cons (review-test--contents top)
-        (seq-map (lambda (arguments) (apply #'ponteggio-worktree-test--git top arguments))
-                 '(("status" "--porcelain=v2" "--branch") ("ls-files" "-s") ("for-each-ref")
-                   ("stash" "list") ("count-objects" "-v")))))
+  "All that one can see in TOP: files, branch, index, commits, and what git keeps."
+  (append (list (review-test--contents top) (review-test--objects top))
+          (seq-map (lambda (arguments) (apply #'ponteggio-worktree-test--git top arguments))
+                   '(("status" "--porcelain=v2" "--branch") ("ls-files" "-s") ("for-each-ref")
+                     ("stash" "list")))))
 
 (defun review-test--after (work)
   "All that the claims ask of WORK, the steps that lead to it: an alist."
