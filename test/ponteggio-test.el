@@ -2056,7 +2056,11 @@ It speaks HTTP as little as a client of `url' needs."
             (should (equal (alist-get 'content (car (last (alist-get 'messages (cadr heard)))))
                            "ciao\n"))
             ;; The conversation keeps the turn, and a new one goes on from it.
-            (should (equal (length (buffer-local-value 'ponteggio-harness-messages buffer)) 5))))
+            (with-current-buffer buffer (ponteggio-sessione-say "Sure?"))
+            (should (ponteggio-test--is buffer 'idle))
+            (should (equal (seq-map (lambda (message) (alist-get 'role message))
+                                    (alist-get 'messages (nth 2 (funcall (cdr model)))))
+                           '("system" "user" "assistant" "tool" "assistant" "user")))))
       (when (buffer-live-p buffer) (kill-buffer buffer))
       (seq-do #'delete-process (seq-filter (lambda (process)
                                             (string-prefix-p "stand-in model" (process-name process)))
@@ -2083,6 +2087,44 @@ It speaks HTTP as little as a client of `url' needs."
           (should-error (ponteggio-sessione-stop) :type 'user-error))
       (kill-buffer buffer)
       (delete-process mute)
+      (delete-directory folder t))))
+
+(ert-deftest ponteggio-harness-closed-it-tells-nothing-more ()
+  "A garzone closed as it calls its model does not say that the call has failed."
+  (let* ((folder (file-name-as-directory (make-temp-file "space" t)))
+         (mute (make-network-process :name "mute model" :server t :host 'local :service t
+                                     :noquery t :filter #'ignore))
+         (ponteggio-agents
+          (list (cons 'qwen (ponteggio-model (format "http://127.0.0.1:%d/v1"
+                                                     (process-contact mute :service))
+                                             "qwen" ponteggio-harness-lettore))))
+         (buffer (ponteggio-sessione-start folder 'qwen))
+         (told (generate-new-buffer " told"))
+         (listen (lambda (_buffer event)
+                   (with-current-buffer told (insert (format "%S " (car event)))))))
+    (unwind-protect
+        (progn
+          (advice-add 'ponteggio-sessione-event :before listen)
+          (with-current-buffer buffer (ponteggio-sessione-say "hello"))
+          (kill-buffer buffer)
+          (should (equal (with-current-buffer told (buffer-string)) "said ")))
+      (advice-remove 'ponteggio-sessione-event listen)
+      (when (buffer-live-p buffer) (kill-buffer buffer))
+      (kill-buffer told)
+      (delete-process mute)
+      (delete-directory folder t))))
+
+(ert-deftest ponteggio-harness-a-call-that-cannot-be-made-ends-the-turn ()
+  "A model whose address is none: the garzone says so, and does not work for ever."
+  (let* ((folder (file-name-as-directory (make-temp-file "space" t)))
+         (ponteggio-agents (list (cons 'qwen (ponteggio-model "nowhere" "qwen" ponteggio-harness-lettore))))
+         (buffer (ponteggio-sessione-start folder 'qwen)))
+    (unwind-protect
+        (with-current-buffer buffer
+          (ponteggio-sessione-say "hello")
+          (should (equal ponteggio-buffer-state (mestiere-state-idle)))
+          (should (string-search "# it could not be done: " (buffer-string))))
+      (kill-buffer buffer)
       (delete-directory folder t))))
 
 (ert-deftest ponteggio-harness-always-is-for-every-write-or-one-program ()
@@ -2235,6 +2277,28 @@ Its model gives ANSWERS: each the calls it makes, (NAME . ARGUMENTS), or a text.
   "Wait until the garzone in BUFFER is in the state TAG; nil if it never is."
   (ponteggio-test--until
    (lambda () (eq (car (buffer-local-value 'ponteggio-buffer-state buffer)) tag))))
+
+(ert-deftest ponteggio-harness-always-is-asked-once ()
+  "What is said always to is asked no more, in the next turn too.
+And an answer to what is asked no more is refused."
+  (ponteggio-test--with-worker
+   '((("write_file" . "{\"path\":\"a\",\"content\":\"x\"}"))
+     "Done."
+     (("write_file" . "{\"path\":\"b\",\"content\":\"y\"}"))
+     "Done.")
+   (lambda (buffer folder _heard)
+     (should (ponteggio-test--is buffer 'waiting))
+     (let ((ask (assq 'ask (buffer-local-value 'ponteggio-buffer-pending buffer))))
+       (should (equal (ponteggio-sessione-option (nth 3 ask) 'always) "a"))
+       (with-current-buffer buffer
+         (ponteggio-test--answer 'always)
+         (should (ponteggio-test--is buffer 'idle))
+         (ponteggio-sessione-say "more")
+         (should (ponteggio-test--is buffer 'idle))
+         (should-error (ponteggio-canale-answer (ponteggio-sessione-channel ponteggio-buffer-what)
+                                                buffer ask t)
+                       :type 'user-error)))
+     (should (file-exists-p (expand-file-name "b" folder))))))
 
 (ert-deftest ponteggio-harness-a-turn-outlives-a-bad-call ()
   "Arguments that cannot be used are told to the model, and the turn goes on."
