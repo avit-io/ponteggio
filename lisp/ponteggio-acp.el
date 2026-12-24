@@ -110,19 +110,20 @@ Helpers are not of the protocol: Claude Code says which calls are."
 (defun ponteggio-acp--changes (update)
   "The changes a tool call tells, UPDATE: one for each diff, once it is done.
 It is done when the call has completed, or Claude Code gives what the tool
-answered; before, a diff is what the tool is to do.  Claude Code gives only the
-lines around the change as the old text, and its hunks beside it: those."
+answered; before, a diff is what the tool is to do.  Claude Code gives a diff
+for each place of the file that changed, with only the lines around it as the
+old text, and beside them the hunks of all: then those are the one change."
   (let* ((response (alist-get 'toolResponse (ponteggio-acp--claude update)))
-         (hunks (alist-get 'structuredPatch response)))
-    (and (or (equal (alist-get 'status update) "completed") response)
-         (seq-map (lambda (diff)
-                    (let ((file (alist-get 'path diff)))
-                      (ponteggio-told-change
-                       file (if (and (vectorp hunks) (> (length hunks) 0))
-                                (ponteggio-acp--hunks file hunks)
-                              (ponteggio-acp-patch diff)))))
-                  (seq-filter (lambda (part) (equal (alist-get 'type part) "diff"))
-                              (alist-get 'content update))))))
+         (hunks (alist-get 'structuredPatch response))
+         (diffs (seq-filter (lambda (part) (equal (alist-get 'type part) "diff"))
+                            (alist-get 'content update))))
+    (cond ((not (or (equal (alist-get 'status update) "completed") response)) nil)
+          ((and diffs (vectorp hunks) (> (length hunks) 0))
+           (let ((file (alist-get 'path (car diffs))))
+             (list (ponteggio-told-change file (ponteggio-acp--hunks file hunks)))))
+          (t (seq-map (lambda (diff)
+                        (ponteggio-told-change (alist-get 'path diff) (ponteggio-acp-patch diff)))
+                      diffs)))))
 
 (defun ponteggio-acp--ended (update)
   "The event of a tool call that has ended, UPDATE, well or not, in a list.

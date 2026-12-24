@@ -75,13 +75,15 @@ window, where the buffer is shown if it is."
 
 ;;;; Events
 
-;; What a garzone tells.  Start and end are of the session; prompt is a message of yours, TEXT,
+;; What a garzone tells.  Start and end are of the session; compact is that it made a summary of
+;; the conversation to go on with, by itself or because you asked; prompt is a message of yours, TEXT,
 ;; or a turn it begins by itself; tool is a tool that has finished, well or badly, and INPUT is
 ;; what it was given, an object as an alist; permission is that it needs leave to use TOOL with
 ;; INPUT; notice is a notification of KIND; stop is the end of a turn, and TEXT what it answered.
 ;; What an agent does not say is the empty string, or nil for INPUT.
 (sinopia-defdata ponteggio-event
   (start)
+  (compact)
   (prompt text)
   (tool tool input)
   (permission tool input)
@@ -117,7 +119,10 @@ window, where the buffer is shown if it is."
          (said (lambda (key) (let ((value (alist-get key object))) (if (stringp value) value ""))))
          (input (let ((value (alist-get 'tool_input object))) (and (listp value) value))))
     (pcase-exhaustive (cdr (assoc (funcall text 'hook_event_name) ponteggio-garzone-hooks))
-      ('start (ponteggio-event-start))
+      ;; The hook of a session that begins is run after a summary too, in the middle of a turn.
+      ('start (if (equal (funcall said 'source) "compact")
+                  (ponteggio-event-compact)
+                (ponteggio-event-start)))
       ('prompt (ponteggio-event-prompt (funcall said 'prompt)))
       ('tool (ponteggio-event-tool (funcall said 'tool_name) input))
       ('permission (ponteggio-event-permission (funcall text 'tool_name) input))
@@ -132,6 +137,7 @@ window, where the buffer is shown if it is."
      (pcase-exhaustive event
        (`(,(and kind (or 'tool 'permission)) ,tool ,input)
         `((hook_event_name . ,(funcall named kind)) (tool_name . ,tool) (tool_input . ,input)))
+       ('(compact) `((hook_event_name . ,(funcall named 'start)) (source . "compact")))
        (`(prompt ,text) `((hook_event_name . ,(funcall named 'prompt)) (prompt . ,text)))
        (`(stop ,text)
         `((hook_event_name . ,(funcall named 'stop)) (last_assistant_message . ,text)))
@@ -145,7 +151,8 @@ window, where the buffer is shown if it is."
    :parse #'ponteggio-event--parse
    :render #'ponteggio-event--render
    :gen (sinopia-gen-one-of
-         (list (sinopia-gen-element (list (ponteggio-event-start) (ponteggio-event-end)))
+         (list (sinopia-gen-element (list (ponteggio-event-start) (ponteggio-event-compact)
+                                          (ponteggio-event-end)))
                (sinopia-gen-map #'ponteggio-event-prompt (sinopia-gen-string "ab \nè"))
                (sinopia-gen-map #'ponteggio-event-stop (sinopia-gen-string "ab \nè"))
                (sinopia-gen-map
@@ -172,10 +179,12 @@ An agent in its terminal does not say when you answer.  The key you answer with
 does, `ponteggio-garzone-hear-answer', and whatever comes after a request closes
 it.  But a notification does not: if it asks, it is one more
 request, and the first that was asked is the one that is said; if it does not,
-it is nothing.  A request has what the tool is given where ACP has it."
+it is nothing.  Nor is a summary: who worked works, and who was idle is idle.
+A request has what the tool is given where ACP has it."
   (let ((closed (ponteggio-told-answered 'hook t)))
     (pcase-exhaustive event
       (`(start) (list (ponteggio-told-ready nil nil)))
+      (`(compact) nil)
       (`(prompt ,text) (list closed (ponteggio-told-said text)))
       (`(tool ,tool ,input)
        (append (list closed)

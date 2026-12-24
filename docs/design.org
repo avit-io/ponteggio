@@ -452,6 +452,7 @@ Per questo Emacs dev'essere un server.
 | Hook                                                 | Si legge come              |
 |------------------------------------------------------+----------------------------|
 | =SessionStart=                                       | =ready=                    |
+| =SessionStart= perché ha riassunto                   | niente                     |
 | =UserPromptSubmit=                                   | =said=                     |
 | =PermissionRequest=                                  | =ask=                      |
 | =Notification= che chiede                            | =ask=, se non chiedeva già |
@@ -1042,7 +1043,7 @@ Il tasto con cui rispondi nel terminale chiude la richiesta, prima di ogni hook;
 (claim known    (→ Terminal (List Fact)))
 (claim working  State)
 (claim responds (→ Key Bool))                    ; va al programma, ed è un tasto con cui si risponde?
-(claim notifies (→ Hook Bool))                   ; è una notifica?
+(claim moves-on (→ Hook Bool))                   ; dice che è andato avanti? non una notifica, né un riassunto
 
 (claim it-works-as-soon-as-you-answer
   (Π ((terminal Terminal) (key Key))
@@ -1071,8 +1072,43 @@ Il tasto con cui rispondi nel terminale chiude la richiesta, prima di ogni hook;
 
 (claim the-next-hook-does-not-notice
   (Π ((terminal Terminal) (key Key) (hook Hook))
-    (→ (≡ (notifies hook) false)
+    (→ (≡ (moves-on hook) true)
        (≡ (reports (press terminal key) hook) (reports terminal hook)))))
+#+end_src
+
+*** =compacting-changes-nothing=
+
+Quando l'agente riassume la conversazione il turno non finisce e non comincia: chi lavora lavora ancora, chi è fermo è fermo.
+
+#+begin_src capitolato
+(claim compacting Hook)                          ; Claude Code ha riassunto, da solo o perché glielo hai chiesto
+
+(claim compacting-changes-nothing
+  (Π ((terminal Terminal))
+    (≡ (reports terminal compacting) terminal)))
+#+end_src
+
+*** =an-edit-is-told-once=
+
+Una modifica di un file è raccontata una volta sola, tutta, per quanti punti ne cambi.
+
+#+begin_src capitolato
+(claim Edit Type)                                ; una modifica di Claude Code, che può cambiare punti lontani
+(claim Line Type)
+(claim Patch Type)
+
+(claim old-lines (→ Edit (List Line)))
+(claim new-lines (→ Edit (List Line)))
+(claim told-of   (→ Edit (List Patch)))          ; i cambiamenti che si leggono in ciò che ne dice
+(claim patched   (→ (List Patch) (List Line) (List Line)))
+
+(claim an-edit-is-one-change
+  (Π ((edit Edit))
+    (≡ (length (told-of edit)) 1)))
+
+(claim an-edit-told-is-the-one-made
+  (Π ((edit Edit))
+    (≡ (patched (told-of edit) (old-lines edit)) (new-lines edit))))
 #+end_src
 
 ** La riga e l'elenco
@@ -1171,6 +1207,35 @@ Dopo =C-x p p= si apre nel progetto scelto, da qualunque posto.
 | =permission-always-is-no-wider=      | dopo un «sempre» passa solo ciò che quel sempre dice                                                 |
 | =space-is-the-boundary=              | nessun percorso fuori dal cantiere diventa un piano                                                  |
 | =tell-reaches-only-who-it-may=       | si scrive solo a chi le regole qui sopra permettono                                                  |
+
+*** =a-command-that-fails-is-said-to-fail=
+
+Un comando finito male è detto finito male, anche se non ha scritto niente: che non si è trovato niente lo dice chi cerca.
+
+#+begin_src capitolato
+(claim Printed Type)                             ; ciò che un comando ha scritto
+
+(claim said-to-fail (→ Nat Printed Bool))        ; finito così, scritto questo: il modello sente che è fallito?
+
+(claim a-command-that-fails-is-said-to-fail
+  (Π ((code Nat) (printed Printed))
+    (→ (¬ (≡ code 0))
+       (≡ (said-to-fail code printed) true))))
+#+end_src
+
+*** =what-is-found-is-as-it-is-in-the-file=
+
+Di ciò che cerca, il modello legge le righe come sono nel file: di suo c'è solo il nome del file, accorciato.
+
+#+begin_src capitolato
+(claim Written Type)                             ; una riga di un file, che può nominare la cartella
+
+(claim found (→ (List Written) (List Written)))  ; cercate tutte: come le legge il modello
+
+(claim what-is-found-is-as-it-is-in-the-file
+  (Π ((lines (List Written)))
+    (≡ (found lines) lines)))
+#+end_src
 
 ** Emacs
 

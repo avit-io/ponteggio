@@ -336,6 +336,21 @@ dappertutto. Le decisioni di prima nominano i tasti di allora.
 - *=S= nell'elenco non fa niente.* In una tabella di Emacs ordina; qui l'ordine
   è quello dei cantieri.
 
+** Un riassunto non è un inizio (2026-12-24)
+
+Quando Claude Code riassume la conversazione per far posto esegue
+=SessionStart=, con =source= uguale a =compact=. Può succedere a metà di un
+turno. Lo leggevamo come una sessione che comincia: chi lavorava risultava
+fermo, e per di più « ha finito, e non l'hai visto ». Ora non cambia niente.
+
+Perché basta: il riassunto che chiedi tu, con =/compact=, non passa da
+=UserPromptSubmit=, quindi chi era fermo è rimasto fermo. Lo dicono la
+documentazione degli hook e le segnalazioni di altri; con un agente vero non
+è provato.
+
+Scartato: chiudere anche ciò che era chiesto, come ogni altro hook. Direbbe
+che lavora chi, fermo, ha solo riassunto.
+
 * Il canale testo
 
 ** Accanto al terminale, non al suo posto (2026-12-18)
