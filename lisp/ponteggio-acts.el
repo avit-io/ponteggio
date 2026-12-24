@@ -36,7 +36,7 @@
    "^[-+@].*"
    (lambda (line)
      (propertize line 'face (pcase (aref line 0) (?+ 'diff-added) (?- 'diff-removed) (_ 'diff-hunk-header))))
-   (ponteggio-acp-patch diff) t t))
+   (mestiere-acp-patch diff) t t))
 
 (defun ponteggio-question (ask space)
   "The whole of ASK, a request of a garzone in SPACE, as one reads it to answer.
@@ -48,7 +48,7 @@ then all else that the tool is given, and that the patch does not have."
                (input (and (listp input) input))
                (diffs (seq-filter (lambda (part) (equal (alist-get 'type part) "diff"))
                                   (alist-get 'content call)))
-               (said (cons (ponteggio-tool-what input)
+               (said (cons (mestiere-tool-what input)
                            (seq-mapcat (lambda (diff) (list (alist-get 'path diff) (alist-get 'oldText diff)
                                                             (alist-get 'newText diff)))
                                        diffs)))

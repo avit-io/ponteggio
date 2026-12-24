@@ -9,7 +9,7 @@ riga è accesa, il terminale è =eat=. Non serve altro.
 * Con Nix
 
 Il flake dà un overlay che aggiunge =ponteggio= ai pacchetti di ogni
-Emacs, e Sinopia, la libreria su cui è scritto, con lui:
+Emacs, e con lui le librerie su cui è scritto:
 
 #+begin_src nix
 inputs.ponteggio.url = "github:avit-io/ponteggio";
@@ -22,8 +22,9 @@ lento: per lavorarci tutto il giorno conviene.
 
 * Senza Nix
 
-Le cartelle =lisp/= di Ponteggio e di [[https://github.com/avit-io/sinopia][Sinopia]] nel =load-path=. Serve
-Emacs 30.1 o più recente.
+Le cartelle =lisp/= di Ponteggio, [[https://github.com/avit-io/sinopia][Sinopia]], [[https://github.com/avit-io/mestiere][Mestiere]] e [[https://github.com/avit-io/spolvero][Spolvero]] nel
+=load-path=, e i pacchetti =acp= e =mcp-server-lib=. Serve Emacs 30.1 o più
+recente.
 
 * Accenderlo
 

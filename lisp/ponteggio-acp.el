@@ -1,13 +1,13 @@
 ;;; ponteggio-acp.el --- The channel of an agent that speaks ACP  -*- lexical-binding: t; -*-
 
-;; Package-Requires: ((emacs "30.1") (sinopia "0.1.0") (acp "0.18") (mcp-server-lib "0.4"))
+;; Package-Requires: ((emacs "30.1") (sinopia "0.1.0") (mestiere "0.1.0") (acp "0.18") (mcp-server-lib "0.4"))
 
 ;;; Commentary:
 ;; The agent of a session is run, not replaced: the turn, the tools and the model are its own.
 ;; It is spoken to in ACP, the Agent Client Protocol, which agents speak to the editors that
 ;; host them: Qwen Code with --acp, Claude Code through claude-agent-acp, and others.  The
-;; protocol is the `acp' library's; what an agent tells in it is read here into the events of a
-;; session, `ponteggio-told', by `ponteggio-acp-read', and from there it is values.
+;; protocol is the `acp' library's; what an agent tells in it Mestiere reads into the events of a
+;; session, `mestiere-told', with `mestiere-acp-read', and from there it is values.
 ;;
 ;; When it begins the agent is given the tools of `ponteggio-strumenti', and those of the goals.
 ;; shortcut: of what the agent asks its host only leave is read; another request is answered
@@ -21,31 +21,10 @@
 (require 'subr-x)
 (require 'acp)
 (require 'mestiere-acp)
-(require 'sinopia-sum)
 (require 'ponteggio-pontata)
 (require 'ponteggio-garzone)
 (require 'ponteggio-sessione)
 (require 'ponteggio-strumenti)
-
-;;;; Of the kit, by the names they have here
-
-(defalias 'ponteggio-acp--text #'mestiere-acp--text)
-(defalias 'ponteggio-acp--lines #'mestiere-acp--lines)
-(defalias 'ponteggio-acp--ends-p #'mestiere-acp--ends-p)
-(defalias 'ponteggio-acp--common #'mestiere-acp--common)
-(defalias 'ponteggio-acp-patch #'mestiere-acp-patch)
-(defalias 'ponteggio-acp--hunks #'mestiere-acp--hunks)
-(defalias 'ponteggio-acp--content #'mestiere-acp--content)
-(defalias 'ponteggio-acp--claude #'mestiere-acp--claude)
-(defalias 'ponteggio-acp--helper-p #'mestiere-acp--helper-p)
-(defalias 'ponteggio-acp--called #'mestiere-acp--called)
-(defalias 'ponteggio-acp--changes #'mestiere-acp--changes)
-(defalias 'ponteggio-acp--ended #'mestiere-acp--ended)
-(defalias 'ponteggio-acp--update #'mestiere-acp--update)
-(defalias 'ponteggio-acp-read #'mestiere-acp-read)
-
-
-;;;; What an agent says
 
 ;;;; The way in
 
@@ -67,7 +46,7 @@ when it ends: both can come when another has taken its place in the buffer."
   "What to do when a request of the session TOKEN started fails: a note says why."
   (lambda (error)
     (ponteggio-acp--tell
-     token (ponteggio-told-note (ponteggio-acp--text (alist-get 'message error))))))
+     token (mestiere-told-note (mestiere-acp--text (alist-get 'message error))))))
 
 (defun ponteggio-acp--listen (client token)
   "Read what CLIENT tells into events of what TOKEN started; answer what it asks.
@@ -75,12 +54,12 @@ A request that is not for leave is answered that it is not known here."
   (let ((tell (lambda (event) (ponteggio-acp--tell token event))))
     (acp-subscribe-to-notifications
      :client client
-     :on-notification (lambda (message) (seq-do tell (ponteggio-acp-read message))))
+     :on-notification (lambda (message) (seq-do tell (mestiere-acp-read message))))
     (acp-subscribe-to-requests
      :client client
      :on-request
      (lambda (message)
-       (pcase (ponteggio-acp-read message)
+       (pcase (mestiere-acp-read message)
          ('nil (acp-send-response
                 :client client
                 :response `((:request-id . ,(alist-get 'id message))
@@ -131,11 +110,11 @@ When it has begun, what the agent tells is read, and the session is ready."
                         (process-put (map-elt client :process) 'ponteggio-ready t)
                         (let ((mode (alist-get 'currentModeId (alist-get 'modes result))))
                           (when (stringp mode)
-                            (ponteggio-acp--tell token (ponteggio-told-mode mode))))
+                            (ponteggio-acp--tell token (mestiere-told-mode mode))))
                         ;; What it answered can be read when it has ended already: then it is gone.
                         (when (process-live-p (map-elt client :process))
                           (ponteggio-acp--tell
-                           token (ponteggio-told-ready
+                           token (mestiere-told-ready
                                   (or id (alist-get 'sessionId result))
                                   (append (alist-get 'availableModes (alist-get 'modes result))
                                           nil)))))))
@@ -164,7 +143,7 @@ When it has begun, what the agent tells is read, and the session is ready."
     (set-process-sentinel process (lambda (process change)
                                     (funcall theirs process change)
                                     (unless (process-live-p process)
-                                      (ponteggio-acp--tell token (ponteggio-told-end)))))))
+                                      (ponteggio-acp--tell token (mestiere-told-end)))))))
 
 ;;;; The effect
 
@@ -197,7 +176,7 @@ What it tells of a session taken up again, the old turns, is not read twice."
     (unless (get-buffer-process buffer)
       (user-error "No agent runs here: `ponteggio-garzone-again' starts it again"))
     (let* ((token ponteggio-garzone-token)
-           (done (lambda (ok) (ponteggio-acp--tell token (ponteggio-told-done ok)))))
+           (done (lambda (ok) (ponteggio-acp--tell token (mestiere-told-done ok)))))
       (acp-send-request
        :client (or (ponteggio-acp--client) (user-error "The session has not begun yet"))
        :request (acp-make-session-prompt-request
@@ -211,7 +190,7 @@ What it tells of a session taken up again, the old turns, is not read twice."
        :on-failure (lambda (error)
                      (funcall (ponteggio-acp--failed token) error)
                      (funcall done nil))))
-    (ponteggio-sessione-event buffer (ponteggio-told-said text))))
+    (ponteggio-sessione-event buffer (mestiere-told-said text))))
 
 (cl-defmethod ponteggio-canale-answer ((_channel (head session)) buffer ask yes)
   "Answer the agent of the session in BUFFER on ASK: YES, or no."
@@ -224,7 +203,7 @@ What it tells of a session taken up again, the old turns, is not read twice."
      :response (if option
                    (acp-make-session-request-permission-response :request-id id :option-id option)
                  (acp-make-session-request-permission-response :request-id id :cancelled t)))
-    (ponteggio-sessione-event buffer (ponteggio-told-answered id yes))))
+    (ponteggio-sessione-event buffer (mestiere-told-answered id yes))))
 
 (cl-defmethod ponteggio-canale-stop ((_channel (head session)) buffer)
   "Stop the turn of the agent of the session in BUFFER, and what it asks."
@@ -238,9 +217,9 @@ What it tells of a session taken up again, the old turns, is not read twice."
                 (acp-send-response
                  :client client
                  :response (acp-make-session-request-permission-response :request-id id :cancelled t))
-                (ponteggio-sessione-event buffer (ponteggio-told-answered id nil)))
+                (ponteggio-sessione-event buffer (mestiere-told-answered id nil)))
               (seq-filter (lambda (begun) (eq (car begun) 'ask)) ponteggio-buffer-pending))
-      (ponteggio-sessione-event buffer (ponteggio-told-note "you stopped the turn")))))
+      (ponteggio-sessione-event buffer (mestiere-told-note "you stopped the turn")))))
 
 (cl-defmethod ponteggio-canale-mode ((_channel (head session)) buffer id then)
   "Ask the agent of the session in BUFFER to be in its mode ID; then THEN.
@@ -261,10 +240,10 @@ If it puts itself in another, THEN is not called."
          ;; for auto on a model without it: it says so before it answers.
          (pcase (ponteggio-known 'mode buffer)
            ((pred (equal id)) (funcall then))
-           ((pred (equal before)) (ponteggio-sessione-event buffer (ponteggio-told-mode id))
+           ((pred (equal before)) (ponteggio-sessione-event buffer (mestiere-told-mode id))
             (funcall then))
            (other (ponteggio-sessione-event
-                   buffer (ponteggio-told-note (format "the agent took %s, not %s" other id)))))))
+                   buffer (mestiere-told-note (format "the agent took %s, not %s" other id)))))))
      :on-failure (ponteggio-acp--failed token))))
 
 (provide 'ponteggio-acp)

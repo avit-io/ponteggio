@@ -1,6 +1,6 @@
 ;;; ponteggio-pontata.el --- Who works in a space, and who waits for you  -*- lexical-binding: t; -*-
 
-;; Package-Requires: ((emacs "30.1") (sinopia "0.1.0"))
+;; Package-Requires: ((emacs "30.1") (sinopia "0.1.0") (mestiere "0.1.0"))
 
 ;;; Commentary:
 ;; A pontata is the band of a fresco painted from one level of the scaffold.  Here it is the
@@ -34,18 +34,6 @@
 (require 'subr-x)
 (require 'mestiere-events)
 (require 'sinopia-sum)
-
-;;;; Of the kit, by the names they have here
-
-(defalias 'ponteggio-state-idle #'mestiere-state-idle)
-(defalias 'ponteggio-state-working #'mestiere-state-working)
-(defalias 'ponteggio-state-waiting #'mestiere-state-waiting)
-(defalias 'ponteggio-state-gone #'mestiere-state-gone)
-(defconst ponteggio-state mestiere-state "The card `mestiere-state' of the kit.")
-(defalias 'ponteggio-first-line #'mestiere-first-line)
-(defalias 'ponteggio-brief #'mestiere-brief)
-(defalias 'ponteggio-tool-what #'mestiere-tool-what)
-
 
 (defgroup ponteggio nil
   "Agents in Emacs buffers, and who waits for you."
@@ -111,7 +99,7 @@ one that is gone; nothing for one that is idle, or that has no state."
 Who opens the buffer sets it, as `ponteggio-garzone-open' does.")
 
 (defvar-local ponteggio-buffer-state nil
-  "The state of who works in the buffer, a `ponteggio-state'; nil if nobody does.
+  "The state of who works in the buffer, a `mestiere-state'; nil if nobody does.
 It changes where the events of its agent are taken, and only there.")
 
 (defvar-local ponteggio-garzone-token nil
@@ -184,11 +172,11 @@ Who has to find a garzone again keeps its id: its name can change."
 
 (defvar-local ponteggio-buffer-pending nil
   "What is open for the garzone in the buffer: its turn, its requests, its helpers.
-As `ponteggio-state-after' has it.")
+As `mestiere-state-after' has it.")
 
 (defvar-local ponteggio-buffer-known nil
   "What is known of the garzone in the buffer: what you said to it, what it does...
-As `ponteggio-known-after' has it.")
+As `mestiere-known-after' has it.")
 
 (defvar-local ponteggio-buffer-finished nil
   "When the garzone here finished, and if you know: a `ponteggio-finished'.
@@ -200,7 +188,7 @@ Nil is as never.  It changes with its state, and when a window shows it.")
 
 (defun ponteggio-known (key &optional buffer)
   "What is known, by KEY, of the garzone in BUFFER, or in this one; or nil.
-The keys are those of `ponteggio-known-after'."
+The keys are those of `mestiere-known-after'."
   (alist-get key (buffer-local-value 'ponteggio-buffer-known (or buffer (current-buffer)))))
 
 (defun ponteggio-agent-lighter ()
@@ -233,7 +221,7 @@ For `ponteggio-state-functions'."
   "Say in the echo area that the agent in BUFFER waits for you, as it begins to.
 BEFORE and AFTER are its states.  For `ponteggio-state-functions'."
   (when (and (eq (car after) 'waiting) (not (eq (car before) 'waiting)))
-    (let ((asks (ponteggio-brief
+    (let ((asks (mestiere-brief
                  (ponteggio-asked-words (buffer-local-value 'ponteggio-buffer-pending buffer) after
                                         (ponteggio-folder-of buffer)))))
       (message "%s waits for you%s" (buffer-name buffer)
@@ -242,7 +230,7 @@ BEFORE and AFTER are its states.  For `ponteggio-state-functions'."
 (defvar ponteggio-state-functions (list #'ponteggio-state-redraw #'ponteggio-state-say)
   "Who listens when the state of an agent changes.
 Each is called with the buffer of the agent, the state before and the one
-after, `ponteggio-state' values; the one before is nil when the agent has just
+after, `mestiere-state' values; the one before is nil when the agent has just
 begun.  Called in that buffer.")
 
 (defvar ponteggio-known-functions nil
@@ -319,11 +307,11 @@ already, as some agents say it, is not said again."
           (t (concat tool ": " what)))))
 
 (defun ponteggio-ask-words (ask space)
-  "How one reads ASK, an event of `ponteggio-told', of a garzone in SPACE.
+  "How one reads ASK, an event of `mestiere-told', of a garzone in SPACE.
 Its request has in it what the tool is to be given, where ACP has it."
   (pcase-let ((`(ask ,_ ,tool ,request) ask))
     (ponteggio-tool-words
-     tool (ponteggio-tool-what (alist-get 'rawInput (alist-get 'toolCall request))) space)))
+     tool (mestiere-tool-what (alist-get 'rawInput (alist-get 'toolCall request))) space)))
 
 (defun ponteggio-asked-words (pending state space)
   "What a garzone in SPACE asks, in words: the first request of PENDING.
@@ -356,8 +344,8 @@ nil for a buffer that is no agent: a file is Emacs's, and has none."
   "What a command may know of the garzoni and of the windows, as a value.
 ALL are those who work, each (WHAT NAME STATE OPEN KNOWN FINISHED), in the one
 order there is: by space and then by name.  WHAT is who it is, a `ponteggio-what';
-OPEN is what is open, as `ponteggio-state-after' has it, and KNOWN is as
-`ponteggio-known-after' has it; FINISHED is a `ponteggio-finished', or nil.  A
+OPEN is what is open, as `mestiere-state-after' has it, and KNOWN is as
+`mestiere-known-after' has it; FINISHED is a `ponteggio-finished', or nil.  A
 terminal is there too, with no state.
 SELECTED is the id of the one one is on, or nil.  `ponteggio-snapshot' makes it."
   (all nil :read-only t)
@@ -466,22 +454,22 @@ What it asks, if it waits.  Otherwise its helpers at work, how far its goals
 are, and then what it does, if it works, or what it has answered, if not."
   (pcase-let ((`(,what ,_ ,state ,open ,known . ,_) garzone))
     (if (eq (car state) 'waiting)
-        (ponteggio-brief (ponteggio-asked-words open state (ponteggio-folder what)))
+        (mestiere-brief (ponteggio-asked-words open state (ponteggio-folder what)))
       (let ((helpers (seq-count (lambda (one) (eq (car one) 'helper)) open))
             (goals (alist-get 'goals known)))
-        (ponteggio-brief
+        (mestiere-brief
          (string-join
           (seq-remove
            #'string-empty-p
            (list (pcase helpers (0 "") (1 "1 aiutante") (_ (format "%d aiutanti" helpers)))
                  (if goals (format "obiettivi %d/%d" (seq-count #'cdr goals) (length goals)) "")
                  (cond ((not (eq (car state) 'working))
-                        (ponteggio-first-line (or (alist-get 'reply known) "")))
+                        (mestiere-first-line (or (alist-get 'reply known) "")))
                        ((alist-get 'did known)
-                        (ponteggio-first-line (ponteggio-snapshot--did garzone)))
+                        (mestiere-first-line (ponteggio-snapshot--did garzone)))
                        ;; It has only just begun: what one said is what it does.
                        ((alist-get 'said known)
-                        (concat "> " (ponteggio-first-line (alist-get 'said known))))
+                        (concat "> " (mestiere-first-line (alist-get 'said known))))
                        (t ""))))
           " · "))))))
 
@@ -530,7 +518,7 @@ state in words, and what counts most now.  A row is a line, whatever is asked;
 DETAIL has more."
   (pcase-let ((`(,(and what `(garzone ,id ,agent ,_ ,channel ,worktree)) ,name ,state . ,_) garzone))
     (list id
-          (vector (ponteggio-brief (ponteggio-snapshot--name what name))
+          (vector (mestiere-brief (ponteggio-snapshot--name what name))
                   (symbol-name agent)
                   (pcase-exhaustive channel
                     (`(terminal) "terminale")
@@ -555,9 +543,9 @@ there have something for you; ROWS are its garzoni, each as
              (list space
                    (string-join
                     (seq-remove #'string-empty-p
-                                (list (propertize (ponteggio-brief (ponteggio-space-name space))
+                                (list (propertize (mestiere-brief (ponteggio-space-name space))
                                                   'face 'bold)
-                                      (propertize (ponteggio-brief (abbreviate-file-name space))
+                                      (propertize (mestiere-brief (abbreviate-file-name space))
                                                   'face 'shadow)
                                       (ponteggio-snapshot--count garzoni)))
                     "  ")

@@ -23,8 +23,8 @@
   "Begin in BUFFER: ready at once, with the conversation it had, or a new one."
   (with-current-buffer buffer
     (ponteggio-state-begin buffer)
-    (ponteggio-sessione-event buffer (ponteggio-told-ready (or (ponteggio-conversation (current-buffer)) "s-1")
-                                                           nil))))
+    (ponteggio-sessione-event buffer (mestiere-told-ready (or (ponteggio-conversation (current-buffer)) "s-1")
+                                                          nil))))
 
 (defvar ponteggio-garzone-test--heard nil
   "What was said and answered to the garzoni in text, the last first: (ID WHAT ...).")
@@ -32,12 +32,12 @@
 (cl-defmethod ponteggio-canale-say ((_channel (head quiet)) buffer text)
   "Hear TEXT, for BUFFER: a turn begins."
   (push (list (ponteggio-garzone-id buffer) 'say text) ponteggio-garzone-test--heard)
-  (ponteggio-sessione-event buffer (ponteggio-told-said text)))
+  (ponteggio-sessione-event buffer (mestiere-told-said text)))
 
 (cl-defmethod ponteggio-canale-answer ((_channel (head quiet)) buffer ask yes)
   "Hear YES, or no, on ASK, for BUFFER."
   (push (list (ponteggio-garzone-id buffer) 'answer ask yes) ponteggio-garzone-test--heard)
-  (ponteggio-sessione-event buffer (ponteggio-told-answered (nth 1 ask) yes)))
+  (ponteggio-sessione-event buffer (mestiere-told-answered (nth 1 ask) yes)))
 
 (defun ponteggio-garzone-test--in-a-yard (thunk)
   "Call THUNK where garzoni can be opened and no agent runs, and close them all."
@@ -218,7 +218,7 @@ The laws above have a source made here; this is that of ACP, with its library ke
            (let ((before (funcall see)))
              (funcall call :on-notification piece)
              (should-not (equal (funcall see) before)))
-           (ponteggio-sessione-event buffer (ponteggio-told-end))
+           (ponteggio-sessione-event buffer (mestiere-told-end))
            (ponteggio-garzone-again)
            ;; Started again, nothing of before is.
            (let ((before (funcall see)))
@@ -246,7 +246,7 @@ The laws above have a source made here; this is that of ACP, with its library ke
             (funcall answer nil)
             (unless lives
               (delete-process process)
-              (ponteggio-sessione-event buffer (ponteggio-told-end)))
+              (ponteggio-sessione-event buffer (mestiere-told-end)))
             (funcall answer '((sessionId . "s-2"))))
           (should (equal (buffer-local-value 'ponteggio-buffer-state buffer) state))
           (when lives (delete-process process))))

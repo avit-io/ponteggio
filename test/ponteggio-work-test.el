@@ -426,7 +426,7 @@ and + takes it, without asking."
      (let* ((id (car (ponteggio-garzone-test--step nil '(open 0 testo "/w/api/"))))
             (buffer (ponteggio-garzone-test--get id)))
        (ponteggio-sessione-event
-        buffer (ponteggio-told-ask
+        buffer (mestiere-told-ask
                 7 "Write" '((toolCall (rawInput (file_path . "/w/api/a.el") (content . "one\ntwo")
                                                 (mode . 420))))))
        (ponteggio-snapshot-test--on id)
@@ -449,7 +449,7 @@ and + takes it, without asking."
                                                          (new_string . "two\n") (replace_all . t))
                                                (content . [,diff]))))
                      "/w/api/"))
-                   (concat "Edit: a.el\n\n" (ponteggio-acp-patch diff) "\nreplace_all: true\n"))))
+                   (concat "Edit: a.el\n\n" (mestiere-acp-patch diff) "\nreplace_all: true\n"))))
   (should (string-prefix-p "Write\n\nIt says no more" (ponteggio-question '(ask 7 "Write" nil) "/w/"))))
 
 (provide 'ponteggio-work-test)

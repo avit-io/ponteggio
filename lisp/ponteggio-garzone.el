@@ -1,6 +1,6 @@
 ;;; ponteggio-garzone.el --- An agent in a terminal: its events, its state  -*- lexical-binding: t; -*-
 
-;; Package-Requires: ((emacs "30.1") (sinopia "0.1.0"))
+;; Package-Requires: ((emacs "30.1") (sinopia "0.1.0") (mestiere "0.1.0"))
 
 ;;; Commentary:
 ;; A garzone is the boy of the workshop: here an agent that writes code, Claude Code, in a
@@ -14,9 +14,9 @@
 ;; in its files and only the agents started here tell.  The command is one line, the same for
 ;; every event: it hands the event to this Emacs with emacsclient.
 ;;
-;; From there it is values.  The JSON is a string that means something: `ponteggio-event-codec'
-;; reads it into an event, a sum, and `ponteggio-event-told' says it in the language of every
-;; garzone.  From there on nothing is of the terminal: the state is in `ponteggio-events'.
+;; From there it is values.  The JSON is a string that means something, and Mestiere reads it:
+;; `mestiere-hook-codec' into an event, a sum, and `mestiere-hook-told' says it in the language of
+;; every garzone.  From there on nothing is of the terminal: the state is in `ponteggio-events'.
 ;;
 ;; Emacs has to be a server, for emacsclient to reach it: `server-start', or emacs --daemon.
 ;; Claude Code tells when it asks leave, not when leave is given: the key one gives it with is
@@ -39,30 +39,10 @@
 (require 'subr-x)
 (require 'server)
 (require 'mestiere-hooks)
-(require 'sinopia-law)
 (require 'sinopia-sum)
 (require 'sinopia-codec)
 (require 'ponteggio-pontata)
 (require 'ponteggio-events)
-
-;;;; Of the kit, by the names they have here
-
-(defalias 'ponteggio-event-start #'mestiere-hook-start)
-(defalias 'ponteggio-event-compact #'mestiere-hook-compact)
-(defalias 'ponteggio-event-prompt #'mestiere-hook-prompt)
-(defalias 'ponteggio-event-tool #'mestiere-hook-tool)
-(defalias 'ponteggio-event-permission #'mestiere-hook-permission)
-(defalias 'ponteggio-event-notice #'mestiere-hook-notice)
-(defalias 'ponteggio-event-stop #'mestiere-hook-stop)
-(defalias 'ponteggio-event-end #'mestiere-hook-end)
-(defconst ponteggio-event mestiere-hook "The card `mestiere-hook' of the kit.")
-(defconst ponteggio-garzone-hooks mestiere-hook-names "`mestiere-hook-names', of the kit.")
-(defconst ponteggio-garzone-asking mestiere-hook-asking "`mestiere-hook-asking', of the kit.")
-(defalias 'ponteggio-event--parse #'mestiere-hook--parse)
-(defalias 'ponteggio-event--render #'mestiere-hook--render)
-(defconst ponteggio-event-codec mestiere-hook-codec "`mestiere-hook-codec', of the kit.")
-(defalias 'ponteggio-event-told #'mestiere-hook-told)
-
 
 (declare-function term-mode "term")
 (declare-function term-exec "term")
@@ -93,11 +73,11 @@ window, where the buffer is shown if it is."
   :type 'function
   :group 'ponteggio)
 
-;;;; Events
-
-;;;; From a hook to what is told
-
 ;;;; The way in
+
+(defconst ponteggio-event-codec mestiere-hook-codec
+  "What reads the hooks of an agent that has those of Claude Code.
+It is `mestiere-hook-codec': by this name one writes it in `ponteggio-agents'.")
 
 (defun ponteggio-garzone--read (codec payload)
   "The event that CODEC reads in PAYLOAD, what an agent hands, in base64: a result."
@@ -119,7 +99,7 @@ run that is past, changes nothing.  The answer is nil: a hook has nothing to
 hear."
   (when-let* ((buffer (ponteggio-garzone-of-token token)))
     (pcase (ponteggio-garzone--told buffer payload)
-      (`(ok ,event) (ponteggio-state-tell buffer (ponteggio-event-told event)))))
+      (`(ok ,event) (ponteggio-state-tell buffer (mestiere-hook-told event)))))
   nil)
 
 ;;;; Your answer, in its terminal
@@ -148,7 +128,7 @@ there is another request after that one, its next hook says so."
   (when (and (memq this-command ponteggio-garzone-typing)
              (memq last-command-event ponteggio-garzone-answers)
              (assq 'ask ponteggio-buffer-pending))
-    (ponteggio-state-tell (current-buffer) (list (ponteggio-told-answered 'hook t)))))
+    (ponteggio-state-tell (current-buffer) (list (mestiere-told-answered 'hook t)))))
 
 ;; It stays when the mode of the buffer changes, as what the buffer is does.
 (put 'ponteggio-garzone-hear-answer 'permanent-local-hook t)
@@ -189,7 +169,7 @@ COMMAND is the program and its arguments, a list of strings.  LAUNCH takes
 COMMAND and gives (ARGUMENTS . ENVIRONMENT): what to run, and what to add to
 the environment, so that the agent hands its events to
 `ponteggio-garzone-hook-command'.  CODEC reads what it hands into a
-`ponteggio-event', or is nil if it hands nothing.  Those are of the agent in
+`mestiere-hook', or is nil if it hands nothing.  Those are of the agent in
 its terminal.  SESSION is of the
 agent without it, a `ponteggio-session', or nil if it has none."
   (list 'agent command launch codec session))
@@ -197,7 +177,7 @@ agent without it, a `ponteggio-session', or nil if it has none."
 (defun ponteggio-session (command tells)
   "How an agent is without its terminal: COMMAND, which speaks ACP.
 COMMAND is the program and its arguments, a list of strings.  TELLS is what it
-can tell, the tags of `ponteggio-told' it gives: what a view of the session can
+can tell, the tags of `mestiere-told' it gives: what a view of the session can
 count on."
   (list 'session command tells))
 
@@ -206,7 +186,7 @@ count on."
 Nothing is written in its files."
   (list (append command
                 (list "--settings"
-                      (ponteggio-garzone-settings (seq-map #'car ponteggio-garzone-hooks))))))
+                      (ponteggio-garzone-settings (seq-map #'car mestiere-hook-names))))))
 
 (defun ponteggio-agent-qwen-launch (command)
   "How Qwen Code is started so that it tells: the hooks, as its system defaults.
@@ -217,7 +197,7 @@ Emacs; nothing is written in the files of Qwen Code."
   ;; merge them into the file when someone has them.
   (let ((file (expand-file-name (locate-user-emacs-file "ponteggio-qwen.json"))))
     (write-region (ponteggio-garzone-settings
-                   (remove "Interrupt" (seq-map #'car ponteggio-garzone-hooks)))
+                   (remove "Interrupt" (seq-map #'car mestiere-hook-names)))
                   nil file nil 'silent)
     (list command (concat "QWEN_CODE_SYSTEM_DEFAULTS_PATH=" file))))
 
@@ -227,7 +207,7 @@ Emacs; nothing is written in the files of Qwen Code."
 
 (defcustom ponteggio-agents
   (list (cons 'claude (ponteggio-agent '("claude") #'ponteggio-agent-claude-launch
-                                       ponteggio-event-codec
+                                       mestiere-hook-codec
                                        ;; Claude Code speaks ACP through its adapter; it has no
                                        ;; plan to tell, and it tells its helpers.
                                        (ponteggio-session
@@ -235,7 +215,7 @@ Emacs; nothing is written in the files of Qwen Code."
                                         '(ready mode said reply use result note ask answered done end
                                                 change helper aside helped goal reached))))
         (cons 'qwen (ponteggio-agent '("qwen") #'ponteggio-agent-qwen-launch
-                                     ponteggio-event-codec
+                                     mestiere-hook-codec
                                      ;; Its helpers it does not say whose they are.
                                      (ponteggio-session
                                       '("qwen" "--acp")
@@ -365,7 +345,7 @@ An agent tells that its session ends; one that is killed, or fails, does not."
          (theirs (and process (process-sentinel process)))
          (ended (lambda ()
                   (when (buffer-live-p buffer)
-                    (ponteggio-state-tell buffer (list (ponteggio-told-end)))))))
+                    (ponteggio-state-tell buffer (list (mestiere-told-end)))))))
     (if (not process)
         (funcall ended)
       (set-process-sentinel process (lambda (process change)
