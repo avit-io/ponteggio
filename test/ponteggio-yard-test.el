@@ -216,7 +216,106 @@ asked for, the last first: each (ID . WHAT)."
 (defun yard-asking-p (terminal) (yard--tag-p (nth 1 terminal) 'ask))
 (defun yard-known (terminal) (nth 2 terminal))
 (defun yard-responds-p (key) (nth 2 key))
-(defun yard-notifies-p (hook) (eq (car hook) 'notice))
+(defun yard-moves-on-p (hook) (not (memq (car hook) '(notice compact))))
+
+(defconst yard-compacting
+  (cadr (sinopia-codec-read ponteggio-event-codec
+                            "{\"hook_event_name\":\"SessionStart\",\"source\":\"compact\"}")))
+
+;;;; Una modifica, come la manda Claude Code
+
+;; An edit is its places, each (GAP DROPPED ADDED): so many lines that stay, then so many that go
+;; and so many that come in their place.  Between two places there are too many lines for one hunk.
+
+(defun yard--edit-places (edit)
+  "The places of EDIT with their lines: (KEPT DROPPED ADDED) each, and the lines after the last."
+  (let ((lines (lambda (what place count)
+                 (seq-map (lambda (n) (format "%s %d.%d" what place n)) (number-sequence 1 count)))))
+    (append (seq-map-indexed (pcase-lambda (`(,gap ,dropped ,added) place)
+                               (list (funcall lines "stays" place gap) (funcall lines "goes" place dropped)
+                                     (funcall lines "comes" place added)))
+                             edit)
+            (list (list (funcall lines "stays" (length edit) 3) nil nil)))))
+
+(defun yard-old-lines (edit)
+  (seq-mapcat (pcase-lambda (`(,kept ,dropped ,_)) (append kept dropped)) (yard--edit-places edit)))
+(defun yard-new-lines (edit)
+  (seq-mapcat (pcase-lambda (`(,kept ,_ ,added)) (append kept added)) (yard--edit-places edit)))
+
+(defun yard--hunks (edit)
+  "The hunks of EDIT, as the structuredPatch of Claude Code: three lines around each place."
+  (named-let next ((places (yard--edit-places edit)) (old 0) (new 0) (hunks nil))
+    (pcase places
+      (`((,kept ,dropped ,added) . ,(and rest `((,after . ,_) . ,_)))
+       (let ((from (- (length kept) 3)))
+         (next rest (+ old (length kept) (length dropped)) (+ new (length kept) (length added))
+               (append hunks
+                       (list `((oldStart . ,(+ old from 1)) (oldLines . ,(+ 6 (length dropped)))
+                               (newStart . ,(+ new from 1)) (newLines . ,(+ 6 (length added)))
+                               (lines . ,(vconcat (seq-map (lambda (line) (concat " " line)) (seq-drop kept from))
+                                                  (seq-map (lambda (line) (concat "-" line)) dropped)
+                                                  (seq-map (lambda (line) (concat "+" line)) added)
+                                                  (seq-map (lambda (line) (concat " " line)) (seq-take after 3))))))))))
+      (_ hunks))))
+
+(defun yard-told-of (edit)
+  "The patches read in what claude-agent-acp sends of EDIT: a diff a hunk, and all the hunks beside."
+  (let* ((hunks (yard--hunks edit))
+         (side (lambda (hunk mark)
+                 (mapconcat (lambda (line) (substring line 1))
+                            (seq-remove (lambda (line) (eq (aref line 0) mark)) (alist-get 'lines hunk))
+                            "\n")))
+         (update `((sessionUpdate . "tool_call_update") (toolCallId . "t")
+                   (_meta (claudeCode (toolName . "Edit")
+                                      (toolResponse (filePath . "f") (structuredPatch . ,(vconcat hunks)))))
+                   (content . ,(vconcat (seq-map (lambda (hunk)
+                                                   `((type . "diff") (path . "f")
+                                                     (oldText . ,(funcall side hunk ?+))
+                                                     (newText . ,(funcall side hunk ?-))))
+                                                 hunks))))))
+    (seq-map (pcase-lambda (`(change ,_ ,patch)) patch)
+             (ponteggio-acp-read `((method . "session/update") (params (update . ,update)))))))
+
+(defun yard-patched (patches lines)
+  "LINES after PATCHES, each hunk where it says, or an error if the lines there are not those."
+  (pcase-let ((`(,at ,made)
+               (seq-reduce
+                (pcase-lambda (`(,at ,made) line)
+                  (let ((text (substring line 1)))
+                    (cond ((string-match "\\`@@ -\\([0-9]+\\)" line)
+                           (let ((to (1- (string-to-number (match-string 1 line)))))
+                             (list to (append made (seq-subseq lines at to)))))
+                          ((eq (aref line 0) ?+) (list at (append made (list text))))
+                          ((not (equal text (nth at lines))) (error "Not the line there: %s" text))
+                          ((eq (aref line 0) ?-) (list (1+ at) made))
+                          (t (list (1+ at) (append made (list text)))))))
+                (seq-mapcat (lambda (patch) (seq-drop (split-string patch "\n" t) 2)) patches)
+                (list 0 nil))))
+    (append made (seq-drop lines at))))
+
+;;;; Ciò che il modello sente di un comando
+
+(defun yard--model-hears (planned result)
+  "What the model hears when the one command of PLANNED ends with RESULT."
+  (pcase-let ((`(ok ((,_ ,_ ,then))) planned))
+    (mapconcat (pcase-lambda (`(out ,text)) text) (funcall then result) "")))
+
+(defun yard-said-to-fail-p (code printed)
+  (string-prefix-p (format "It failed (%d)" code)
+                   (yard--model-hears (ponteggio-harness-run-command '((command "test" "-f" "x")) "/")
+                                      (sinopia-err (list 'exit code printed "")))))
+
+(defun yard-found (lines)
+  "LINES, all found by ripgrep in one file of a folder, as the model reads them."
+  (let ((folder (file-name-as-directory (file-truename temporary-file-directory))))
+    (seq-map (lambda (line) (string-trim-left line "a\\.sh:[0-9]+:"))
+             (split-string
+              (yard--model-hears
+               (ponteggio-harness-search '((pattern . ".")) folder)
+               (sinopia-ok (apply #'concat (seq-map-indexed
+                                            (lambda (line place) (format "%sa.sh:%d:%s\n" folder (1+ place) line))
+                                            lines))))
+              "\n" t))))
 
 ;;;; Il progetto scelto
 
@@ -352,6 +451,19 @@ It goes on, or it has ended and a helper is not back."
      (next-line ?\r nil) (undefined ?1 nil) (nil ?\r nil))))
 
 (defalias 'yard-gen-hook #'ponteggio-test--gen-event)
+(defun yard-gen-edit ()
+  "A generator of edits that change something, in one place or in more."
+  (sinopia-gen-map (lambda (places) (or places '((7 1 1))))
+                   (sinopia-gen-list
+                    (sinopia-gen-tuple (list (sinopia-gen-element '(7 8 12))
+                                             (sinopia-gen-element '(1 2)) (sinopia-gen-element '(0 1 2)))))))
+(defun yard-gen-printed () (sinopia-gen-element '("" "" "no such file\n")))
+(defun yard-gen-code () (sinopia-gen-element '(0 1 1 2 127)))
+(defun yard-gen-lines ()
+  "A generator of lines of a file, and some name the folder the file is in."
+  (let ((folder (file-name-as-directory (file-truename temporary-file-directory))))
+    (sinopia-gen-list
+     (sinopia-gen-element (list "make" (concat "cd " folder "build") (concat folder "run") "x = 1")))))
 (defun yard-gen-place () (sinopia-gen-element '(row title worktree file)))
 (defun yard-gen-folder () (sinopia-gen-element '("dagger/" "api/")))
 (defun yard-gen-opening ()

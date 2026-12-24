@@ -100,10 +100,20 @@ it is not looked at."
   "What the model is told of RESULT, of a command: what it printed, or why not."
   (pcase result
     (`(ok ,output) (ponteggio-harness-cut output))
-    (`(err (exit 1 "" "")) "Nothing found.")
     (`(err (exit ,code ,output ,error))
      (ponteggio-harness-cut (format "It failed (%d).\n%s%s" code output error)))
     (`(err ,reason) (format "It could not be done: %S" reason))))
+
+(defun ponteggio-harness--found (result folder)
+  "What the model is told of RESULT, of a search of ripgrep in FOLDER.
+That it ends with 1 and prints nothing is its way to say that nothing is there.
+The names of the files are relative to FOLDER: each is at the beginning of its
+line, and what is after it is of the file, and is left as it is."
+  (pcase result
+    (`(err (exit 1 "" "")) "Nothing found.")
+    (_ (replace-regexp-in-string
+        (concat "^" (regexp-quote (file-name-as-directory (file-truename folder))))
+        "" (ponteggio-harness--told result) t t))))
 
 (defun ponteggio-harness--within (arguments folder then)
   "The plan THEN gives of the path in ARGUMENTS, if it is inside FOLDER.
@@ -134,9 +144,7 @@ As git sees them, without what it ignores: rg --files."
      (list (sinopia-effect-ask (list "rg" "--files" "--sort" "path" file)
                                (lambda (result)
                                  (list (sinopia-effect-out
-                                        (string-replace (file-name-as-directory
-                                                         (file-truename folder))
-                                                        "" (ponteggio-harness--told result))))))))))
+                                        (ponteggio-harness--found result folder)))))))))
 
 (defun ponteggio-harness-search (arguments folder)
   "The plan of the tool search: the lines that match the pattern of ARGUMENTS.
@@ -150,9 +158,7 @@ Under the path they name, or the whole folder: rg -n."
          (list (sinopia-effect-ask (list "rg" "-n" "--sort" "path" "--" pattern file)
                                    (lambda (result)
                                      (list (sinopia-effect-out
-                                            (string-replace (file-name-as-directory
-                                                             (file-truename folder))
-                                                            "" (ponteggio-harness--told result))))))))))))
+                                            (ponteggio-harness--found result folder)))))))))))
 
 (defun ponteggio-harness--schema (properties required)
   "The schema of arguments with PROPERTIES, (NAME . DESCRIPTION), REQUIRED names."

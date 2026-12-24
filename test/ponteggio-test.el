@@ -385,6 +385,7 @@ Once for each change, with the state before and after, in the buffer of the agen
 It is written here again, and not taken from the code, to be compared with it."
   (pcase-exhaustive hook
     ('(start) '(idle))
+    ('(compact) state)
     (`(prompt ,_) '(working))
     ((guard (equal state '(gone))) state)
     (`(tool . ,_) '(working))

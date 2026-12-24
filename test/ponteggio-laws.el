@@ -401,14 +401,43 @@ non cambiano niente."
 non cambiano niente."
     (list (yard-gen-terminal) (yard-gen-key) (yard-gen-hook))
     (lambda (terminal key hook)
-      (if (not (yard-notifies-p hook))
+      (if (yard-moves-on-p hook)
           (equal (yard-reports (yard-press terminal key) hook) (yard-reports terminal hook))
         'beside)))
+   (sinopia-law
+    'compacting-changes-nothing
+    "Quando l'agente riassume la conversazione il turno non finisce e non comincia: chi lavora
+lavora ancora, chi è fermo è fermo."
+    (list (yard-gen-terminal))
+    (lambda (terminal) (equal (yard-reports terminal yard-compacting) terminal)))
+   (sinopia-law
+    'an-edit-is-told-once/an-edit-is-one-change
+    "Una modifica di un file è raccontata una volta sola, tutta, per quanti punti ne cambi."
+    (list (yard-gen-edit))
+    (lambda (edit) (equal (length (yard-told-of edit)) 1)))
+   (sinopia-law
+    'an-edit-is-told-once/an-edit-told-is-the-one-made
+    "Una modifica di un file è raccontata una volta sola, tutta, per quanti punti ne cambi."
+    (list (yard-gen-edit))
+    (lambda (edit)
+      (equal (yard-patched (yard-told-of edit) (yard-old-lines edit)) (yard-new-lines edit))))
    (sinopia-law
     'opening-is-in-the-project-you-chose
     "Dopo C-x p p si apre nel progetto scelto, da qualunque posto."
     (list (yard-gen-place) (yard-gen-folder) (yard-gen-opening))
-    (lambda (place project opening) (equal (yard-opens-in place project opening) project)))))
+    (lambda (place project opening) (equal (yard-opens-in place project opening) project)))
+   (sinopia-law
+    'a-command-that-fails-is-said-to-fail
+    "Un comando finito male è detto finito male, anche se non ha scritto niente: che non si è
+trovato niente lo dice chi cerca."
+    (list (yard-gen-code) (yard-gen-printed))
+    (lambda (code printed) (if (not (equal code 0)) (yard-said-to-fail-p code printed) 'beside)))
+   (sinopia-law
+    'what-is-found-is-as-it-is-in-the-file
+    "Di ciò che cerca, il modello legge le righe come sono nel file: di suo c'è solo il nome del
+file, accorciato."
+    (list (yard-gen-lines))
+    (lambda (lines) (equal (yard-found lines) lines)))))
 
 (defun ponteggio-laws-ert (law)
   "Make LAW a test: it holds, and it speaks of one case in 20 at least.
