@@ -171,7 +171,7 @@ Una lingua sola, qualunque sia l'agente e qualunque sia la fonte.
 | =(aside id event)=      | è successo all'aiutante            |
 | =(helped id ok text)=   | l'aiutante è tornato               |
 | =(goal text)=           | gli hai dato un obiettivo          |
-| =(reached text)=        | dice che è raggiunto               |
+| =(reached number text)= | dice che è raggiunto               |
 | =(note text)=           | Ponteggio ha qualcosa da dire      |
 
 Non ogni agente li dice tutti: la sua fonte dice quali.
@@ -780,6 +780,20 @@ Non è fermo finché un aiutante non è tornato.
        (¬ (≡ (state events) idle)))))
 #+end_src
 
+*** =the-last-helper-back-leaves-it-idle=
+
+Se il turno era già finito, quando torna l'ultimo aiutante è fermo.
+
+#+begin_src capitolato
+(claim back Event)                               ; un aiutante torna
+
+(claim the-last-helper-back-leaves-it-idle
+  (Π ((events (List Event)))
+    (→ (¬ (≡ (state events) gone))
+       (≡ (open (++ events (list back))) nil)
+       (≡ (state (++ events (list back))) idle))))
+#+end_src
+
 *** =ponteggio-sessione-is-in-a-turn-from-what-you-say-to-its-end=
 
 Un turno va da ciò che dici alla sua fine.
@@ -1111,6 +1125,21 @@ Una modifica di un file è raccontata una volta sola, tutta, per quanti punti ne
     (≡ (patched (told-of edit) (old-lines edit)) (new-lines edit))))
 #+end_src
 
+*** =the-patch-is-right-to-the-last-character=
+
+Applicata al vecchio, la patch dà il nuovo fino all'ultimo carattere, anche se cambia solo l'a capo in fondo.
+
+#+begin_src capitolato
+(claim empty   Text)
+(claim patch   (→ Text Text Patch))
+(claim applied (→ Patch Text Text))
+
+(claim the-patch-is-right-to-the-last-character
+  (Π ((before Text) (after Text))
+    (→ (¬ (≡ before empty))
+       (≡ (applied (patch before after) before) after))))
+#+end_src
+
 ** La riga e l'elenco
 
 | Legge                           | Che cosa dice                                                                                                        |
@@ -1187,6 +1216,72 @@ Dopo =C-x p p= si apre nel progetto scelto, da qualunque posto.
 | =ponteggio-sessione-brief-is-a-line=       | il riassunto di un testo è una riga                                                    |
 | =said-is-where-n-stops=                    | =n= si ferma a ogni cosa che hai detto, in ordine, e a nient'altro; =p= torna indietro |
 | =ponteggio-sessione-goals-are-yours=       | sono quanti ne dai, e mai più raggiunti di quanti l'agente ne dice                     |
+
+*** =a-helper-that-writes-breaks-no-reply=
+
+Una risposta si legge di seguito anche se intanto un aiutante scrive la sua, che non si mostra.
+
+#+begin_src capitolato
+(claim read  (→ (List Event) Text))              ; ciò che si legge nel buffer
+(claim aside Event)                              ; un aiutante scrive un pezzo della sua risposta
+
+(claim a-helper-that-writes-breaks-no-reply
+  (Π ((events (List Event)) (later (List Event)))
+    (≡ (read (++ events (:: aside later))) (read (++ events later)))))
+#+end_src
+
+*** =the-goals-are-read-as-you-wrote-them=
+
+In cima al buffer gli obiettivi si leggono come li hai scritti.
+
+#+begin_src capitolato
+(claim on-top (→ (List Text) (List Text)))       ; dati questi obiettivi, quelli che si leggono in cima
+
+(claim the-goals-are-read-as-you-wrote-them
+  (Π ((texts (List Text)))
+    (≡ (on-top texts) texts)))
+#+end_src
+
+*** =the-goal-reached-is-the-one-said=
+
+Raggiunto è l'obiettivo di cui l'agente dice il numero, e nessun altro, anche se due sono uguali.
+
+#+begin_src capitolato
+(claim reached (→ (List Text) Nat (List Bool)))  ; dati questi obiettivi, e detto quel numero: quali sono raggiunti
+(claim only    (→ (List Text) Nat (List Bool)))  ; solo quello, se c'è
+
+(claim the-goal-reached-is-the-one-said
+  (Π ((texts (List Text)) (number Nat))
+    (≡ (reached texts number) (only texts number))))
+#+end_src
+
+*** =what-you-write-is-for-who-you-write-to=
+
+Ciò che scrivi e non dici è per quel garzone: lo ritrovi anche se cambia nome, e chi prende il suo nome non lo trova.
+
+#+begin_src capitolato
+(claim Way Type)                                 ; come lascia il suo nome: si chiude, o lo cambia
+
+(claim written Text)                             ; ciò che scrivi al primo, e non dici
+(claim found-for-the-other (→ Way Text))         ; un altro prende il nome del primo, e scrivi a lui: che cosa trovi
+(claim found-again         (→ Way Text))         ; e che cosa trovi se torni a scrivere al primo
+(claim is-there            (→ Way Bool))         ; il primo c'è ancora?
+(claim called              (→ Way Name))         ; come si chiama ora il primo
+(claim addressed           (→ Way Name))         ; per chi dice di essere ciò che trovi, se torni a scrivere a lui
+
+(claim another-finds-nothing
+  (Π ((way Way)) (≡ (found-for-the-other way) empty)))
+
+(claim it-is-still-there
+  (Π ((way Way))
+    (→ (≡ (is-there way) true)
+       (≡ (found-again way) written))))
+
+(claim it-says-who-it-is-for
+  (Π ((way Way))
+    (→ (≡ (is-there way) true)
+       (≡ (addressed way) (called way)))))
+#+end_src
 
 ** Il worktree
 
@@ -1303,6 +1398,9 @@ chiude o cambia nome; senza elenco Ponteggio non ascolta i buffer.
 - *Il ciclo* non mostra la risposta a pezzi, non ha aiutanti né immagini, e
   non compatta la conversazione: a contesto pieno lo dice.
 - *Il capocantiere non sa quando i suoi garzoni hanno finito*: lo vedi tu.
+- *Di un turno che un agente in testo comincia da sé non si sa la fine*: ACP
+  la dice solo di ciò che gli hai chiesto tu. Se quando torna un aiutante si
+  rimette a lavorare, resta =*= finché non gli parli.
 - *Una shell che esce non lo racconta*: un terminale non ha stato.
 - *Il terminale di serie è =term=*, che c'è sempre e disegna piano. =eat= è
   provato con Claude Code; =vterm= solo con una controfigura.

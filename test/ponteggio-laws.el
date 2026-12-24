@@ -139,6 +139,15 @@
     (lambda (events)
       (if (yard-helped-p (yard-open events)) (not (equal (yard-state events) yard-idle)) 'beside)))
    (sinopia-law
+    'the-last-helper-back-leaves-it-idle
+    "Se il turno era già finito, quando torna l'ultimo aiutante è fermo."
+    (list (yard-gen-events))
+    (lambda (events)
+      (if (and (not (equal (yard-state events) yard-gone))
+               (null (yard-open (append events (list yard-back)))))
+          (equal (yard-state (append events (list yard-back))) yard-idle)
+        'beside)))
+   (sinopia-law
     'ponteggio-sessione-is-in-a-turn-from-what-you-say-to-its-end/at-first-there-is-none
     "Un turno va da ciò che dici alla sua fine."
     (list)
@@ -422,10 +431,57 @@ lavora ancora, chi è fermo è fermo."
     (lambda (edit)
       (equal (yard-patched (yard-told-of edit) (yard-old-lines edit)) (yard-new-lines edit))))
    (sinopia-law
+    'the-patch-is-right-to-the-last-character
+    "Applicata al vecchio, la patch dà il nuovo fino all'ultimo carattere, anche se cambia solo
+l'a capo in fondo."
+    (list (yard-gen-text) (yard-gen-text))
+    (lambda (before after)
+      (if (not (equal before yard-empty))
+          (equal (yard-applied (yard-patch before after) before) after)
+        'beside)))
+   (sinopia-law
     'opening-is-in-the-project-you-chose
     "Dopo C-x p p si apre nel progetto scelto, da qualunque posto."
     (list (yard-gen-place) (yard-gen-folder) (yard-gen-opening))
     (lambda (place project opening) (equal (yard-opens-in place project opening) project)))
+   (sinopia-law
+    'a-helper-that-writes-breaks-no-reply
+    "Una risposta si legge di seguito anche se intanto un aiutante scrive la sua, che non si
+mostra."
+    (list (yard-gen-events) (yard-gen-later))
+    (lambda (events later)
+      (equal (yard-read (append events (cons yard-aside later)))
+             (yard-read (append events later)))))
+   (sinopia-law
+    'the-goals-are-read-as-you-wrote-them
+    "In cima al buffer gli obiettivi si leggono come li hai scritti."
+    (list (yard-gen-texts))
+    (lambda (texts) (equal (yard-on-top texts) texts)))
+   (sinopia-law
+    'the-goal-reached-is-the-one-said
+    "Raggiunto è l'obiettivo di cui l'agente dice il numero, e nessun altro, anche se due sono
+uguali."
+    (list (yard-gen-texts) (yard-gen-number))
+    (lambda (texts number) (equal (yard-reached texts number) (yard-only texts number))))
+   (sinopia-law
+    'what-you-write-is-for-who-you-write-to/another-finds-nothing
+    "Ciò che scrivi e non dici è per quel garzone: lo ritrovi anche se cambia nome, e chi prende
+il suo nome non lo trova."
+    (list (yard-gen-way))
+    (lambda (way) (equal (yard-found-for-the-other way) yard-empty)))
+   (sinopia-law
+    'what-you-write-is-for-who-you-write-to/it-is-still-there
+    "Ciò che scrivi e non dici è per quel garzone: lo ritrovi anche se cambia nome, e chi prende
+il suo nome non lo trova."
+    (list (yard-gen-way))
+    (lambda (way) (if (yard-is-there-p way) (equal (yard-found-again way) yard-written) 'beside)))
+   (sinopia-law
+    'what-you-write-is-for-who-you-write-to/it-says-who-it-is-for
+    "Ciò che scrivi e non dici è per quel garzone: lo ritrovi anche se cambia nome, e chi prende
+il suo nome non lo trova."
+    (list (yard-gen-way))
+    (lambda (way)
+      (if (yard-is-there-p way) (equal (yard-addressed way) (yard-called way)) 'beside)))
    (sinopia-law
     'a-command-that-fails-is-said-to-fail
     "Un comando finito male è detto finito male, anche se non ha scritto niente: che non si è
