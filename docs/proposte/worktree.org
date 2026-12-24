@@ -150,158 +150,23 @@ api  ~/src/api/
 
 * Le leggi
 
+Quelle di aprire e di guardare sono nel [[file:../design.org][disegno]].
+
 | Legge                          | Che cosa dice                                                                 |
 |--------------------------------+-------------------------------------------------------------------------------|
 | =worktree-leaves-yours-alone=  | aprire e pulire non cambiano la tua cartella, il tuo ramo, l'indice           |
-| =review-changes-nothing=       | guardare non cambia niente, né da te né da lui                                |
-| =review-is-what-yours-has-not= | il diff, applicato a dove i due si separano, dà i file del worktree           |
-| =review-is-empty-once-yours=   | quando i suoi commit sono nella tua cartella non c'è niente da guardare       |
-| =review-is-not-of-others=      | ciò che hai fatto tu intanto non è nel diff, riallineato o no                 |
 | =bring-is-what-you-looked-at=  | arriva ciò che ~=~ mostra, le tue modifiche restano, e la storia non cambia   |
 | =bring-is-all-or-nothing=      | se una riga si scontra non cambia nessun file                                 |
 | =bring-again-brings-the-rest=  | portare a ogni correzione, o una volta alla fine, dà gli stessi file          |
 | =clean-loses-nothing-unsaid=   | ciò che si perde era solo lì, ed è stato detto: senza un sì non cambia niente |
 | =close-keeps-the-worktree=     | chiudere il garzone, o Emacs, lascia worktree e ramo, e l'elenco li mostra    |
 
-** Guardare, in =claim=
-
-Le tre leggi di ~=~, e una quarta che stava in =worktree-leaves-yours-alone=: quel nome è già di un
-test, che parla di aprire. Vanno nel disegno insieme al codice.
-
-#+begin_src capitolato
-(claim Work Type)      ; un lavoro su un worktree: la tua cartella, la sua, la loro storia
-(claim File Type)      ; un file del repository, per nome, da te, da lui, o da tutti e due
-(claim Content Type)   ; com'è un file: il testo, se si esegue, o che non c'è
-
-(claim yours  (→ Work File Content))           ; com'è nella tua cartella, adesso
-(claim his    (→ Work File Content))           ; com'è nella cartella del garzone, adesso
-(claim before (→ Work File Content))           ; com'era dove i due si sono separati
-
-(claim shown   (→ Work File Bool))             ; ~=~ ne mostra qualcosa?
-(claim applied (→ Work File Content Content))  ; ciò che ~=~ ne mostra, applicato a questo
-#+end_src
-
-I due si separano quando il worktree nasce, e di nuovo ogni volta che uno prende i commit dell'altro.
-
-*** =review-is-what-yours-has-not=
-
-Mostra ogni file che il garzone ha cambiato, e tutto ciò che ne ha cambiato. Un file che da te è già
-uguale non c'è, e nemmeno ciò che git ignora.
-
-#+begin_src capitolato
-(claim ignored (→ Work File Bool))             ; git non lo conosce, e gli è stato detto di ignorarlo
-
-(claim what-is-shown-gives-his
-  (Π ((work Work) (file File))
-    (→ (≡ (shown work file) true)
-       (≡ (applied work file (before work file)) (his work file)))))
-
-(claim what-is-not-shown-you-have
-  (Π ((work Work) (file File))
-    (→ (≡ (shown work file) false)
-       (≡ (ignored work file) false)
-       (¬ (≡ (his work file) (before work file)))
-       (≡ (his work file) (yours work file)))))
-
-(claim what-you-have-is-not-shown
-  (Π ((work Work) (file File))
-    (→ (≡ (his work file) (yours work file))
-       (≡ (shown work file) false))))
-
-(claim what-is-as-it-was-is-not-shown
-  (Π ((work Work) (file File))
-    (→ (≡ (his work file) (before work file))
-       (≡ (shown work file) false))))
-
-(claim what-git-ignores-is-not-shown
-  (Π ((work Work) (file File))
-    (→ (≡ (ignored work file) true)
-       (≡ (shown work file) false))))
-#+end_src
-
-*** =review-is-empty-once-yours=
-
-Quando i suoi commit sono nella tua cartella non c'è niente da guardare, anche se poi vai avanti tu.
-
-#+begin_src capitolato
-(claim committed    (→ Work File Content))     ; com'è nel suo ultimo commit
-(claim take-commits (→ Work Work))             ; unisci i suoi commit ai tuoi
-(claim you-write    (→ Work File Content Work))
-
-(claim nothing-is-left
-  (Π ((work Work) (file File))
-    (→ (≡ (his work file) (committed work file))
-       (≡ (shown (take-commits work) file) false))))
-
-(claim nor-when-you-go-on
-  (Π ((work Work) (file File) (written File) (content Content))
-    (→ (≡ (his work file) (committed work file))
-       (≡ (shown (you-write (take-commits work) written content) file) false))))
-#+end_src
-
-*** =review-is-not-of-others=
-
-Ciò che hai fatto tu intanto non c'è, neanche se il garzone si riallinea a te: un file che lui non
-ha toccato non compare, e di uno che avete toccato tutti e due si vede solo la sua parte.
-
-#+begin_src capitolato
-(claim touched   (→ Work File Bool))           ; il garzone ci ha scritto, o lo ha tolto?
-(claim you-saved (→ Work File Content))        ; com'è nel tuo ultimo commit
-(claim realign   (→ Work Work))                ; il garzone prende i tuoi commit
-
-(claim what-he-never-touched-is-not-shown
-  (Π ((work Work) (file File))
-    (→ (≡ (touched work file) false)
-       (≡ (shown work file) false))))
-
-(claim nor-once-he-realigns
-  (Π ((work Work) (file File))
-    (→ (≡ (touched work file) false)
-       (≡ (shown (realign work) file) false))))
-
-(claim then-it-starts-from-yours
-  (Π ((work Work) (file File))
-    (→ (≡ (shown (realign work) file) true)
-       (≡ (applied (realign work) file (you-saved work file))
-          (his (realign work) file)))))
-#+end_src
-
-*** =review-changes-nothing=
-
-Guardare non cambia niente, né da te né da lui: i file, ciò che è pronto per un commit, i rami.
-
-#+begin_src capitolato
-(claim State Type)                             ; tutto questo, delle due cartelle
-(claim state (→ Work State))
-(claim look  (→ Work Work))                    ; premi ~=~
-
-(claim it-is-all-as-it-was
-  (Π ((work Work))
-    (≡ (state (look work)) (state work))))
-#+end_src
-
-*** Come si sono provati
-
-Fuori da qui, su repository git veri e storie a caso: scrivere, togliere, committare, riallinearsi,
-unire, lo stesso file scritto uguale da tutti e due, file ignorati, binari, eseguibili. Un ~=~ di
-prova li soddisfa tutti, 300 casi per legge. Ventuno sbagliati apposta sono presi ciascuno da almeno
-una legge: fra gli altri quello che parte dal tuo ultimo commit, o dal punto in cui il worktree è nato,
-che non vede i file nuovi o quelli tolti, che salta un file perché ci stai lavorando anche tu, che per
-guardare fa =git add= da lui.
-
-*** Che cosa non dicono
-
-- /Come si vede/: che è =diff-mode=, e che =RET= apre il file del garzone. Avrà un esempio.
-- /Quanto ci mette./
-- /Un lavoro preso senza i suoi commit/: con uno squash i file sono uguali e non si vedono, ma se poi
-  ne cambi uno quello torna.
-
 * I passi
 
 1. /Fatto./ *Dove lavora, nel valore.* Il garzone ha il cantiere e, se c'è,
    il worktree.
 2. /Fatto./ *Aprire*: =w= come prefisso, =C-c p w=.
-3. *Guardare*: ~=~, dal disco, anche dall'elenco.
+3. /Fatto./ *Guardare*: ~=~, dal disco, anche dall'elenco.
 4. *Portare*: =a=.
 5. *Pulire*: =D=.
 6. *Il worktree senza garzone* nell'elenco.

@@ -257,13 +257,12 @@ tells is not heard."
 (defvar-keymap ponteggio-sessione-mode-map
   :doc "The keys of a session: RET writes something to say, s says a line; r shows what
 is asked, to answer it; n and p go to the next thing one said, and to the one
-before; = shows the changes of the turn; + adds a goal; m chooses the mode of
+before; = shows what it has changed; + adds a goal; m chooses the mode of
 the agent; C-c C-c stops the turn."
   "RET" #'ponteggio-sessione-write
   "s" #'ponteggio-sessione-say
   "n" #'ponteggio-sessione-next
   "p" #'ponteggio-sessione-previous
-  "=" #'ponteggio-sessione-review
   "+" #'ponteggio-sessione-goal
   "m" #'ponteggio-sessione-set-mode
   "C-c C-c" #'ponteggio-sessione-stop)
@@ -378,26 +377,29 @@ Of its last turn, from the last thing one said; with ALL, of the whole session."
                          (cons patch found)
                        found))))))))
 
-(defun ponteggio-sessione-review (&optional all)
-  "Show the changes of the last turn of the session one is on, as a diff.
-With a prefix argument, ALL: those of the whole session.  The diff is in
-`diff-mode': one moves among the files and goes to them as in any diff.  It is
-shown where Emacs shows what a command makes: Ponteggio says nothing of where."
-  (interactive "P" ponteggio-sessione-mode)
-  (pcase (ponteggio-sessione-changes (current-buffer) all)
+(defun ponteggio-review-show (name directory patch)
+  "Show PATCH, of the files of DIRECTORY, that the garzone NAME has made.
+It is in `diff-mode': one moves among the files and goes to them as in any diff.
+It is shown where Emacs shows what a command makes: Ponteggio says nothing of
+where."
+  (let ((review (get-buffer-create (format "*review: %s*" name))))
+    (with-current-buffer review
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (insert patch))
+      (diff-mode)
+      (setq-local default-directory directory)
+      (read-only-mode 1)
+      (goto-char (point-min)))
+    (pop-to-buffer review)))
+
+(defun ponteggio-sessione-review (buffer &optional all)
+  "Show the changes the session in BUFFER tells of its last turn, as a diff.
+With ALL, those of the whole session."
+  (pcase (ponteggio-sessione-changes buffer all)
     ('nil (user-error "No change in %s" (if all "this session" "the last turn")))
-    (patches
-     (let ((directory default-directory)
-           (review (get-buffer-create (format "*review: %s*" (buffer-name)))))
-       (with-current-buffer review
-         (let ((inhibit-read-only t))
-           (erase-buffer)
-           (insert (apply #'concat patches)))
-         (diff-mode)
-         (setq-local default-directory directory)
-         (read-only-mode 1)
-         (goto-char (point-min)))
-       (pop-to-buffer review)))))
+    (patches (ponteggio-review-show (buffer-name buffer) (buffer-local-value 'default-directory buffer)
+                                    (apply #'concat patches)))))
 
 (defun ponteggio-sessione--said ()
   "Where the things one said begin in this session, in order."

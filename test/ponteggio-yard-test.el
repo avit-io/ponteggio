@@ -8,7 +8,9 @@
 ;; lead to it, and a garzone its place among those opened.  The steps are taken once, on real
 ;; buffers, and all that one can see at the end is kept, a value: each word looks at a part of it.
 ;;
-;; `make test' loads the files by their names, and this one needs three others: its own is after.
+;; The words of the claims on looking at a work are in ponteggio-yard-review-test.el.
+;;
+;; `make test' loads the files by their names, and this one needs some others: its own is after.
 
 ;;; Code:
 
@@ -19,7 +21,7 @@
 (let ((here (file-name-directory (or load-file-name buffer-file-name))))
   (seq-do (lambda (name) (require name (expand-file-name (symbol-name name) here)))
           '(ponteggio-garzone-test ponteggio-seen-test ponteggio-snapshot-test ponteggio-test
-                                    ponteggio-laws)))
+                                    ponteggio-yard-review-test ponteggio-laws)))
 
 ;;;; The yard
 

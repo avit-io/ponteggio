@@ -18,8 +18,10 @@
   "What git says in DIRECTORY with ARGUMENTS; an error if it fails."
   (with-temp-buffer
     (setq-local default-directory directory)
-    (unless (zerop (apply #'call-process "git" nil t nil "-c" "user.name=a" "-c" "user.email=a@b"
-                          "-c" "commit.gpgsign=false" arguments))
+    ;; Names are not to be guessed: with a null among them Emacs would take them for bytes.
+    (unless (zerop (let ((coding-system-for-read 'utf-8-unix))
+                     (apply #'call-process "git" nil t nil "-c" "user.name=a" "-c" "user.email=a@b"
+                            "-c" "commit.gpgsign=false" arguments)))
       (error "git %S: %s" arguments (buffer-string)))
     (buffer-string)))
 

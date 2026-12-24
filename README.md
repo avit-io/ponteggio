@@ -89,7 +89,7 @@ terminale, dove gli altri tasti vanno a chi ci lavora.
 | `C-c p G` | `ponteggio-garzone-again` | rilancia il garzone uscito; in testo riprende la conversazione |
 | `C-c p n` | `ponteggio-next`    | va al prossimo garzone che ti aspetta, e poi a chi ha finito e non l'hai visto, in qualunque cantiere |
 | `C-c p b` | `ponteggio-show`    | va a un garzone, di qualunque cantiere; chiede come `C-x b`           |
-| `C-c p l` | `ponteggio-list`    | i garzoni, per cantiere: che cosa chiede, che cosa fa, che cosa ha risposto; `RET` ci va, `TAB` apre il dettaglio, `r` risponde, `s` gli dice una riga, `G` rilancia, `k` chiude, `+` ne apre un altro, `w g` e `w S` su un worktree suo |
+| `C-c p l` | `ponteggio-list`    | i garzoni, per cantiere: che cosa chiede, che cosa fa, che cosa ha risposto; `RET` ci va, `TAB` apre il dettaglio, `r` risponde, `s` gli dice una riga, `=` guarda che cosa ha cambiato, `G` rilancia, `k` chiude, `+` ne apre un altro, `w g` e `w S` su un worktree suo |
 | `C-c p a` | `ponteggio-about` | che cos'è Ponteggio, su che cosa sta e com'è messo: le versioni, gli agenti che trova, ciò che manca e come si fa |
 | `C-c p t` | `ponteggio-terminal` | va al terminale del progetto, e lo apre dove sei se non c'è; col prefisso, un altro |
 | `C-c p s` | `ponteggio-send` | manda la riga, o la regione, al terminale del progetto; col prefisso chiede a quale (diventerà: chiede sempre, e propone l'ultimo) |
@@ -186,7 +186,7 @@ lettura: ci si cerca e ci si muove come in ogni altro, e i suoi tasti sono coman
 | `r`         | mostra la domanda intera; lì `y` sì, `!` sempre (se l'agente lo offre), `n` no |
 | `n` `p`     | alla cosa che hai detto dopo, e a quella prima                           |
 | `m`         | sceglie la modalità dell'agente, fra quelle che dà                       |
-| `=`         | la revisione: le modifiche del turno, come un diff; con `C-u`, tutte     |
+| `=`         | la revisione: le modifiche del turno, come un diff; con `C-u`, tutte. Su un worktree, tutto ciò che c'è lì e non nella tua cartella |
 | `+`         | dà un obiettivo al garzone                                               |
 | `C-c C-c`   | ferma il turno                                                           |
 
@@ -324,7 +324,8 @@ Senza Nix servono nel `load-path` le `lisp/` dei quattro, e `mcp-server-lib`.
 | 2     | il garzone in terminale, e chi aspetta, dagli hook     | qui              |
 | 3     | il garzone in testo: eventi invece di un terminale     | qui              |
 | 4     | rispondere ai permessi dal buffer, anche «sempre»; fermare un turno; rivederne le modifiche | qui, nel canale testo |
-| 4     | i permessi come effetti di Sinopia; la revisione su un worktree | disegnato |
+| 4     | i permessi come effetti di Sinopia; la revisione su un worktree | qui |
+| 4     | portare nella tua cartella il lavoro di un worktree, e pulirlo | disegnato |
 | –     | gli strumenti e gli obiettivi: il garzone che lavora su Ponteggio | qui, nel canale testo |
 | –     | il colpo d'occhio: la riga di chi ti aspetta, l'elenco  | qui              |
 | 5     | l'harness di Ponteggio: un modello, un prompt, degli strumenti | il lettore, l'operaio e il capocantiere qui; il revisore disegnato |

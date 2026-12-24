@@ -397,6 +397,26 @@ niente registro, niente oggetti nuovi.
 Agente, strumento e harness non sono somme di Sinopia: hanno dentro delle
 funzioni, e su una funzione non c'è legge da provare.
 
+** Il lavoro si guarda dal disco (2026-12-24)
+
+Con un worktree ~=~ non chiede all'agente che cosa ha fatto: lo legge. C'è anche ciò
+che ha cambiato la shell, e c'è nel terminale come in testo.
+
+- /Da dove si parte/: da dove i due si sono separati, che git sa da sé
+  (=merge-base=). Partire dal tuo ultimo commit mostrerebbe a rovescio ciò che hai
+  fatto tu; da dove il worktree è nato, ciò che il garzone ha preso da te.
+- /Un file uguale al tuo non c'è/: averlo già è averlo guardato.
+- /Non si scrive niente/. Per vedere i file nuovi git vuole un indice, e scrive ciò
+  che legge fra i suoi oggetti: glieli si dà a parte, e poi si buttano.
+- /Ciò che git ignora non si vede/: ci sarebbe ogni =node_modules=. Pulendo si dovrà
+  dire che si perde.
+- /Tutto il worktree/, e non la cartella del cantiere: può aver cambiato altro.
+- Senza un worktree resta ciò che il garzone racconta. La proposta lo toglieva, per
+  avere un modo solo: era perdere una cosa che c'è.
+
+Le leggi sono =claim=, approvati prima del codice. Entrando nel disegno alcune
+parole hanno cambiato nome, perché c'erano già: le leggi sono quelle.
+
 ** Di ACP qui passano righe (2026-12-24)
 
 Il canale testo usava la libreria =acp= di xenodium: Ponteggio componeva i

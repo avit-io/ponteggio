@@ -28,14 +28,14 @@ annunciarli, col protocollo, ma Ponteggio per ora non li mostra.
 
 Nel buffer del garzone:
 
-| =RET=     | scrivi all'agente, in un buffer dove Emacs lo mette, come il messaggio di un commit |
-| =s=       | gli dici una riga, nel minibuffer                                                   |
-| =r=       | rispondi a ciò che chiede: mostra la domanda intera                                 |
-| =n= =p=   | alla cosa che hai detto dopo, e a quella prima                                      |
-| ~=~       | la revisione: le modifiche del turno, come diff; ~C-u =~: tutte                     |
-| =m=       | scegli la modalità dell'agente, fra quelle che dà                                   |
-| =+=       | dai un obiettivo in più al garzone                                                  |
-| =C-c C-c= | fermi il turno: ciò che chiedeva ha un no                                           |
+| =RET=     | scrivi all'agente, in un buffer dove Emacs lo mette, come il messaggio di un commit                  |
+| =s=       | gli dici una riga, nel minibuffer                                                                    |
+| =r=       | rispondi a ciò che chiede: mostra la domanda intera                                                  |
+| =n= =p=   | alla cosa che hai detto dopo, e a quella prima                                                       |
+| ~=~       | la revisione: le modifiche del turno, come diff; ~C-u =~: tutte. Su un [[file:03-cantieri.org][worktree]], tutto il suo lavoro |
+| =m=       | scegli la modalità dell'agente, fra quelle che dà                                                    |
+| =+=       | dai un obiettivo in più al garzone                                                                   |
+| =C-c C-c= | fermi il turno: ciò che chiedeva ha un no                                                            |
 
 Nel buffer dove scrivi, quello che =RET= apre, =C-c C-c= lo dice
 all'agente e =C-c C-k= lo lascia senza dirlo.
