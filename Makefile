@@ -12,9 +12,6 @@ MESTIERE ?= ../mestiere
 SPOLVERO ?= ../spolvero
 # Ocra (avit-io/ocra): a clone beside this one, or OCRA=… its lisp/. Only for the site.
 OCRA    ?= ../ocra/lisp
-# acp (xenodium/acp.el), which a session speaks to its agent in: a clone beside this one, or
-# ACP=… its root.  In the shell of Nix it is already there.
-ACP     ?= ../acp.el
 # mcp-server-lib (laurynas-biveinis/mcp-server-lib.el), which serves a session its tools: a clone
 # beside this one, or MCP=… its root.  In the shell of Nix it is already there.
 MCP     ?= ../mcp-server-lib.el
@@ -27,12 +24,12 @@ CAPITOLATO ?= ../capitolato
 
 # The laws, as tests of ERT. The ones of the effect give the frame of the batch a size.
 test:
-	$(EMACS) --batch -Q -L lisp -L $(ACP) -L $(MCP) -L $(SINOPIA)/lisp -L $(MESTIERE)/lisp -L $(SPOLVERO)/lisp -l $(SINOPIA)/tools/good-parts.el \
+	$(EMACS) --batch -Q -L lisp -L $(MCP) -L $(SINOPIA)/lisp -L $(MESTIERE)/lisp -L $(SPOLVERO)/lisp -l $(SINOPIA)/tools/good-parts.el \
 	  $(patsubst %,-l %,$(wildcard test/*-test.el)) -f ert-run-tests-batch-and-exit
 
 # No warning is let through.
 compile:
-	$(EMACS) --batch -Q -L lisp -L $(ACP) -L $(MCP) -L $(SINOPIA)/lisp -L $(MESTIERE)/lisp -L $(SPOLVERO)/lisp --eval '(setq byte-compile-error-on-warn t)' \
+	$(EMACS) --batch -Q -L lisp -L $(MCP) -L $(SINOPIA)/lisp -L $(MESTIERE)/lisp -L $(SPOLVERO)/lisp --eval '(setq byte-compile-error-on-warn t)' \
 	  -f batch-byte-compile lisp/*.el; \
 	  status=$$?; rm -f lisp/*.elc; exit $$status
 

@@ -397,6 +397,21 @@ niente registro, niente oggetti nuovi.
 Agente, strumento e harness non sono somme di Sinopia: hanno dentro delle
 funzioni, e su una funzione non c'è legge da provare.
 
+** Di ACP qui passano righe (2026-12-24)
+
+Il canale testo usava la libreria =acp= di xenodium: Ponteggio componeva i
+messaggi, teneva le funzioni da chiamare a ogni risposta, e per provarlo si
+fingeva la libreria. Ora l'agente è una fonte di Mestiere, un valore: di qua c'è
+il suo processo, e ciò che scrive è una riga che si porta di là senza aprirla.
+
+- Ciò che va all'agente è uguale a prima, messaggio per messaggio: si è
+  registrato una sessione intera, prima e dopo.
+- Della libreria si è tenuto come ascolta: un po' alla volta, mai mentre Emacs
+  disegna, e un messaggio che fallisce non ferma gli altri.
+- In cambio, se il protocollo cambia lo seguiamo noi, in Mestiere.
+- Un agente che finisce si sente dopo le sue ultime righe. Prima la fine le
+  poteva superare.
+
 ** Ciò che non sa di buffer è Mestiere (2026-12-24)
 
 Gli eventi, lo stato, i lettori e l'harness erano già funzioni su valori, ma per

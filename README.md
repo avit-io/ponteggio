@@ -174,8 +174,8 @@ sta in finestre strette. Per un altro si dà una funzione come quelle.
 
 `C-c p S` apre un garzone in testo: lo stesso agente, senza la sua interfaccia. Ponteggio gli parla
 in [ACP](https://agentclientprotocol.com), il protocollo con cui gli agenti parlano agli editor che
-li ospitano, con la libreria [`acp`](https://github.com/xenodium/acp.el); ciò che l'agente racconta
-lo legge in una lingua sola, la stessa per ogni agente. Claude Code parla ACP con il suo adattatore,
+li ospitano; il protocollo lo sa [Mestiere](https://github.com/avit-io/mestiere), che legge ciò che
+l'agente racconta in una lingua sola, la stessa per ogni agente. Claude Code parla ACP con il suo adattatore,
 `claude-agent-acp`, che va installato; Qwen Code con `qwen --acp`. Il buffer è di Emacs, in sola
 lettura: ci si cerca e ci si muove come in ogni altro, e i suoi tasti sono comandi.
 
@@ -314,7 +314,7 @@ inputs.ponteggio.url = "github:avit-io/ponteggio";
 emacs.pkgs.withPackages (epkgs: [ epkgs.ponteggio ])
 ```
 
-Senza Nix servono nel `load-path` le `lisp/` dei quattro, e `acp` e `mcp-server-lib`.
+Senza Nix servono nel `load-path` le `lisp/` dei quattro, e `mcp-server-lib`.
 
 ## I gradi
 

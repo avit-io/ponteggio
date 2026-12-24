@@ -22,7 +22,7 @@
    "0.1.0"
    '(("Emacs" "31.1" "") ("Sinopia" "0.1.0" "valori, leggi, effetti")
      ("Mestiere" "0.1.0" "gli eventi e i lettori") ("Spolvero" "0.1.0" "le pagine")
-     ("acp" "0.18" "il canale testo") ("mcp-server-lib" "0.4" "gli strumenti dei garzoni")
+     ("mcp-server-lib" "0.4" "gli strumenti dei garzoni")
      ("eat" t "un terminale") ("vterm" nil "un terminale"))
    '((claude "claude" t "claude-agent-acp" nil) (qwen "qwen" nil "qwen" nil) (shell "/bin/sh" t nil nil))
    '((server . t) (mode . nil) (prefix . "C-c p") (git . t) (rg . nil)))
@@ -56,7 +56,6 @@
                     "  Sinopia         0.1.0  valori, leggi, effetti"
                     "  Mestiere        0.1.0  gli eventi e i lettori"
                     "  Spolvero        0.1.0  le pagine"
-                    "  acp             0.18   il canale testo"
                     "  mcp-server-lib  0.4    gli strumenti dei garzoni"
                     "  eat             c'è    un terminale"
                     "  vterm           —      un terminale"
@@ -203,7 +202,7 @@
                (ponteggio-about--read)))
     (should (equal version "0.1.0"))
     (should (equal (seq-map #'car libraries)
-                   '("Emacs" "Sinopia" "Mestiere" "Spolvero" "acp" "mcp-server-lib" "eat" "vterm")))
+                   '("Emacs" "Sinopia" "Mestiere" "Spolvero" "mcp-server-lib" "eat" "vterm")))
     (should (equal (nth 1 (car libraries)) emacs-version))
     (should (seq-every-p (lambda (library) (nth 1 library)) (seq-take libraries 5)))
     (should (equal (seq-map #'car agents) (seq-map #'car ponteggio-agents)))

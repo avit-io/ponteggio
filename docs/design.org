@@ -324,7 +324,6 @@ Su che cosa sta
   Sinopia         0.1.0  valori, leggi, effetti
   Mestiere        0.1.0  gli eventi e i lettori
   Spolvero        0.1.0  le pagine
-  acp             0.18   il canale testo
   mcp-server-lib  0.4    gli strumenti dei garzoni
   eat             c'è    un terminale
   vterm           —      un terminale
@@ -477,7 +476,7 @@ primo hook che non è una notifica chiude comunque.
 
 L'Agent Client Protocol, con cui gli agenti parlano agli editor. Qwen Code
 lo parla da sé (=--acp=), Claude Code con =claude-agent-acp=. Il protocollo è
-della libreria =acp=; qui i messaggi si leggono in eventi. Ciò che non è un
+di Mestiere: qui passano righe, dal processo e verso il processo. Ciò che non è un
 evento, o non è ben fatto, non è niente.
 
 Due eventi non arrivano da tutti e due gli agenti:
@@ -1365,7 +1364,7 @@ ponteggio-pontata        garzone e stato, il buffer che li porta; la riga, l'ele
   └ ponteggio-events     gli eventi arrivano al buffer, e lo stato cambia, per tutti
   └ ponteggio-garzone    il canale terminale, i suoi hook, e i terminali
   └ ponteggio-sessione   il canale testo: il buffer e i comandi
-      └ ponteggio-acp        la fonte di chi parla ACP
+      └ ponteggio-acp        il processo di chi parla ACP, e le sue righe
       └ ponteggio-harness    la fonte di un modello
 ponteggio-worktree       un garzone su un worktree suo: git
 ponteggio-acts           i tuoi gesti dall'elenco, e la domanda
