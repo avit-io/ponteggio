@@ -117,17 +117,27 @@ If it cannot be, THEN is not called, and a note says why."
     (`(helped ,_ ,ok ,text)
      (format "  %s helper: %s\n" (if ok "=" "!") (ponteggio-brief text)))
     (`(goal ,text) (format "\n[goal] %s\n" text))
-    (`(reached ,text) (format "  = goal reached: %s\n" text))))
+    (`(reached ,_ ,text) (format "  = goal reached: %s\n" text))))
 
 (defun ponteggio-sessione-show (event &optional before)
   "What one reads of EVENT, a `ponteggio-told', after BEFORE: a string.
 The buffer of a session is its events, shown one after the other.  A reply
 comes in pieces: a piece after a piece goes on the same line, and what follows
-the last piece begins a line of its own."
+the last piece begins a line of its own.  BEFORE is what
+`ponteggio-sessione-after' gives."
   (pcase (list (car-safe before) event)
     (`(reply (reply ,text)) text)
+    ((and `(,_ (aside . ,_)) (guard (string-empty-p (ponteggio-sessione--shown event)))) "")
     (`(reply ,_) (concat "\n" (ponteggio-sessione--shown event)))
     (_ (ponteggio-sessione--shown event))))
+
+(defun ponteggio-sessione-after (event before)
+  "What the event after EVENT is shown after, EVENT being shown after BEFORE.
+It is EVENT; but what a helper does and is not shown is passed over: it comes in
+the middle of a reply, which goes on."
+  (pcase event
+    ((and `(aside . ,_) (guard (string-empty-p (ponteggio-sessione--shown event)))) before)
+    (_ event)))
 
 (defun ponteggio-sessione-goals-line (goals)
   "What the header of a session says of its GOALS, or nil if it has none."
@@ -160,7 +170,8 @@ Nil for what is no session, or whose agent does not say."
   "The modes the agent gives this session, as it gives them: each has its id.")
 
 (defvar-local ponteggio-sessione-last nil
-  "The event shown last in this session, which the next one is shown after.")
+  "The event the next one of this session is shown after.
+See `ponteggio-sessione-after'.")
 
 (defun ponteggio-sessione-text (event before)
   "The text EVENT adds to its session, after BEFORE: what is shown of it.
@@ -213,7 +224,10 @@ says its goals; and its text, to which what the event shows is added."
                                           (when first
                                             (with-current-buffer buffer
                                               (ponteggio-sessione-say first))))))))
-      (setq-local header-line-format (ponteggio-sessione-goals-line (ponteggio-known 'goals)))
+      ;; To Emacs a % in a header says something else, if there are not two.
+      (setq-local header-line-format
+                  (when-let* ((line (ponteggio-sessione-goals-line (ponteggio-known 'goals))))
+                    (string-replace "%" "%%" line)))
       (ponteggio-sessione--keeping-the-end
        buffer
        (lambda ()
@@ -221,7 +235,8 @@ says its goals; and its text, to which what the event shows is added."
            (sinopia-edit-apply
             (sinopia-edit (point-max) (point-max)
                           (ponteggio-sessione-text event ponteggio-sessione-last))))))
-      (setq-local ponteggio-sessione-last event))
+      (setq-local ponteggio-sessione-last
+                  (ponteggio-sessione-after event ponteggio-sessione-last)))
     (force-mode-line-update t)))
 
 (defun ponteggio-sessione-run (buffer)
@@ -298,11 +313,18 @@ agent cannot be in it, FIRST is not said."
   "Write what to say to the session one is on, in a buffer of its own.
 It is shown where Emacs shows what a command makes, as the message of a commit
 is: Ponteggio says nothing of where.  Said or left, it goes, and what was
-there is there again.  What was written and not said is still there."
+there is there again.  What was written and not said is still there: it is of
+this session, whatever it is called now, and of no other that takes its name."
   (interactive nil ponteggio-sessione-mode)
-  (let ((session (current-buffer))
-        (buffer (get-buffer-create (format "*say: %s*" (buffer-name)))))
+  (let* ((session (current-buffer))
+         (name (format "*say: %s*" (buffer-name)))
+         (buffer (or (seq-find (lambda (buffer)
+                                 (eq (buffer-local-value 'ponteggio-sessione-to buffer) session))
+                               (buffer-list))
+                     (generate-new-buffer name))))
     (with-current-buffer buffer
+      ;; It says who it is for, by the name of now.
+      (rename-buffer name t)
       (unless (derived-mode-p 'ponteggio-sessione-write-mode) (ponteggio-sessione-write-mode))
       (setq-local ponteggio-sessione-to session))
     (pop-to-buffer buffer)))
@@ -432,7 +454,7 @@ NUMBER is what the agent gives, a string or a number, and it may be anything:
                 (nth (1- n) (ponteggio-known 'goals buffer)))
       ('nil (sinopia-err (format "No goal %s: the tool goals gives those there are" number)))
       (`(,text . ,_)
-       (ponteggio-sessione-event buffer (ponteggio-told-reached text))
+       (ponteggio-sessione-event buffer (ponteggio-told-reached n text))
        (sinopia-ok (format "Goal %s is reached: %s" number text))))))
 
 (defun ponteggio-sessione-stop ()

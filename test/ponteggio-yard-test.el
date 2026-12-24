@@ -140,6 +140,7 @@ asked for, the last first: each (ID . WHAT)."
 (defconst yard-ready (ponteggio-told-ready "s" nil))
 (defconst yard-end (ponteggio-told-end))
 (defconst yard-note (ponteggio-told-note "x"))
+(defconst yard-back (ponteggio-told-helped "h" t "ok"))
 (defalias 'yard-says #'ponteggio-told-said)
 
 (defun yard-state (events) (car (ponteggio-test--after events)))
@@ -293,6 +294,115 @@ asked for, the last first: each (ID . WHAT)."
                 (list 0 nil))))
     (append made (seq-drop lines at))))
 
+(defconst yard-empty "")
+
+(defun yard-patch (before after)
+  (ponteggio-acp-patch `((path . "f") (oldText . ,before) (newText . ,after))))
+
+(defun yard-applied (patch before)
+  "BEFORE after PATCH: its lines, and whether the last ends with a newline.
+The patch says it with a line after the last one of a side, if it changes."
+  (let* ((lines (split-string patch "\n" t))
+         (bare (lambda (mark)
+                 (seq-some #'identity
+                           (seq-mapn (lambda (line next) (and (memq (aref line 0) mark) (eq (aref next 0) ?\\)))
+                                     lines (cdr lines)))))
+         (after (yard-patched
+                 (list (mapconcat (lambda (line) (concat line "\n"))
+                                  (seq-remove (lambda (line) (eq (aref line 0) ?\\)) lines) ""))
+                 (split-string (string-remove-suffix "\n" before) "\n"))))
+    (concat (string-join after "\n")
+            (cond ((null after) "")
+                  ((funcall bare '(?+ ?\s)) "")
+                  ((funcall bare '(?-)) "\n")
+                  ((string-suffix-p "\n" before) "\n")
+                  (t "")))))
+
+;;;; Ciò che si legge in un canale testo
+
+(defun yard--in-session (name then)
+  "Call THEN with the buffer of a session called NAME, with no agent behind; it is killed after."
+  (let ((buffer (generate-new-buffer name)))
+    (unwind-protect
+        (save-window-excursion
+          (with-current-buffer buffer
+            (setq-local default-directory "/")
+            (ponteggio-sessione-mode)
+            (ponteggio-pontata-mark (ponteggio-garzone-new 'quiet "/" (ponteggio-channel-text "s")))
+            (ponteggio-state-begin buffer))
+          (funcall then buffer))
+      (when (buffer-live-p buffer) (kill-buffer buffer)))))
+
+(defun yard--after-events (events then)
+  "What THEN gives, called in the buffer of a session that was told EVENTS."
+  (yard--in-session "session"
+                    (lambda (buffer)
+                      (let ((inhibit-message t))
+                        (seq-do (lambda (event) (ponteggio-sessione-event buffer event)) events))
+                      (with-current-buffer buffer (funcall then buffer)))))
+
+(defconst yard-aside (ponteggio-told-aside "h" (ponteggio-told-reply "z")))
+(defun yard-read (events)
+  (yard--after-events events (lambda (_) (buffer-substring-no-properties (point-min) (point-max)))))
+
+(defun yard--drawn (format)
+  "What Emacs draws of FORMAT, a string of a header line: in batch it draws none.
+A % is for Emacs, and says something else, but if there are two."
+  (replace-regexp-in-string "%." (lambda (two) (if (equal two "%%") "%" "")) format t t))
+
+(defun yard-on-top (texts)
+  (yard--after-events (seq-map #'ponteggio-told-goal texts)
+                      (lambda (_)
+                        (and header-line-format
+                             (split-string (string-remove-prefix "Goals: [ ] " (yard--drawn header-line-format))
+                                           " · \\[ \\] ")))))
+
+(defun yard-reached (texts number)
+  (yard--after-events (seq-map #'ponteggio-told-goal texts)
+                      (lambda (buffer)
+                        (ponteggio-sessione-reach buffer number)
+                        (seq-map #'cdr (ponteggio-known 'goals buffer)))))
+(defun yard-only (texts number)
+  (seq-map-indexed (lambda (_ place) (= (1+ place) number)) texts))
+
+;;;; Ciò che scrivi e non dici
+
+(defconst yard-written "fix it")
+(defun yard-is-there-p (way) (eq way 'renamed))
+
+(defun yard--written (way)
+  "Write to a session and do not say it; it leaves its name, by WAY, and another takes it.
+What is there when one writes to the other, and then to the first, and where that
+is, and what the first is called: (OTHER FIRST WHERE NAME)."
+  (let ((write (lambda (session)
+                 (switch-to-buffer session)
+                 (call-interactively #'ponteggio-sessione-write)
+                 (buffer-string)))
+        (before (buffer-list)))
+    (unwind-protect
+        (yard--in-session
+         "claude"
+         (lambda (first)
+           (funcall write first)
+           (insert yard-written)
+           (pcase-exhaustive way
+             ('closed (kill-buffer first))
+             ('renamed (with-current-buffer first (rename-buffer "claude, before"))))
+           (yard--in-session
+            "claude"
+            (lambda (other)
+              (let ((for-the-other (funcall write other)))
+                (append (list for-the-other)
+                        (and (buffer-live-p first)
+                             (list (funcall write first) (buffer-name) (buffer-name first)))))))))
+      (seq-do #'kill-buffer (seq-filter (lambda (buffer) (string-prefix-p "*say: " (buffer-name buffer)))
+                                        (seq-difference (buffer-list) before))))))
+
+(defun yard-found-for-the-other (way) (nth 0 (yard--written way)))
+(defun yard-found-again (way) (nth 1 (yard--written way)))
+(defun yard-addressed (way) (string-remove-prefix "*say: " (string-remove-suffix "*" (nth 2 (yard--written way)))))
+(defun yard-called (way) (nth 3 (yard--written way)))
+
 ;;;; Ciò che il modello sente di un comando
 
 (defun yard--model-hears (planned result)
@@ -429,6 +539,11 @@ It goes on, or it has ended and a helper is not back."
 (defalias 'yard-gen-late #'ponteggio-test--gen-turns)
 (defalias 'yard-gen-later #'ponteggio-test--gen-turns)
 (defun yard-gen-order () (sinopia-gen-element '("fix it" "a\nb")))
+(defun yard-gen-text () (sinopia-gen-string "ab\n\n"))
+(defun yard-gen-texts ()
+  (sinopia-gen-list (sinopia-gen-element '("green tests" "100% coverage" "docs" "docs" "5%d of %b"))))
+(defun yard-gen-number () (sinopia-gen-element '(0 1 2 3 4)))
+(defun yard-gen-way () (sinopia-gen-element '(closed renamed)))
 (defun yard-gen-pieces () (sinopia-gen-list (sinopia-gen-string "ab `\n")))
 
 (defun yard-gen-terminal ()

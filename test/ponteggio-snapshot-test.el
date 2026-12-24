@@ -29,7 +29,7 @@
     (ask 1 "Bash" ((toolCall (rawInput (command . "rm -rf build/\nls")))))
     (ask 2 "run git commit -m \"one\n\ntwo\"" nil) (ask 3 nil nil) (ask 4 "\n\n" nil)
     (answered 1 t) (reply "\n\n```\nIt is") (reply " done.\nAnd more.") (plan (("completed" . "read") ("pending" . "write")))
-    (goal "the tests pass") (goal "the docs\nsay so") (reached "the tests pass") (mode "auto")
+    (goal "the tests pass") (goal "the docs\nsay so") (reached 1 "the tests pass") (mode "auto")
     (done t) (end) (ready nil nil))
   "What they have told.  What is asked can be of more lines, or say nothing.")
 

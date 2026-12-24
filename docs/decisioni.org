@@ -397,6 +397,23 @@ niente registro, niente oggetti nuovi.
 Agente, strumento e harness non sono somme di Sinopia: hanno dentro delle
 funzioni, e su una funzione non c'è legge da provare.
 
+** Di un obiettivo si dice il numero (2026-12-24)
+
+=reached= porta il numero dell'obiettivo, oltre al testo. Prima solo il
+testo, e di due obiettivi uguali era sempre segnato il primo.
+
+Scartato: rifiutare un obiettivo uguale a un altro. Sono tuoi, e ne dai
+quanti ne vuoi.
+
+** Ciò che scrivi è di un garzone, non di un nome (2026-12-24)
+
+Il buffer dove scrivi si ritrova per il garzone a cui è, e prende il nome che
+lui ha adesso. Prima si ritrovava per nome: chi apriva un altro garzone con
+lo stesso nome trovava ciò che avevi scritto a quello di prima, e poteva
+mandarglielo.
+
+Ciò che resta scritto a un garzone chiuso resta nel suo buffer: lo butti tu.
+
 * Agenti che aprono agenti
 
 ** Gli strumenti sono i tuoi gesti (2026-12-19)

@@ -39,7 +39,7 @@
 ;; (STATUS . WHAT).  Helper: the agent sent a helper, ID, to do WHAT, and it works on its own.
 ;; Aside: EVENT happened to the helper ID, not to the agent.  Helped: the helper ID is back, well
 ;; or not, and TEXT is what it says.  Goal: you want TEXT of the garzone.  Reached: the agent says
-;; the goal TEXT is reached.
+;; the goal NUMBER, from 1 in the order they were set, is reached; TEXT is what it says.
 ;;
 ;; Not every agent says all of them: `ponteggio-sessione-tells' says which, for one in text.
 (sinopia-defdata ponteggio-told
@@ -60,7 +60,7 @@
   (aside id event)
   (helped id ok text)
   (goal text)
-  (reached text))
+  (reached number text))
 
 ;;;; The state after an event
 
@@ -72,8 +72,9 @@ you said, a request or a helper joins them; an answer, or a helper back, takes
 its own away.  The end of the turn takes the turn and the requests.
 
 While something is asked it waits, for the first; while a helper works, it
-works, even if the turn has ended; when the turn ends it is idle.  Whatever else
-the agent does, it works.  Its mode, a note and the goals change nothing.
+works, even if the turn has ended; when the turn ends, or the last helper is
+back after it, it is idle.  Whatever else the agent does, it works.  Its mode, a
+note and the goals change nothing.
 
 When it is ready it is idle, and nothing is open.  When it has ended it is gone,
 and nothing is open: what it had still to tell changes nothing, until it is
@@ -94,23 +95,22 @@ ready again, or a turn begins."
       (`(end) (list (ponteggio-state-gone)))
       ((guard (and (eq (car state) 'gone) (not (eq (car event) 'said)))) how)
       ((guard asked) (cons (ponteggio-state-waiting (nth 2 asked)) left))
-      ((or `(mode ,_) `(note ,_) `(goal ,_) `(reached ,_)) how)
-      ((and `(done ,_) (guard (not (assq 'helper left)))) (cons (ponteggio-state-idle) left))
+      ((or `(mode ,_) `(note ,_) `(goal ,_) `(reached . ,_)) how)
+      ((and (or `(done ,_) `(helped . ,_)) (guard (null left))) (list (ponteggio-state-idle)))
       (_ (cons (ponteggio-state-working) left)))))
 
 ;;;; What is known after an event
 
 (defun ponteggio-goals-after (goals event)
   "GOALS after EVENT: each (TEXT . REACHED), in the order they were set.
-A goal joins them; that it is reached marks the first one of that text not
-reached yet."
+A goal joins them; that one is reached marks it, by its number: two can say the
+same."
   (pcase event
     (`(goal ,text) (append goals (list (cons text nil))))
-    (`(reached ,text)
-     (let ((at (seq-position goals (cons text nil))))
-       (if at
-           (append (seq-take goals at) (list (cons text t)) (seq-drop goals (1+ at)))
-         goals)))
+    (`(reached ,number ,_)
+     (seq-map-indexed (pcase-lambda (`(,text . ,reached) place)
+                        (cons text (or reached (= (1+ place) number))))
+                      goals))
     (_ goals)))
 
 (defun ponteggio-reply-after (reply piece)
@@ -150,7 +150,7 @@ is in.  What there is not has no key."
       ((or `(done ,_) `(end)) (funcall without still 'did))
       (`(plan ,entries) (funcall with still 'plan entries))
       (`(mode ,id) (funcall with still 'mode id))
-      ((or `(goal ,_) `(reached ,_))
+      ((or `(goal ,_) `(reached . ,_))
        (funcall with still 'goals (ponteggio-goals-after (alist-get 'goals known) event)))
       (_ still))))
 

@@ -1204,7 +1204,7 @@ as envrc gives one."
     (result nil "no") (note "n") (ask 1 "Write" nil) (ask 2 "Bash" nil) (answered 1 t)
     (answered 2 nil) (answered 1 always) (done t) (done nil) (end) (change "a" "patch")
     (plan (("pending" . "a"))) (helper "h" "a") (helped "h" t "ok") (aside "h" (reply "z"))
-    (aside "h" (change "b" "p")) (goal "g") (reached "g") (reached "h"))
+    (aside "h" (change "b" "p")) (goal "g") (reached 1 "g") (reached 2 "h"))
   "Events of a session, few enough that they meet: answers find what they answer.")
 
 (ert-deftest ponteggio-sessione-laws-see-every-event ()
@@ -1287,7 +1287,8 @@ Nil if the lines the patch says were there are not."
 (defun ponteggio-test--shown (events)
   "What one reads of EVENTS, one after the other, as the buffer of a session has it."
   (car (seq-reduce (pcase-lambda (`(,text . ,before) event)
-                     (cons (concat text (ponteggio-sessione-show event before)) event))
+                     (cons (concat text (ponteggio-sessione-show event before))
+                           (ponteggio-sessione-after event before)))
                    events '("" . nil))))
 
 (ert-deftest ponteggio-state-follows-a-turn ()
@@ -1833,11 +1834,11 @@ never a terminal, which would run what it is sent."
 (ert-deftest ponteggio-sessione-goals-are-yours-and-the-agent-reaches-them ()
   "Goals set in a session; the agent reads them, and says one reached, with its tools."
   (let ((goals (lambda (events) (seq-reduce #'ponteggio-goals-after events nil))))
-    (should (equal (funcall goals '((goal "a") (said "x") (goal "b") (reached "b") (reached "c")))
+    (should (equal (funcall goals '((goal "a") (said "x") (goal "b") (reached 2 "b") (reached 3 "c")))
                    '(("a") ("b" . t))))
-    ;; Two of the same text: the first not reached is.
-    (should (equal (funcall goals '((goal "a") (goal "a") (reached "a") (reached "a") (reached "a")))
-                   '(("a" . t) ("a" . t))))
+    ;; Two of the same text: the one that is said is.
+    (should (equal (funcall goals '((goal "a") (goal "a") (reached 2 "a") (reached 2 "a")))
+                   '(("a") ("a" . t))))
     (should (equal (ponteggio-sessione-goals-line '(("a" . t) ("b"))) "Goals: [x] a · [ ] b"))
     (should (equal (ponteggio-sessione-goals-line nil) nil)))
   (with-temp-buffer

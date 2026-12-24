@@ -37,6 +37,10 @@
   (and (stringp text) (not (string-empty-p text))
        (split-string (string-remove-suffix "\n" text) "\n")))
 
+(defun ponteggio-acp--ends-p (text)
+  "Whether TEXT ends with a newline, or has no line to end."
+  (or (not (stringp text)) (string-empty-p text) (string-suffix-p "\n" text)))
+
 (defun ponteggio-acp--common (one two)
   "How many lines ONE and TWO, lists of lines, have the same from their start."
   (named-let count ((one one) (two two) (same 0))
@@ -47,12 +51,25 @@
 (defun ponteggio-acp-patch (diff)
   "DIFF, what ACP says of a file that changes, as a unified diff.
 DIFF has the path, the old text, if the file was there, and the new.  The diff
-is a hunk: the lines that changed, and three lines around them."
+is a hunk: the lines that changed, and three lines around them.  If only one of
+the two ends with a newline, that is a change too: the last line of the other
+says that it has none, as in every unified diff."
   ;; shortcut: one hunk, however far apart the changes are; a hunk each when they are far.
   ;; And if an agent gives a piece of the file, not all of it, lines count from the piece.
   (let* ((file (alist-get 'path diff))
-         (old (ponteggio-acp--lines (alist-get 'oldText diff)))
-         (new (ponteggio-acp--lines (alist-get 'newText diff)))
+         (old-text (alist-get 'oldText diff))
+         (new-text (alist-get 'newText diff))
+         ;; If neither has it nothing is said: a piece of a file has no newline either.
+         (alike (or (null (ponteggio-acp--lines old-text))
+                    (eq (ponteggio-acp--ends-p old-text) (ponteggio-acp--ends-p new-text))))
+         (lines-of (lambda (text)
+                     (let ((lines (ponteggio-acp--lines text)))
+                       (if (or alike (ponteggio-acp--ends-p text))
+                           lines
+                         (append (butlast lines)
+                                 (list (concat (car (last lines)) "\n\\ No newline at end of file")))))))
+         (old (funcall lines-of old-text))
+         (new (funcall lines-of new-text))
          (head (ponteggio-acp--common old new))
          (tail (min (ponteggio-acp--common (reverse old) (reverse new))
                     (- (length old) head) (- (length new) head)))
