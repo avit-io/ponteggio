@@ -1,0 +1,72 @@
+#+title: Proposta: un garzone ha più agenti
+#+subtitle: I livelli stanno nei valori, non nei comandi
+
+Da approvare prima del codice. Viene dopo i passi, e dopo [[https://github.com/avit-io/garzone][Garzone]], che è ancora al disegno.
+
+* Il problema
+
+Oggi un buffer è un garzone, e un garzone è un agente. Ma un garzone è una persona: un'identità, e
+più agenti. Se ogni livello diventa un comando, è una matrioska: cantiere, garzone, agente,
+aiutante, e a ogni gesto si chiede a quale.
+
+* L'idea
+
+*Apri e usi sempre la stessa cosa, il buffer di un agente. Il resto compare quando c'è.*
+
+* Le scelte
+
+1. *Aprire non cambia.* =C-c p g=, =C-c p S= e i due sul worktree aprono un garzone standard, con un
+   agente: lo stesso gesto, lo stesso buffer, nessuna scelta.
+2. *Il tipo è il prefisso, non un livello.* Col prefisso oggi si sceglie l'agente; qui si sceglie
+   il tipo, con una domanda sola. Un tipo è un nome, con il suo colore e il suo primo agente. I
+   tipi standard sono gli agenti di oggi, senza colore: chi non ne definisce altri non se ne accorge.
+3. *Un buffer è un agente.* I gesti nel buffer valgono per quell'agente, come oggi. In un garzone
+   non si entra.
+4. *=+= aggiunge un agente.* Nell'elenco, su un garzone, =+= gli apre un altro agente. Per un altro
+   garzone c'è =C-c p g=.
+5. *Si va dritti a chi chiede.* =ponteggio-next= porta al buffer dell'agente che aspetta, di
+   qualunque garzone. =ponteggio-show= resta piatto, come =C-x b=.
+6. *La profondità si vede solo se c'è.* Nell'elenco un garzone con un agente è una riga, quella di
+   oggi. Con più agenti, stanno sotto la riga, dove c'è il dettaglio.
+7. *Un aiutante non ha un buffer.* È ciò che un agente fa al suo interno: resta nel dettaglio.
+8. *Chiuso l'ultimo agente, il garzone non c'è più.* =C-x k= chiude un agente. Nell'elenco =k= su
+   un garzone chiude i suoi agenti, e lo chiede una volta.
+
+* I tasti
+
+| Gesto                           | Oggi                          | Con questa proposta                   |
+|---------------------------------+-------------------------------+---------------------------------------|
+| =g=, =S=, =w g=, =w S=          | apre un garzone               | lo stesso: nasce con un agente        |
+| il prefisso                     | quale agente                  | quale tipo, che dice anche l'agente   |
+| =n=, =b=, =r=, =s=, =G=         | sul garzone                   | sull'agente: lo stesso buffer         |
+| =+= nell'elenco, su un garzone  | un altro garzone nel cantiere | un altro agente in quel garzone       |
+| =+= nell'elenco, su un cantiere | un garzone lì                 | lo stesso                             |
+| =k= nell'elenco, su un garzone  | lo chiude                     | chiude i suoi agenti, chiedendo       |
+| =C-x k= in un buffer            | chiude il garzone             | chiude quell'agente                   |
+
+Nessun comando nuovo, e un'opzione: i tipi, accanto a =ponteggio-agents=.
+
+* Le leggi
+
+| Legge                                 | Che cosa dice                                                            |
+|---------------------------------------+--------------------------------------------------------------------------|
+| =garzone-standard-is-as-today=        | un garzone standard, con un agente, si apre, si vede e si usa come oggi  |
+| =garzone-buffer-is-of-one-agent=      | un buffer di Ponteggio è di un agente solo, e di un garzone solo         |
+| =garzone-next-goes-to-who-asks=       | =ponteggio-next= va al buffer dell'agente che chiede, non al garzone     |
+| =garzone-of-one-agent-is-one-row=     | nell'elenco un garzone con un agente è una riga sola                     |
+| =garzone-ends-with-its-last-agent=    | chiuso l'ultimo suo agente, un garzone non è più nell'elenco             |
+
+* Le parole che cambiano
+
+| Parola    | Oggi                                    | Qui                                              |
+|-----------+-----------------------------------------+--------------------------------------------------|
+| *garzone* | un agente al lavoro, nel suo buffer     | una persona: un'identità, e i suoi agenti        |
+| *tipo*    |                                         | un nome, con un colore e il primo agente         |
+
+Il colore è di Garzone, e lì non è ancora scritto.
+
+* Da decidere
+
+1. *Quale agente apre =+=.* Una domanda, come il prefisso: quale agente. E in quale canale.
+2. *Che cosa dice la riga di un garzone con più agenti*: lo stato, e l'«in breve».
+3. *Il nome di un buffer*, quando gli agenti sono più d'uno.
