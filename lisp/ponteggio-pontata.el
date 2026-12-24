@@ -32,7 +32,20 @@
 (require 'cl-lib)
 (require 'seq)
 (require 'subr-x)
+(require 'mestiere-events)
 (require 'sinopia-sum)
+
+;;;; Of the kit, by the names they have here
+
+(defalias 'ponteggio-state-idle #'mestiere-state-idle)
+(defalias 'ponteggio-state-working #'mestiere-state-working)
+(defalias 'ponteggio-state-waiting #'mestiere-state-waiting)
+(defalias 'ponteggio-state-gone #'mestiere-state-gone)
+(defconst ponteggio-state mestiere-state "The card `mestiere-state' of the kit.")
+(defalias 'ponteggio-first-line #'mestiere-first-line)
+(defalias 'ponteggio-brief #'mestiere-brief)
+(defalias 'ponteggio-tool-what #'mestiere-tool-what)
+
 
 (defgroup ponteggio nil
   "Agents in Emacs buffers, and who waits for you."
@@ -55,15 +68,6 @@
 ;; to give.  It is what is needed to start it again.
 (sinopia-defdata ponteggio-what
   (garzone id agent space channel worktree))
-
-;; Idle: it has finished, or has not begun.  Working: leave it.  Waiting: it cannot go on
-;; without you; TOOL is the name of what it asks leave to use, or nil if it asks something
-;; else.  Gone: nobody is there any more.
-(sinopia-defdata ponteggio-state
-  (idle)
-  (working)
-  (waiting tool)
-  (gone))
 
 ;; When it stopped working, and whether you know.  Never: it works, or has not begun.  Unseen: it
 ;; stopped at TIME, and no window has shown it since.  It is beside the state, and not in it: the
@@ -287,17 +291,6 @@ changed then, would be drawn as it was until the next key."
   (remove-hook 'minibuffer-exit-hook #'ponteggio-finished--look-after)
   (ponteggio-finished-look-soon))
 
-(defun ponteggio-first-line (text)
-  "The first line of TEXT that says something, or the empty string.
-A fence of Markdown, which agents put around what a tool gave, says nothing."
-  (or (seq-find (lambda (line) (not (or (string-blank-p line) (string-prefix-p "```" line))))
-                (split-string text "\n"))
-      ""))
-
-(defun ponteggio-brief (text)
-  "The first line of TEXT that says something, and of that what fits in a line."
-  (truncate-string-to-width (ponteggio-first-line text) 160 nil nil "…"))
-
 (defun ponteggio-deaf (buffer)
   "Why nothing can be said now to the garzone in BUFFER, in words; nil if it can.
 In text it takes a turn at a time.  In a terminal it takes what is typed, also
@@ -312,25 +305,6 @@ when it waits: and then a line, and the return after it, would be your answer."
             ((eq state 'waiting) "It waits for your answer: go to it and give it there")))))
 
 ;;;; What a tool is used for, in words
-
-(defun ponteggio-tool-what (input)
-  "What a tool is given in INPUT, the part of it that says most: a text.
-INPUT is what an agent gives a tool: an object, as an alist or as its JSON.  A
-command, a file, what is searched; or else the first text there is."
-  (let* ((object (if (stringp input)
-                     (ignore-errors (json-parse-string input :object-type 'alist :null-object nil))
-                   input))
-         (object (and (listp object) (seq-filter #'consp object)))
-         (text (lambda (value)
-                 (pcase value
-                   ((and (pred stringp) (guard (not (string-blank-p value)))) value)
-                   ;; A command can be the list of its words.
-                   ((and (or (pred vectorp) (pred consp)) (guard (seq-every-p #'stringp value)))
-                    (string-join value " "))))))
-    (or (seq-some (lambda (key) (funcall text (alist-get key object)))
-                  '(command file_path path notebook_path pattern query url description))
-        (seq-some (lambda (field) (and (stringp (cdr field)) (funcall text (cdr field)))) object)
-        "")))
 
 (defun ponteggio-tool-words (tool what space)
   "How one reads that TOOL, a name or nil, is used for WHAT, in SPACE.

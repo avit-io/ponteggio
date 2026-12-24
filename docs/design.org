@@ -1036,8 +1036,8 @@ Passarci sopra mentre scegli un buffer non toglie niente; sceglierlo sì.
 
 | Legge                                         | Che cosa dice                                                                                   |
 |-----------------------------------------------+-------------------------------------------------------------------------------------------------|
-| =ponteggio-event-codec-there-and-back=        | un hook scritto e riletto è lo stesso                                                           |
-| =ponteggio-event-codec-settles=               | un hook riscritto una volta non cambia più                                                      |
+| =mestiere-hook-codec-there-and-back=          | un hook scritto e riletto è lo stesso                                                           |
+| =mestiere-hook-codec-settles=                 | un hook riscritto una volta non cambia più                                                      |
 | =hook-tells-the-state=                        | da ogni sequenza di hook, lo stato è quello della tabella qui sopra                             |
 | =ponteggio-sessione-patch-gives-the-new-text= | la patch di una modifica, applicata al vecchio, dà il nuovo                                     |
 

@@ -21,8 +21,36 @@
 ;;; Code:
 
 (require 'seq)
+(require 'mestiere-events)
 (require 'sinopia-sum)
 (require 'ponteggio-pontata)
+
+;;;; Of the kit, by the names they have here
+
+(defalias 'ponteggio-told-ready #'mestiere-told-ready)
+(defalias 'ponteggio-told-mode #'mestiere-told-mode)
+(defalias 'ponteggio-told-said #'mestiere-told-said)
+(defalias 'ponteggio-told-reply #'mestiere-told-reply)
+(defalias 'ponteggio-told-use #'mestiere-told-use)
+(defalias 'ponteggio-told-result #'mestiere-told-result)
+(defalias 'ponteggio-told-note #'mestiere-told-note)
+(defalias 'ponteggio-told-ask #'mestiere-told-ask)
+(defalias 'ponteggio-told-answered #'mestiere-told-answered)
+(defalias 'ponteggio-told-done #'mestiere-told-done)
+(defalias 'ponteggio-told-end #'mestiere-told-end)
+(defalias 'ponteggio-told-change #'mestiere-told-change)
+(defalias 'ponteggio-told-plan #'mestiere-told-plan)
+(defalias 'ponteggio-told-helper #'mestiere-told-helper)
+(defalias 'ponteggio-told-aside #'mestiere-told-aside)
+(defalias 'ponteggio-told-helped #'mestiere-told-helped)
+(defalias 'ponteggio-told-goal #'mestiere-told-goal)
+(defalias 'ponteggio-told-reached #'mestiere-told-reached)
+(defconst ponteggio-told mestiere-told "The card `mestiere-told' of the kit.")
+(defalias 'ponteggio-state-after #'mestiere-state-after)
+(defalias 'ponteggio-goals-after #'mestiere-goals-after)
+(defalias 'ponteggio-reply-after #'mestiere-reply-after)
+(defalias 'ponteggio-known-after #'mestiere-known-after)
+
 
 ;;;; Events
 
@@ -41,118 +69,11 @@
 ;; or not, and TEXT is what it says.  Goal: you want TEXT of the garzone.  Reached: the agent says
 ;; the goal NUMBER, from 1 in the order they were set, is reached; TEXT is what it says.
 ;;
-;; Not every agent says all of them: `ponteggio-sessione-tells' says which, for one in text.
-(sinopia-defdata ponteggio-told
-  (ready id modes)
-  (mode id)
-  (said text)
-  (reply text)
-  (use tool input)
-  (result ok text)
-  (note text)
-  (ask id tool request)
-  (answered id yes)
-  (done ok)
-  (end)
-  (change file patch)
-  (plan entries)
-  (helper id what)
-  (aside id event)
-  (helped id ok text)
-  (goal text)
-  (reached number text))
+
 
 ;;;; The state after an event
 
-(defun ponteggio-state-after (how event)
-  "How a garzone is after EVENT: HOW and the answer are (STATE . PENDING).
-STATE is a `ponteggio-state', and PENDING what is open, in the order it came:
-the turn, what you said, the requests for leave, and the helpers at work.  What
-you said, a request or a helper joins them; an answer, or a helper back, takes
-its own away.  The end of the turn takes the turn and the requests.
-
-While something is asked it waits, for the first; while a helper works, it
-works, even if the turn has ended; when the turn ends, or the last helper is
-back after it, it is idle.  Whatever else the agent does, it works.  Its mode, a
-note and the goals change nothing.
-
-When it is ready it is idle, and nothing is open.  When it has ended it is gone,
-and nothing is open: what it had still to tell changes nothing, until it is
-ready again, or a turn begins."
-  (pcase-let* ((`(,state . ,pending) how)
-               (without (lambda (tag id)
-                          (seq-remove (lambda (open) (equal (seq-take open 2) (list tag id)))
-                                      pending)))
-               (left (pcase event
-                       ((or `(said . ,_) `(ask . ,_) `(helper . ,_)) (append pending (list event)))
-                       (`(answered ,id ,_) (funcall without 'ask id))
-                       (`(helped ,id . ,_) (funcall without 'helper id))
-                       (`(done ,_) (seq-filter (lambda (open) (eq (car open) 'helper)) pending))
-                       (_ pending)))
-               (asked (seq-find (lambda (open) (eq (car open) 'ask)) left)))
-    (pcase event
-      (`(ready . ,_) (list (ponteggio-state-idle)))
-      (`(end) (list (ponteggio-state-gone)))
-      ((guard (and (eq (car state) 'gone) (not (eq (car event) 'said)))) how)
-      ((guard asked) (cons (ponteggio-state-waiting (nth 2 asked)) left))
-      ((or `(mode ,_) `(note ,_) `(goal ,_) `(reached . ,_)) how)
-      ((and (or `(done ,_) `(helped . ,_)) (guard (null left))) (list (ponteggio-state-idle)))
-      (_ (cons (ponteggio-state-working) left)))))
-
 ;;;; What is known after an event
-
-(defun ponteggio-goals-after (goals event)
-  "GOALS after EVENT: each (TEXT . REACHED), in the order they were set.
-A goal joins them; that one is reached marks it, by its number: two can say the
-same."
-  (pcase event
-    (`(goal ,text) (append goals (list (cons text nil))))
-    (`(reached ,number ,_)
-     (seq-map-indexed (pcase-lambda (`(,text . ,reached) place)
-                        (cons text (or reached (= (1+ place) number))))
-                      goals))
-    (_ goals)))
-
-(defun ponteggio-reply-after (reply piece)
-  "The first line of a reply after PIECE of it, REPLY being what there was.
-Once there is a line that says something, and is whole, the rest adds nothing."
-  (let* ((text (concat reply piece))
-         (whole (substring text 0 (or (string-match-p "\n[^\n]*\\'" text) 0)))
-         (first (ponteggio-first-line whole)))
-    (if (string-empty-p first) text (concat first "\n"))))
-
-(defun ponteggio-known-after (known event)
-  "What is known of a garzone after EVENT, KNOWN being what was: an alist.
-`said' is what you said last: with it a turn begins, and what was of the one
-before is forgotten.  `did' is the last tool it used in the turn, with what it
-gave it, (TOOL . WHAT).  `reply' is how its last reply begins, and `piece' is
-there while that can go on.  `plan' is what it means to do, each a pair
-\(STATUS . WHAT); `goals' are yours, each (TEXT . REACHED); `mode' is the one it
-is in.  What there is not has no key."
-  (pcase-let* ((with (lambda (known key value)
-                       (append (seq-remove (lambda (one) (eq (car one) key)) known)
-                               (and value (list (cons key value))))))
-               (without (lambda (known &rest keys)
-                          (seq-remove (lambda (one) (memq (car one) keys)) known)))
-               (still (if (eq (car event) 'reply) known (funcall without known 'piece))))
-    (pcase event
-      (`(ready . ,_) (funcall without still 'did 'plan))
-      (`(said ,text)
-       (funcall with (funcall without still 'did 'plan 'reply) 'said
-                (and (not (string-blank-p text)) text)))
-      (`(reply ,text)
-       (funcall with
-                (funcall with still 'reply
-                         (ponteggio-reply-after (and (alist-get 'piece known) (alist-get 'reply known))
-                                                text))
-                'piece t))
-      (`(use ,tool ,input) (funcall with still 'did (cons tool (ponteggio-tool-what input))))
-      ((or `(done ,_) `(end)) (funcall without still 'did))
-      (`(plan ,entries) (funcall with still 'plan entries))
-      (`(mode ,id) (funcall with still 'mode id))
-      ((or `(goal ,_) `(reached . ,_))
-       (funcall with still 'goals (ponteggio-goals-after (alist-get 'goals known) event)))
-      (_ still))))
 
 ;;;; On the buffer
 

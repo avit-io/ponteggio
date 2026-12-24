@@ -45,6 +45,39 @@
         "type": "github"
       }
     },
+    "mestiere": {
+      "inputs": {
+        "capitolato": [
+          "capitolato"
+        ],
+        "nixpkgs": [
+          "sinopia",
+          "nixpkgs"
+        ],
+        "ocra": [
+          "ocra"
+        ],
+        "sinopia": [
+          "sinopia"
+        ],
+        "taccuino": [
+          "taccuino"
+        ]
+      },
+      "locked": {
+        "lastModified": 1798095702,
+        "narHash": "sha256-OclKo3hUArTfonfOGntjlWvQhbMqXollk6v1gxOH1sE=",
+        "owner": "avit-io",
+        "repo": "mestiere",
+        "rev": "f15b2aab85c6c8f38bfcbb46ab29e5bef8512670",
+        "type": "github"
+      },
+      "original": {
+        "owner": "avit-io",
+        "repo": "mestiere",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1796759870,
@@ -113,6 +146,7 @@
     "root": {
       "inputs": {
         "capitolato": "capitolato",
+        "mestiere": "mestiere",
         "nixpkgs": [
           "sinopia",
           "nixpkgs"
