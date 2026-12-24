@@ -38,10 +38,10 @@
 Nobody has looked at it since."
   (pcase-let* ((`((,state . ,open) . ,finished)
                 (seq-reduce (pcase-lambda (`(,how . ,finished) event)
-                              (let ((after (ponteggio-state-after how event)))
+                              (let ((after (mestiere-state-after how event)))
                                 (cons after (ponteggio-finished-after finished (car how) (car after) 0))))
                             told '(((idle)) . (never)))))
-    (list state open (seq-reduce #'ponteggio-known-after told nil) finished)))
+    (list state open (seq-reduce #'mestiere-known-after told nil) finished)))
 
 (defun ponteggio-snapshot-test--gen ()
   "A generator of what a snapshot is made of: (ALL SELECTED).

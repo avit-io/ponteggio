@@ -8,7 +8,7 @@
 ;; takes what one says; the buffer is Emacs's, and what is in it is text one can search and move
 ;; in.
 ;;
-;; What happens in it is events, a sum, `ponteggio-told', and from there it is values.  Where they
+;; What happens in it is events, a sum, `mestiere-told', and from there it is values.  Where they
 ;; come from is the channel of the session: an agent that speaks ACP, `ponteggio-acp', or a model
 ;; with Ponteggio's harness, `ponteggio-harness'.  What one reads of an event is a string,
 ;; `ponteggio-sessione-show', and the buffer is the events shown one after the other: nothing
@@ -47,7 +47,7 @@
 ;; that says how it does them; what holds for all of them is in the commands, below.
 
 (cl-defgeneric ponteggio-canale-tells (channel)
-  "The tags of `ponteggio-told' that CHANNEL can tell.")
+  "The tags of `mestiere-told' that CHANNEL can tell.")
 
 (cl-defgeneric ponteggio-canale-run (channel buffer)
   "Begin, or take up again, with CHANNEL the session that BUFFER is.")
@@ -78,7 +78,7 @@ If it cannot be, THEN is not called, and a note says why."
 ;;;; What one reads
 
 (defun ponteggio-sessione--shown (event)
-  "What one reads of EVENT, a `ponteggio-told', whatever came before it."
+  "What one reads of EVENT, a `mestiere-told', whatever came before it."
   (pcase-exhaustive event
     (`(ready . ,_) "")
     (`(mode ,id) (format "  # the mode is %s\n" id))
@@ -87,9 +87,9 @@ If it cannot be, THEN is not called, and a note says why."
     (`(use ,tool ,input)
      (if (string-empty-p input)
          (format "\n[%s]\n" tool)
-       (format "\n[%s] %s\n" tool (ponteggio-brief input))))
+       (format "\n[%s] %s\n" tool (mestiere-brief input))))
     (`(result ,ok ,text)
-     (let ((brief (ponteggio-brief text)))
+     (let ((brief (mestiere-brief text)))
        (if (string-empty-p brief) "" (format "  %s %s\n" (if ok "=" "!") brief))))
     (`(note ,text) (format "  # %s\n" text))
     (`(ask ,_ ,tool ,_)
@@ -115,12 +115,12 @@ If it cannot be, THEN is not called, and a note says why."
          (concat (mapconcat (lambda (line) (concat "  | " line)) (split-string text "\n") "\n")
                  "\n"))))
     (`(helped ,_ ,ok ,text)
-     (format "  %s helper: %s\n" (if ok "=" "!") (ponteggio-brief text)))
+     (format "  %s helper: %s\n" (if ok "=" "!") (mestiere-brief text)))
     (`(goal ,text) (format "\n[goal] %s\n" text))
     (`(reached ,_ ,text) (format "  = goal reached: %s\n" text))))
 
 (defun ponteggio-sessione-show (event &optional before)
-  "What one reads of EVENT, a `ponteggio-told', after BEFORE: a string.
+  "What one reads of EVENT, a `mestiere-told', after BEFORE: a string.
 The buffer of a session is its events, shown one after the other.  A reply
 comes in pieces: a piece after a piece goes on the same line, and what follows
 the last piece begins a line of its own.  BEFORE is what
@@ -159,7 +159,7 @@ Options are told by their kind, since their ids are each agent's own."
                        (alist-get 'options request))))
 
 (defun ponteggio-sessione-tells (what)
-  "The tags of `ponteggio-told' the agent of WHAT can tell, a session.
+  "The tags of `mestiere-told' the agent of WHAT can tell, a session.
 Nil for what is no session, or whose agent does not say."
   (pcase (and (ponteggio-text-p what) (ponteggio-garzone--agent what))
     (`(agent ,_ ,_ ,_ ,(and channel (pred consp))) (ponteggio-canale-tells channel))))
@@ -202,7 +202,7 @@ Point, and any window that shows the end, follow what is added."
   "The mode the agent must be in before it is told the first; nil for any.")
 
 (defun ponteggio-sessione-event (buffer event)
-  "Take EVENT, a `ponteggio-told', for the session in BUFFER.
+  "Take EVENT, a `mestiere-told', for the session in BUFFER.
 This is where the buffer of a session changes, and only here: its state, and
 what is known of it; the id and the modes the agent gives it; its header, which
 says its goals; and its text, to which what the event shows is added."
@@ -434,7 +434,7 @@ The header says the goals, and the agent reads them, and says when one is
 reached, with the tools it is given: goals and goal-reached."
   (interactive (list (read-string "Goal: ")) ponteggio-sessione-mode)
   (when (string-blank-p text) (user-error "No goal"))
-  (ponteggio-sessione-event (current-buffer) (ponteggio-told-goal (string-trim text))))
+  (ponteggio-sessione-event (current-buffer) (mestiere-told-goal (string-trim text))))
 
 (defun ponteggio-sessione-goals-text (goals)
   "GOALS as the agent reads them: a line each, its number, reached or not, what."
@@ -454,7 +454,7 @@ NUMBER is what the agent gives, a string or a number, and it may be anything:
                 (nth (1- n) (ponteggio-known 'goals buffer)))
       ('nil (sinopia-err (format "No goal %s: the tool goals gives those there are" number)))
       (`(,text . ,_)
-       (ponteggio-sessione-event buffer (ponteggio-told-reached n text))
+       (ponteggio-sessione-event buffer (mestiere-told-reached n text))
        (sinopia-ok (format "Goal %s is reached: %s" number text))))))
 
 (defun ponteggio-sessione-stop ()

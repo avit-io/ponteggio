@@ -4,6 +4,9 @@ EMACS   ?= emacs
 # Sinopia (avit-io/sinopia): a clone beside this one, or SINOPIA=… its root. Its lisp/ is the
 # library, and its tools/good-parts.el is the check of the subset this is written in.
 SINOPIA ?= ../sinopia
+# Mestiere (avit-io/mestiere), which stands between an agent and this: a clone beside this one, or
+# MESTIERE=… its root.
+MESTIERE ?= ../mestiere
 # Spolvero (avit-io/spolvero), which the pages are written on: a clone beside this one, or
 # SPOLVERO=… its root.
 SPOLVERO ?= ../spolvero
@@ -24,12 +27,12 @@ CAPITOLATO ?= ../capitolato
 
 # The laws, as tests of ERT. The ones of the effect give the frame of the batch a size.
 test:
-	$(EMACS) --batch -Q -L lisp -L $(ACP) -L $(MCP) -L $(SINOPIA)/lisp -L $(SPOLVERO)/lisp -l $(SINOPIA)/tools/good-parts.el \
+	$(EMACS) --batch -Q -L lisp -L $(ACP) -L $(MCP) -L $(SINOPIA)/lisp -L $(MESTIERE)/lisp -L $(SPOLVERO)/lisp -l $(SINOPIA)/tools/good-parts.el \
 	  $(patsubst %,-l %,$(wildcard test/*-test.el)) -f ert-run-tests-batch-and-exit
 
 # No warning is let through.
 compile:
-	$(EMACS) --batch -Q -L lisp -L $(ACP) -L $(MCP) -L $(SINOPIA)/lisp -L $(SPOLVERO)/lisp --eval '(setq byte-compile-error-on-warn t)' \
+	$(EMACS) --batch -Q -L lisp -L $(ACP) -L $(MCP) -L $(SINOPIA)/lisp -L $(MESTIERE)/lisp -L $(SPOLVERO)/lisp --eval '(setq byte-compile-error-on-warn t)' \
 	  -f batch-byte-compile lisp/*.el; \
 	  status=$$?; rm -f lisp/*.elc; exit $$status
 

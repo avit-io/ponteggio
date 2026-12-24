@@ -397,6 +397,20 @@ niente registro, niente oggetti nuovi.
 Agente, strumento e harness non sono somme di Sinopia: hanno dentro delle
 funzioni, e su una funzione non c'è legge da provare.
 
+** Ciò che non sa di buffer è Mestiere (2026-12-24)
+
+Gli eventi, lo stato, i lettori e l'harness erano già funzioni su valori, ma per
+usarli serviva Ponteggio. Ora sono una libreria, [[https://github.com/avit-io/mestiere][Mestiere]], che non sa chi la
+guarda. Le leggi di qui sono rimaste dov'erano: provano che Ponteggio, sopra il
+kit, fa ciò che faceva.
+
+- Restano con il nome di qui i tre che si scrivono in =ponteggio-agents=:
+  =ponteggio-event-codec=, =ponteggio-harness-lettore= e
+  =ponteggio-harness-operaio=. Gli altri hanno un nome solo, quello di Mestiere.
+- Il comando di ogni agente, come gli si danno gli hook e che cosa racconta
+  davvero restano qui: Mestiere non sa quale agente sia.
+- I tuoi gesti, quelli del capocantiere, restano qui: agiscono su Emacs.
+
 ** Di un obiettivo si dice il numero (2026-12-24)
 
 =reached= porta il numero dell'obiettivo, oltre al testo. Prima solo il

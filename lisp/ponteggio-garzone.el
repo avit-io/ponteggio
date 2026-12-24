@@ -1,6 +1,6 @@
 ;;; ponteggio-garzone.el --- An agent in a terminal: its events, its state  -*- lexical-binding: t; -*-
 
-;; Package-Requires: ((emacs "30.1") (sinopia "0.1.0"))
+;; Package-Requires: ((emacs "30.1") (sinopia "0.1.0") (mestiere "0.1.0"))
 
 ;;; Commentary:
 ;; A garzone is the boy of the workshop: here an agent that writes code, Claude Code, in a
@@ -14,9 +14,9 @@
 ;; in its files and only the agents started here tell.  The command is one line, the same for
 ;; every event: it hands the event to this Emacs with emacsclient.
 ;;
-;; From there it is values.  The JSON is a string that means something: `ponteggio-event-codec'
-;; reads it into an event, a sum, and `ponteggio-event-told' says it in the language of every
-;; garzone.  From there on nothing is of the terminal: the state is in `ponteggio-events'.
+;; From there it is values.  The JSON is a string that means something, and Mestiere reads it:
+;; `mestiere-hook-codec' into an event, a sum, and `mestiere-hook-told' says it in the language of
+;; every garzone.  From there on nothing is of the terminal: the state is in `ponteggio-events'.
 ;;
 ;; Emacs has to be a server, for emacsclient to reach it: `server-start', or emacs --daemon.
 ;; Claude Code tells when it asks leave, not when leave is given: the key one gives it with is
@@ -38,7 +38,7 @@
 (require 'seq)
 (require 'subr-x)
 (require 'server)
-(require 'sinopia-law)
+(require 'mestiere-hooks)
 (require 'sinopia-sum)
 (require 'sinopia-codec)
 (require 'ponteggio-pontata)
@@ -73,134 +73,11 @@ window, where the buffer is shown if it is."
   :type 'function
   :group 'ponteggio)
 
-;;;; Events
-
-;; What a garzone tells.  Start and end are of the session; compact is that it made a summary of
-;; the conversation to go on with, by itself or because you asked; prompt is a message of yours, TEXT,
-;; or a turn it begins by itself; tool is a tool that has finished, well or badly, and INPUT is
-;; what it was given, an object as an alist; permission is that it needs leave to use TOOL with
-;; INPUT; notice is a notification of KIND; stop is the end of a turn, and TEXT what it answered.
-;; What an agent does not say is the empty string, or nil for INPUT.
-(sinopia-defdata ponteggio-event
-  (start)
-  (compact)
-  (prompt text)
-  (tool tool input)
-  (permission tool input)
-  (notice kind)
-  (stop text)
-  (end))
-
-(defconst ponteggio-garzone-hooks
-  '(("SessionStart" . start)
-    ("UserPromptSubmit" . prompt)
-    ("PostToolUse" . tool)
-    ("PostToolUseFailure" . tool)
-    ("PostToolBatch" . tool)
-    ("PermissionRequest" . permission)
-    ("Notification" . notice)
-    ("Stop" . stop)
-    ("StopFailure" . stop)
-    ("Interrupt" . stop)
-    ("SessionEnd" . end))
-  "The events of Claude Code that are listened to, each with what it is read as.")
-
-(defconst ponteggio-garzone-asking
-  '("permission_prompt" "elicitation_dialog" "elicitation_url_dialog" "agent_needs_input")
-  "The kinds of notification that say the agent cannot go on without you.")
-
-(defun ponteggio-event--parse (string)
-  "The event that STRING says, the JSON a hook is given; or an error."
-  (let* ((object (json-parse-string string :object-type 'alist :null-object nil))
-         (text (lambda (key)
-                 (let ((value (alist-get key object)))
-                   (if (stringp value) value (signal 'wrong-type-argument (list key value))))))
-         ;; These say more of the event, and it is one without them.
-         (said (lambda (key) (let ((value (alist-get key object))) (if (stringp value) value ""))))
-         (input (let ((value (alist-get 'tool_input object))) (and (listp value) value))))
-    (pcase-exhaustive (cdr (assoc (funcall text 'hook_event_name) ponteggio-garzone-hooks))
-      ;; The hook of a session that begins is run after a summary too, in the middle of a turn.
-      ('start (if (equal (funcall said 'source) "compact")
-                  (ponteggio-event-compact)
-                (ponteggio-event-start)))
-      ('prompt (ponteggio-event-prompt (funcall said 'prompt)))
-      ('tool (ponteggio-event-tool (funcall said 'tool_name) input))
-      ('permission (ponteggio-event-permission (funcall text 'tool_name) input))
-      ('notice (ponteggio-event-notice (funcall text 'notification_type)))
-      ('stop (ponteggio-event-stop (funcall said 'last_assistant_message)))
-      ('end (ponteggio-event-end)))))
-
-(defun ponteggio-event--render (event)
-  "EVENT as the JSON of a hook, with the fields that say it and no other."
-  (let ((named (lambda (kind) (car (rassq kind ponteggio-garzone-hooks)))))
-    (json-serialize
-     (pcase-exhaustive event
-       (`(,(and kind (or 'tool 'permission)) ,tool ,input)
-        `((hook_event_name . ,(funcall named kind)) (tool_name . ,tool) (tool_input . ,input)))
-       ('(compact) `((hook_event_name . ,(funcall named 'start)) (source . "compact")))
-       (`(prompt ,text) `((hook_event_name . ,(funcall named 'prompt)) (prompt . ,text)))
-       (`(stop ,text)
-        `((hook_event_name . ,(funcall named 'stop)) (last_assistant_message . ,text)))
-       (`(notice ,kind)
-        `((hook_event_name . ,(funcall named 'notice)) (notification_type . ,kind)))
-       (`(,kind) `((hook_event_name . ,(funcall named kind))))))))
-
-(defconst ponteggio-event-codec
-  (sinopia-codec
-   :name 'ponteggio-event-codec
-   :parse #'ponteggio-event--parse
-   :render #'ponteggio-event--render
-   :gen (sinopia-gen-one-of
-         (list (sinopia-gen-element (list (ponteggio-event-start) (ponteggio-event-compact)
-                                          (ponteggio-event-end)))
-               (sinopia-gen-map #'ponteggio-event-prompt (sinopia-gen-string "ab \nè"))
-               (sinopia-gen-map #'ponteggio-event-stop (sinopia-gen-string "ab \nè"))
-               (sinopia-gen-map
-                (pcase-lambda (`(,make ,tool ,input)) (funcall make tool input))
-                (sinopia-gen-tuple
-                 (list (sinopia-gen-element (list #'ponteggio-event-permission #'ponteggio-event-tool))
-                       (sinopia-gen-element '("Bash" "Edit" "Write" "mcp__files__read"))
-                       (sinopia-gen-element
-                        '(nil ((command . "rm -rf \"build\"\nls") (timeout . 5))
-                              ((file_path . "/w/api/a.el") (content . "é\n"))
-                              ((edits . [((old . "a") (new . "b"))])))))))
-               (sinopia-gen-map #'ponteggio-event-notice
-                                (sinopia-gen-element (append ponteggio-garzone-asking
-                                                             '("idle_prompt" "auth_success")))))))
-  "An event of a garzone: the JSON a hook of Claude Code is given, and the event.
-Of the JSON only what says the event is read.  An event it is not listened to
-is not read, and neither is one that lacks the field that says it.")
-
-;;;; From a hook to what is told
-
-(defun ponteggio-event-told (event)
-  "What EVENT, of a hook, says in the language of every garzone: a list.
-An agent in its terminal does not say when you answer.  The key you answer with
-does, `ponteggio-garzone-hear-answer', and whatever comes after a request closes
-it.  But a notification does not: if it asks, it is one more
-request, and the first that was asked is the one that is said; if it does not,
-it is nothing.  Nor is a summary: who worked works, and who was idle is idle.
-A request has what the tool is given where ACP has it."
-  (let ((closed (ponteggio-told-answered 'hook t)))
-    (pcase-exhaustive event
-      (`(start) (list (ponteggio-told-ready nil nil)))
-      (`(compact) nil)
-      (`(prompt ,text) (list closed (ponteggio-told-said text)))
-      (`(tool ,tool ,input)
-       (append (list closed)
-               (and (not (string-empty-p tool))
-                    (list (ponteggio-told-use tool (json-serialize input))))
-               (list (ponteggio-told-result t ""))))
-      (`(permission ,tool ,input)
-       (list closed (ponteggio-told-ask 'hook tool `((toolCall (rawInput . ,input))))))
-      (`(notice ,kind)
-       (and (member kind ponteggio-garzone-asking) (list (ponteggio-told-ask 'hook nil nil))))
-      (`(stop ,text)
-       (append (and (not (string-blank-p text)) (list (ponteggio-told-reply text)))
-               (list (ponteggio-told-done t))))
-      (`(end) (list (ponteggio-told-end))))))
-
 ;;;; The way in
+
+(defconst ponteggio-event-codec mestiere-hook-codec
+  "What reads the hooks of an agent that has those of Claude Code.
+It is `mestiere-hook-codec': by this name one writes it in `ponteggio-agents'.")
 
 (defun ponteggio-garzone--read (codec payload)
   "The event that CODEC reads in PAYLOAD, what an agent hands, in base64: a result."
@@ -222,7 +99,7 @@ run that is past, changes nothing.  The answer is nil: a hook has nothing to
 hear."
   (when-let* ((buffer (ponteggio-garzone-of-token token)))
     (pcase (ponteggio-garzone--told buffer payload)
-      (`(ok ,event) (ponteggio-state-tell buffer (ponteggio-event-told event)))))
+      (`(ok ,event) (ponteggio-state-tell buffer (mestiere-hook-told event)))))
   nil)
 
 ;;;; Your answer, in its terminal
@@ -251,7 +128,7 @@ there is another request after that one, its next hook says so."
   (when (and (memq this-command ponteggio-garzone-typing)
              (memq last-command-event ponteggio-garzone-answers)
              (assq 'ask ponteggio-buffer-pending))
-    (ponteggio-state-tell (current-buffer) (list (ponteggio-told-answered 'hook t)))))
+    (ponteggio-state-tell (current-buffer) (list (mestiere-told-answered 'hook t)))))
 
 ;; It stays when the mode of the buffer changes, as what the buffer is does.
 (put 'ponteggio-garzone-hear-answer 'permanent-local-hook t)
@@ -292,7 +169,7 @@ COMMAND is the program and its arguments, a list of strings.  LAUNCH takes
 COMMAND and gives (ARGUMENTS . ENVIRONMENT): what to run, and what to add to
 the environment, so that the agent hands its events to
 `ponteggio-garzone-hook-command'.  CODEC reads what it hands into a
-`ponteggio-event', or is nil if it hands nothing.  Those are of the agent in
+`mestiere-hook', or is nil if it hands nothing.  Those are of the agent in
 its terminal.  SESSION is of the
 agent without it, a `ponteggio-session', or nil if it has none."
   (list 'agent command launch codec session))
@@ -300,7 +177,7 @@ agent without it, a `ponteggio-session', or nil if it has none."
 (defun ponteggio-session (command tells)
   "How an agent is without its terminal: COMMAND, which speaks ACP.
 COMMAND is the program and its arguments, a list of strings.  TELLS is what it
-can tell, the tags of `ponteggio-told' it gives: what a view of the session can
+can tell, the tags of `mestiere-told' it gives: what a view of the session can
 count on."
   (list 'session command tells))
 
@@ -309,7 +186,7 @@ count on."
 Nothing is written in its files."
   (list (append command
                 (list "--settings"
-                      (ponteggio-garzone-settings (seq-map #'car ponteggio-garzone-hooks))))))
+                      (ponteggio-garzone-settings (seq-map #'car mestiere-hook-names))))))
 
 (defun ponteggio-agent-qwen-launch (command)
   "How Qwen Code is started so that it tells: the hooks, as its system defaults.
@@ -320,7 +197,7 @@ Emacs; nothing is written in the files of Qwen Code."
   ;; merge them into the file when someone has them.
   (let ((file (expand-file-name (locate-user-emacs-file "ponteggio-qwen.json"))))
     (write-region (ponteggio-garzone-settings
-                   (remove "Interrupt" (seq-map #'car ponteggio-garzone-hooks)))
+                   (remove "Interrupt" (seq-map #'car mestiere-hook-names)))
                   nil file nil 'silent)
     (list command (concat "QWEN_CODE_SYSTEM_DEFAULTS_PATH=" file))))
 
@@ -330,7 +207,7 @@ Emacs; nothing is written in the files of Qwen Code."
 
 (defcustom ponteggio-agents
   (list (cons 'claude (ponteggio-agent '("claude") #'ponteggio-agent-claude-launch
-                                       ponteggio-event-codec
+                                       mestiere-hook-codec
                                        ;; Claude Code speaks ACP through its adapter; it has no
                                        ;; plan to tell, and it tells its helpers.
                                        (ponteggio-session
@@ -338,7 +215,7 @@ Emacs; nothing is written in the files of Qwen Code."
                                         '(ready mode said reply use result note ask answered done end
                                                 change helper aside helped goal reached))))
         (cons 'qwen (ponteggio-agent '("qwen") #'ponteggio-agent-qwen-launch
-                                     ponteggio-event-codec
+                                     mestiere-hook-codec
                                      ;; Its helpers it does not say whose they are.
                                      (ponteggio-session
                                       '("qwen" "--acp")
@@ -468,7 +345,7 @@ An agent tells that its session ends; one that is killed, or fails, does not."
          (theirs (and process (process-sentinel process)))
          (ended (lambda ()
                   (when (buffer-live-p buffer)
-                    (ponteggio-state-tell buffer (list (ponteggio-told-end)))))))
+                    (ponteggio-state-tell buffer (list (mestiere-told-end)))))))
     (if (not process)
         (funcall ended)
       (set-process-sentinel process (lambda (process change)

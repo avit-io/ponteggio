@@ -41,6 +41,7 @@
 
 (defconst ponteggio-about-libraries
   '(("Sinopia" "sinopia" "valori, leggi, effetti")
+    ("Mestiere" "mestiere" "gli eventi e i lettori")
     ("Spolvero" "spolvero" "le pagine")
     ("acp" "acp" "il canale testo")
     ("mcp-server-lib" "mcp-server-lib" "gli strumenti dei garzoni")

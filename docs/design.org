@@ -185,7 +185,7 @@ Lo stato dopo un evento è una funzione pura, che tiene anche ciò che è
   che un processo finito aveva ancora da raccontare non conta.
 
 #+begin_example
-ponteggio-state-after : (State . open) × Event → (State . open)
+mestiere-state-after : (State . open) × Event → (State . open)
 #+end_example
 
 Accanto c'è ciò che di un garzone *si sa*, e che lo stato non usa: l'ultima
@@ -194,7 +194,7 @@ risposta, il piano, gli obiettivi, la modalità. È un'altra funzione pura, sugl
 stessi eventi. Un turno nuovo dimentica quello di prima.
 
 #+begin_example
-ponteggio-known-after : Known × Event → Known
+mestiere-known-after : Known × Event → Known
 #+end_example
 
 ** L'istantanea
@@ -322,6 +322,7 @@ Ora
 Su che cosa sta
   Emacs           31.1
   Sinopia         0.1.0  valori, leggi, effetti
+  Mestiere        0.1.0  gli eventi e i lettori
   Spolvero        0.1.0  le pagine
   acp             0.18   il canale testo
   mcp-server-lib  0.4    gli strumenti dei garzoni
@@ -441,6 +442,10 @@ buffer, se l'agente la sa riprendere.
 
 Una fonte sta fra un agente e la lingua degli eventi. Del resto di
 Ponteggio non sa niente, e il resto non sa quale sia.
+
+Gli eventi, come si leggono da un hook e da un messaggio di ACP, e l'harness di
+un modello sono di [[https://avit-io.github.io/mestiere/][Mestiere]]: di qua si
+avvia l'agente, e si porta al buffer ciò che racconta.
 
 ** Gli hook: Claude Code e Qwen Code nel terminale
 
@@ -1036,8 +1041,8 @@ Passarci sopra mentre scegli un buffer non toglie niente; sceglierlo sì.
 
 | Legge                                         | Che cosa dice                                                                                   |
 |-----------------------------------------------+-------------------------------------------------------------------------------------------------|
-| =ponteggio-event-codec-there-and-back=        | un hook scritto e riletto è lo stesso                                                           |
-| =ponteggio-event-codec-settles=               | un hook riscritto una volta non cambia più                                                      |
+| =mestiere-hook-codec-there-and-back=          | un hook scritto e riletto è lo stesso                                                           |
+| =mestiere-hook-codec-settles=                 | un hook riscritto una volta non cambia più                                                      |
 | =hook-tells-the-state=                        | da ogni sequenza di hook, lo stato è quello della tabella qui sopra                             |
 | =ponteggio-sessione-patch-gives-the-new-text= | la patch di una modifica, applicata al vecchio, dà il nuovo                                     |
 
@@ -1357,7 +1362,7 @@ prima di un push.
 #+begin_example
 ponteggio                la porta
 ponteggio-pontata        garzone e stato, il buffer che li porta; la riga, l'elenco, andare a un garzone
-  └ ponteggio-events     gli eventi, e lo stato dopo un evento, per tutti
+  └ ponteggio-events     gli eventi arrivano al buffer, e lo stato cambia, per tutti
   └ ponteggio-garzone    il canale terminale, i suoi hook, e i terminali
   └ ponteggio-sessione   il canale testo: il buffer e i comandi
       └ ponteggio-acp        la fonte di chi parla ACP
@@ -1367,6 +1372,9 @@ ponteggio-acts           i tuoi gesti dall'elenco, e la domanda
 ponteggio-strumenti      i tuoi gesti, dati a un garzone
 ponteggio-about          la pagina su Ponteggio: che cos'è, su che cosa sta, com'è messo
 #+end_example
+
+Ciò che non sa di buffer è in [[https://github.com/avit-io/mestiere][Mestiere]]: gli eventi e lo stato, i lettori degli
+hook e di ACP, l'harness coi suoi strumenti e i permessi.
 
 Le frecce vanno in un verso solo. I punti dove si tocca il mondo sono
 pochi, e ognuno è uno:

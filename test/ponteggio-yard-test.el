@@ -135,13 +135,13 @@ asked for, the last first: each (ID . WHAT)."
 
 (defun yard--tag-p (events &rest tags) (and (seq-some (lambda (event) (memq (car event) tags)) events) t))
 
-(defconst yard-idle (ponteggio-state-idle))
-(defconst yard-gone (ponteggio-state-gone))
-(defconst yard-ready (ponteggio-told-ready "s" nil))
-(defconst yard-end (ponteggio-told-end))
-(defconst yard-note (ponteggio-told-note "x"))
-(defconst yard-back (ponteggio-told-helped "h" t "ok"))
-(defalias 'yard-says #'ponteggio-told-said)
+(defconst yard-idle (mestiere-state-idle))
+(defconst yard-gone (mestiere-state-gone))
+(defconst yard-ready (mestiere-told-ready "s" nil))
+(defconst yard-end (mestiere-told-end))
+(defconst yard-note (mestiere-told-note "x"))
+(defconst yard-back (mestiere-told-helped "h" t "ok"))
+(defalias 'yard-says #'mestiere-told-said)
 
 (defun yard-state (events) (car (ponteggio-test--after events)))
 (defun yard-open (events) (cdr (ponteggio-test--after events)))
@@ -156,17 +156,17 @@ asked for, the last first: each (ID . WHAT)."
 
 (defun yard--known (events)
   "What is known after EVENTS."
-  (seq-reduce #'ponteggio-known-after events nil))
+  (seq-reduce #'mestiere-known-after events nil))
 
 (defun yard-goals (events) (alist-get 'goals (yard--known events)))
 (defun yard-mode (events) (alist-get 'mode (yard--known events)))
 (defun yard-said (events) (alist-get 'said (yard--known events)))
 (defun yard-rest (events)
   (seq-remove (lambda (fact) (memq (car fact) '(goals mode said))) (yard--known events)))
-(defun yard-answer (events) (ponteggio-first-line (or (alist-get 'reply (yard--known events)) "")))
-(defun yard-replies (pieces) (seq-map #'ponteggio-told-reply pieces))
+(defun yard-answer (events) (mestiere-first-line (or (alist-get 'reply (yard--known events)) "")))
+(defun yard-replies (pieces) (seq-map #'mestiere-told-reply pieces))
 (defun yard-whole (pieces) (apply #'concat pieces))
-(defalias 'yard-first-line #'ponteggio-first-line)
+(defalias 'yard-first-line #'mestiere-first-line)
 
 ;;;; Chi ha finito
 
@@ -203,7 +203,7 @@ asked for, the last first: each (ID . WHAT)."
 
 (defun yard-reports (terminal hook)
   (yard--in-terminal
-   terminal (lambda () (ponteggio-state-tell (current-buffer) (ponteggio-event-told hook)))))
+   terminal (lambda () (ponteggio-state-tell (current-buffer) (mestiere-hook-told hook)))))
 
 (defun yard-press (terminal key)
   (pcase-let ((`(,command ,event ,_) key))
@@ -212,7 +212,7 @@ asked for, the last first: each (ID . WHAT)."
                 (let ((this-command command) (last-command-event event))
                   (ponteggio-garzone-hear-answer))))))
 
-(defconst yard-working (ponteggio-state-working))
+(defconst yard-working (mestiere-state-working))
 (defun yard-how (terminal) (nth 0 terminal))
 (defun yard-asking-p (terminal) (yard--tag-p (nth 1 terminal) 'ask))
 (defun yard-known (terminal) (nth 2 terminal))
@@ -275,7 +275,7 @@ asked for, the last first: each (ID . WHAT)."
                                                      (newText . ,(funcall side hunk ?-))))
                                                  hunks))))))
     (seq-map (pcase-lambda (`(change ,_ ,patch)) patch)
-             (ponteggio-acp-read `((method . "session/update") (params (update . ,update)))))))
+             (mestiere-acp-read `((method . "session/update") (params (update . ,update)))))))
 
 (defun yard-patched (patches lines)
   "LINES after PATCHES, each hunk where it says, or an error if the lines there are not those."
@@ -297,7 +297,7 @@ asked for, the last first: each (ID . WHAT)."
 (defconst yard-empty "")
 
 (defun yard-patch (before after)
-  (ponteggio-acp-patch `((path . "f") (oldText . ,before) (newText . ,after))))
+  (mestiere-acp-patch `((path . "f") (oldText . ,before) (newText . ,after))))
 
 (defun yard-applied (patch before)
   "BEFORE after PATCH: its lines, and whether the last ends with a newline.
@@ -341,7 +341,7 @@ The patch says it with a line after the last one of a side, if it changes."
                         (seq-do (lambda (event) (ponteggio-sessione-event buffer event)) events))
                       (with-current-buffer buffer (funcall then buffer)))))
 
-(defconst yard-aside (ponteggio-told-aside "h" (ponteggio-told-reply "z")))
+(defconst yard-aside (mestiere-told-aside "h" (mestiere-told-reply "z")))
 (defun yard-read (events)
   (yard--after-events events (lambda (_) (buffer-substring-no-properties (point-min) (point-max)))))
 
@@ -351,14 +351,14 @@ A % is for Emacs, and says something else, but if there are two."
   (replace-regexp-in-string "%." (lambda (two) (if (equal two "%%") "%" "")) format t t))
 
 (defun yard-on-top (texts)
-  (yard--after-events (seq-map #'ponteggio-told-goal texts)
+  (yard--after-events (seq-map #'mestiere-told-goal texts)
                       (lambda (_)
                         (and header-line-format
                              (split-string (string-remove-prefix "Goals: [ ] " (yard--drawn header-line-format))
                                            " · \\[ \\] ")))))
 
 (defun yard-reached (texts number)
-  (yard--after-events (seq-map #'ponteggio-told-goal texts)
+  (yard--after-events (seq-map #'mestiere-told-goal texts)
                       (lambda (buffer)
                         (ponteggio-sessione-reach buffer number)
                         (seq-map #'cdr (ponteggio-known 'goals buffer)))))
@@ -412,7 +412,7 @@ is, and what the first is called: (OTHER FIRST WHERE NAME)."
 
 (defun yard-said-to-fail-p (code printed)
   (string-prefix-p (format "It failed (%d)" code)
-                   (yard--model-hears (ponteggio-harness-run-command '((command "test" "-f" "x")) "/")
+                   (yard--model-hears (mestiere-harness-run-command '((command "test" "-f" "x")) "/")
                                       (sinopia-err (list 'exit code printed "")))))
 
 (defun yard-found (lines)
@@ -421,7 +421,7 @@ is, and what the first is called: (OTHER FIRST WHERE NAME)."
     (seq-map (lambda (line) (string-trim-left line "a\\.sh:[0-9]+:"))
              (split-string
               (yard--model-hears
-               (ponteggio-harness-search '((pattern . ".")) folder)
+               (mestiere-harness-search '((pattern . ".")) folder)
                (sinopia-ok (apply #'concat (seq-map-indexed
                                             (lambda (line place) (format "%sa.sh:%d:%s\n" folder (1+ place) line))
                                             lines))))
@@ -550,7 +550,7 @@ It goes on, or it has ended and a helper is not back."
   "A generator of garzoni in a terminal: after any hooks, and many of them ask."
   (sinopia-gen-map
    (pcase-lambda (`(,hooks ,last))
-     (seq-reduce #'yard-reports (append hooks last) (list (ponteggio-state-idle) nil nil)))
+     (seq-reduce #'yard-reports (append hooks last) (list (mestiere-state-idle) nil nil)))
    (sinopia-gen-tuple
     (list (sinopia-gen-list (ponteggio-test--gen-event))
           (sinopia-gen-element '(nil nil ((prompt "go on") (permission "Bash" ((command . "make"))))

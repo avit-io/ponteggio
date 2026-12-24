@@ -136,7 +136,7 @@ The windows are put back as they were, and the buffers are killed."
       (ponteggio-test--on-frame
        names
        (lambda ()
-         (seq-do (lambda (name) (ponteggio-test--agent name (ponteggio-state-idle))) names)
+         (seq-do (lambda (name) (ponteggio-test--agent name (mestiere-state-idle))) names)
          (ponteggio-list)
          (should (equal (seq-map #'key-binding (list (kbd "RET") (kbd "TAB") "n" "p" "g" "q" "S"))
                         '(ponteggio-list-go ponteggio-list-toggle next-line previous-line
@@ -226,7 +226,7 @@ shows a file, in the window one is in, and the other windows stay."
    (lambda ()
      (switch-to-buffer "file")
      (set-window-buffer (split-window-right) "other")
-     (ponteggio-test--agent "agent" (ponteggio-state-idle))
+     (ponteggio-test--agent "agent" (mestiere-state-idle))
      (ponteggio-go (get-buffer "agent"))
      (should (equal (ponteggio-test--windows) '("agent" "other")))
      (should (equal (ponteggio-test--on) "agent"))
@@ -258,7 +258,7 @@ shows a file, in the window one is in, and the other windows stay."
      '("file" "agent")
      (lambda ()
        (switch-to-buffer "file")
-       (ponteggio-test--agent "agent" (ponteggio-state-idle))
+       (ponteggio-test--agent "agent" (mestiere-state-idle))
        (ponteggio-go (get-buffer "agent"))
        ;; The rule comes first: the agent is below, and the file stays.
        (should (equal (ponteggio-test--windows) '("file" "agent")))
@@ -286,10 +286,10 @@ Once for each change, with the state before and after, in the buffer of the agen
       (let ((ponteggio-state-functions (list listen)))
         (ponteggio-pontata-mark (ponteggio-garzone-new 'shell default-directory '(terminal)))
         (should (equal ponteggio-agent-mode t))
-        (ponteggio-state-set (current-buffer) (ponteggio-state-idle))
-        (ponteggio-state-set (current-buffer) (ponteggio-state-working))
-        (ponteggio-state-set (current-buffer) (ponteggio-state-working))
-        (ponteggio-state-set (current-buffer) (ponteggio-state-waiting "Bash"))
+        (ponteggio-state-set (current-buffer) (mestiere-state-idle))
+        (ponteggio-state-set (current-buffer) (mestiere-state-working))
+        (ponteggio-state-set (current-buffer) (mestiere-state-working))
+        (ponteggio-state-set (current-buffer) (mestiere-state-waiting "Bash"))
         (should (equal heard (list (list (buffer-name) (buffer-name) nil '(idle))
                                    (list (buffer-name) (buffer-name) '(idle) '(working))
                                    (list (buffer-name) (buffer-name) '(working) '(waiting "Bash")))))
@@ -401,7 +401,7 @@ It is written here again, and not taken from the code, to be compared with it."
 
 (defun ponteggio-test--after-hooks (hooks)
   "The state of a garzone after HOOKS, read into events."
-  (car (ponteggio-test--after (seq-mapcat #'ponteggio-event-told hooks))))
+  (car (ponteggio-test--after (seq-mapcat #'mestiere-hook-told hooks))))
 
 (sinopia-law-ert
  (sinopia-law 'hook-tells-the-state
@@ -425,11 +425,11 @@ It is written here again, and not taken from the code, to be compared with it."
 
 (ert-deftest ponteggio-settings-give-every-event-the-one-command ()
   "The JSON of the settings, read again: a hook for each event, all the same."
-  (let* ((events (seq-map #'car ponteggio-garzone-hooks))
+  (let* ((events (seq-map #'car mestiere-hook-names))
          (hooks (alist-get 'hooks (json-parse-string (ponteggio-garzone-settings events)
                                                      :object-type 'alist :array-type 'list))))
     (should (equal (seq-map (lambda (entry) (symbol-name (car entry))) hooks)
-                   (seq-map #'car ponteggio-garzone-hooks)))
+                   (seq-map #'car mestiere-hook-names)))
     (should (seq-every-p (pcase-lambda (`(,_ . ,groups))
                            (equal groups `(((hooks ((type . "command")
                                                     (command . ,ponteggio-garzone-hook-command)
@@ -463,7 +463,7 @@ It is written here again, and not taken from the code, to be compared with it."
                                         (and command (seq-every-p #'stringp command)
                                              (seq-every-p
                                               (lambda (tag)
-                                                (fboundp (intern (format "ponteggio-told-%s" tag))))
+                                                (fboundp (intern (format "mestiere-told-%s" tag))))
                                               tells))))))
                               ponteggio-agents)
                  t))
@@ -688,7 +688,7 @@ Its size is taken once, as it starts: what the window does before is lost."
         (save-window-excursion
           (switch-to-buffer buffer)
           (let ((press (lambda (keys)
-                         (ponteggio-state-tell buffer (ponteggio-event-told '(permission "Bash" nil)))
+                         (ponteggio-state-tell buffer (mestiere-hook-told '(permission "Bash" nil)))
                          (execute-kbd-macro keys)
                          (car ponteggio-buffer-state))))
             (should (equal (funcall press [up]) 'waiting))
@@ -712,11 +712,11 @@ Its size is taken once, as it starts: what the window does before is lost."
          (buffer (ponteggio-garzone-open "killed" (ponteggio-garzone-new 'mute directory '(terminal)))))
     (unwind-protect
         (progn
-          (ponteggio-state-set buffer (ponteggio-state-working))
+          (ponteggio-state-set buffer (mestiere-state-working))
           (signal-process (get-buffer-process buffer) 'KILL)
           (should (ponteggio-test--until
                    (lambda () (equal (buffer-local-value 'ponteggio-buffer-state buffer)
-                                     (ponteggio-state-gone))))))
+                                     (mestiere-state-gone))))))
       (when-let* ((process (get-buffer-process buffer)))
         (set-process-query-on-exit-flag process nil))
       (kill-buffer buffer)
@@ -765,20 +765,20 @@ Its size is taken once, as it starts: what the window does before is lost."
    (lambda ()
      (switch-to-buffer "p-a")
      (set-window-buffer (split-window-right) "p-b")
-     (seq-do (lambda (name) (ponteggio-test--agent name (ponteggio-state-idle))) '("p-b" "p-c"))
+     (seq-do (lambda (name) (ponteggio-test--agent name (mestiere-state-idle))) '("p-b" "p-c"))
      ;; Nobody waits: it is said, and nothing moves.
      (should (equal (ponteggio-next) "Nobody waits for you"))
      (should (equal (ponteggio-test--windows) '("p-a" "p-b")))
      ;; One that is shown waits: one goes to its window.
-     (ponteggio-test--agent "p-b" (ponteggio-state-waiting "Bash"))
+     (ponteggio-test--agent "p-b" (mestiere-state-waiting "Bash"))
      (ponteggio-next)
      (should (equal (ponteggio-test--windows) '("p-a" "p-b")))
      (should (equal (ponteggio-test--on) "p-b"))
      ;; One is on the only one that waits: it is said.
      (should (equal (ponteggio-next) "Only this one waits for you"))
      ;; One that no window shows waits: it comes in the window one is on.
-     (ponteggio-test--agent "p-b" (ponteggio-state-working))
-     (ponteggio-test--agent "p-c" (ponteggio-state-waiting nil))
+     (ponteggio-test--agent "p-b" (mestiere-state-working))
+     (ponteggio-test--agent "p-c" (mestiere-state-waiting nil))
      (should (equal (ponteggio-test--line) "! 1"))
      (ponteggio-next)
      (should (equal (ponteggio-test--windows) '("p-a" "p-c")))
@@ -802,7 +802,7 @@ one is.  No tab, no project."
                (with-current-buffer (get-buffer-create name)
                  (setq-local default-directory directory)
                  (ponteggio-pontata-mark (ponteggio-garzone-new 'shell directory '(terminal)))
-                 (setq-local ponteggio-buffer-state (ponteggio-state-idle))
+                 (setq-local ponteggio-buffer-state (mestiere-state-idle))
                  (current-buffer)))))
     (make-directory src t)
     (unwind-protect
@@ -823,7 +823,7 @@ one is.  No tab, no project."
            ;; Who waits is counted; next goes to it, where one is.
            (switch-to-buffer "s-file")
            (should (equal (ponteggio-test--line) ""))
-           (with-current-buffer "s-b" (setq-local ponteggio-buffer-state (ponteggio-state-waiting "Bash")))
+           (with-current-buffer "s-b" (setq-local ponteggio-buffer-state (mestiere-state-waiting "Bash")))
            (should (equal (ponteggio-test--line) "! 1"))
            (ponteggio-next)
            (should (equal (ponteggio-test--windows) '("s-b")))
@@ -1052,7 +1052,7 @@ as envrc gives one."
 
 (defun ponteggio-test--update (json)
   "The events of a session/update whose update is JSON."
-  (ponteggio-acp-read
+  (mestiere-acp-read
    (ponteggio-test--acp
     (concat "{\"jsonrpc\":\"2.0\",\"method\":\"session/update\",\"params\":{\"sessionId\":\"s-1\","
             "\"update\":" json "}}"))))
@@ -1130,7 +1130,7 @@ as envrc gives one."
                                         "{\"sessionUpdate\":\"plan\",\"entries\":\"no\"}"
                                         "{}" "42" "[1]"))
                    nil))
-    (should (equal (ponteggio-acp-read (ponteggio-test--acp "{\"jsonrpc\":\"2.0\",\"method\":\"_auth/status_update\",\"params\":{}}"))
+    (should (equal (mestiere-acp-read (ponteggio-test--acp "{\"jsonrpc\":\"2.0\",\"method\":\"_auth/status_update\",\"params\":{}}"))
                    nil))))
 
 (ert-deftest ponteggio-sessione-reads-what-is-asked ()
@@ -1140,7 +1140,7 @@ as envrc gives one."
 {\"optionId\":\"proceed_once\",\"name\":\"Allow\",\"kind\":\"allow_once\"},
 {\"optionId\":\"cancel\",\"name\":\"Reject\",\"kind\":\"reject_once\"}],
 \"toolCall\":{\"toolCallId\":\"call_p\",\"status\":\"pending\",\"title\":\"Writing to b.txt\",\"kind\":\"edit\"}}}"))
-         (events (ponteggio-acp-read message)))
+         (events (mestiere-acp-read message)))
     (pcase-let ((`((ask ,id ,tool ,request)) events))
       (should (equal (list id tool) '(0 "Writing to b.txt")))
       (should (equal (ponteggio-sessione-option request t) "proceed_once"))
@@ -1150,7 +1150,7 @@ as envrc gives one."
       (should (equal (ponteggio-sessione-show '(ask 0 "W" ((options . [])))) "  ? W asks leave: r shows it, to answer\n"))
       (should (equal (ponteggio-sessione-option '((options . [])) t) nil)))
     ;; Another request is no event: it is answered that it is not known.
-    (should (equal (ponteggio-acp-read (ponteggio-test--acp "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"craft/drainMidTurnQueue\",\"params\":{}}"))
+    (should (equal (mestiere-acp-read (ponteggio-test--acp "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"craft/drainMidTurnQueue\",\"params\":{}}"))
                    nil))))
 
 (ert-deftest ponteggio-sessione-tells-what-its-agent-can ()
@@ -1167,7 +1167,7 @@ as envrc gives one."
 (ert-deftest ponteggio-sessione-works-while-a-helper-does ()
   "The turn ends with a helper still at work: the session works until it is back."
   (let ((after (lambda (events)
-                 (seq-reduce #'ponteggio-state-after events (list (ponteggio-state-idle))))))
+                 (seq-reduce #'mestiere-state-after events (list (mestiere-state-idle))))))
     (should (equal (funcall after '((said "x") (helper "t-2" "read") (done t)))
                    '((working) (helper "t-2" "read"))))
     (should (equal (funcall after '((said "x") (helper "t-2" "read") (done t)
@@ -1183,7 +1183,7 @@ as envrc gives one."
 (ert-deftest ponteggio-state-after-knows-what-is-asked ()
   "Two requests, answered the second first: it waits until both are."
   (let ((after (lambda (events)
-                 (seq-reduce #'ponteggio-state-after events (list (ponteggio-state-idle))))))
+                 (seq-reduce #'mestiere-state-after events (list (mestiere-state-idle))))))
     (should (equal (funcall after '((said "x") (ask 1 "Write" nil) (ask 2 "Bash" nil)))
                    '((waiting "Write") (said "x") (ask 1 "Write" nil) (ask 2 "Bash" nil))))
     ;; What you said is the turn: it is there until the turn ends.
@@ -1209,7 +1209,7 @@ as envrc gives one."
 
 (ert-deftest ponteggio-sessione-laws-see-every-event ()
   "The laws of a session are checked on every kind of event: one added is not left out."
-  (should (equal (seq-difference (seq-map #'car (sinopia-card-intros ponteggio-told))
+  (should (equal (seq-difference (seq-map #'car (sinopia-card-intros mestiere-told))
                                  (seq-map #'car ponteggio-test--told))
                  nil)))
 
@@ -1219,7 +1219,7 @@ as envrc gives one."
 
 (defun ponteggio-test--after (events)
   "The session after EVENTS, from idle: (STATE . PENDING)."
-  (seq-reduce #'ponteggio-state-after events (list (ponteggio-state-idle))))
+  (seq-reduce #'mestiere-state-after events (list (mestiere-state-idle))))
 
 (sinopia-law-ert
  (sinopia-law 'ponteggio-sessione-shows-every-event
@@ -1235,7 +1235,7 @@ as envrc gives one."
               "There are as many goals as you set, and no more reached than the agent said."
               (list (ponteggio-test--gen-turns))
               (lambda (events)
-                (let ((goals (seq-reduce #'ponteggio-goals-after events nil))
+                (let ((goals (seq-reduce #'mestiere-goals-after events nil))
                       (count (lambda (tag) (seq-count (lambda (event) (eq (car event) tag)) events))))
                   (and (= (length goals) (funcall count 'goal))
                        (<= (seq-count #'cdr goals) (funcall count 'reached)))))))
@@ -1245,7 +1245,7 @@ as envrc gives one."
               "What a line shows of a text is one line, and fits."
               (list (sinopia-gen-string "ab\n`"))
               (lambda (text)
-                (let ((brief (ponteggio-brief text)))
+                (let ((brief (mestiere-brief text)))
                   (and (not (string-search "\n" brief)) (<= (string-width brief) 160))))))
 
 (defun ponteggio-test--apply (old patch)
@@ -1271,7 +1271,7 @@ Nil if the lines the patch says were there are not."
               (lambda (old new)
                 (let ((text (lambda (lines) (and lines (concat (string-join lines "\n") "\n")))))
                   (equal (ponteggio-test--apply
-                          old (ponteggio-acp-patch
+                          old (mestiere-acp-patch
                                `((path . "f") (oldText . ,(funcall text old))
                                  (newText . ,(or (funcall text new) "")))))
                          new)))))
@@ -1333,11 +1333,11 @@ Nil if the lines the patch says were there are not."
                 (let ((whole (apply #'concat pieces)))
                   (or (string-empty-p whole)
                       (equal (ponteggio-test--shown
-                              (append (seq-map #'ponteggio-told-reply
+                              (append (seq-map #'mestiere-told-reply
                                                (seq-remove #'string-empty-p pieces))
-                                      (list (ponteggio-told-done t))))
-                             (ponteggio-test--shown (list (ponteggio-told-reply whole)
-                                                          (ponteggio-told-done t)))))))))
+                                      (list (mestiere-told-done t))))
+                             (ponteggio-test--shown (list (mestiere-told-reply whole)
+                                                          (mestiere-told-done t)))))))))
 
 (ert-deftest ponteggio-sessione-a-turn-begins-where-you-speak ()
   "The changes of the last turn are from what you said last: a quote is not that."
@@ -1387,7 +1387,7 @@ What is said is quoted as one says it, and a reply can quote so too: n does not 
 (ert-deftest ponteggio-sessione-patch-is-the-lines-that-changed ()
   "The diff of a change: the lines that changed, and three around them."
   (let ((patch (lambda (old new)
-                 (ponteggio-acp-patch `((path . "f") (oldText . ,old) (newText . ,new)))))
+                 (mestiere-acp-patch `((path . "f") (oldText . ,old) (newText . ,new)))))
         (numbered (lambda (letter changed)
                     (mapconcat (lambda (n) (if (equal n changed) "b5" (format "%s%d" letter n)))
                                (number-sequence 1 10) "\n"))))
@@ -1575,20 +1575,20 @@ agent asks it."
 
 (cl-defmethod ponteggio-canale-run ((_channel (head stand-in)) buffer)
   (setq ponteggio-test--asked (list 'run))
-  (ponteggio-sessione-event buffer (ponteggio-told-ready "s-1" nil)))
+  (ponteggio-sessione-event buffer (mestiere-told-ready "s-1" nil)))
 
 (cl-defmethod ponteggio-canale-say ((_channel (head stand-in)) buffer text)
   (setq ponteggio-test--asked (cons (list 'say text) ponteggio-test--asked))
-  (ponteggio-sessione-event buffer (ponteggio-told-said text))
-  (ponteggio-sessione-event buffer (ponteggio-told-ask 7 "Bash" nil)))
+  (ponteggio-sessione-event buffer (mestiere-told-said text))
+  (ponteggio-sessione-event buffer (mestiere-told-ask 7 "Bash" nil)))
 
 (cl-defmethod ponteggio-canale-answer ((_channel (head stand-in)) buffer ask yes)
   (setq ponteggio-test--asked (cons (list 'answer (nth 1 ask) yes) ponteggio-test--asked))
-  (ponteggio-sessione-event buffer (ponteggio-told-answered (nth 1 ask) yes)))
+  (ponteggio-sessione-event buffer (mestiere-told-answered (nth 1 ask) yes)))
 
 (cl-defmethod ponteggio-canale-stop ((_channel (head stand-in)) buffer)
   (setq ponteggio-test--asked (cons 'stop ponteggio-test--asked))
-  (ponteggio-sessione-event buffer (ponteggio-told-done t)))
+  (ponteggio-sessione-event buffer (mestiere-told-done t)))
 
 (ert-deftest ponteggio-sessione-knows-no-channel ()
   "A channel made here, of methods only, is opened, told, answered and stopped.
@@ -1605,12 +1605,12 @@ What holds for every channel is said by the session, and does not reach it."
           (should-error (ponteggio-sessione-say " ") :type 'user-error)
           (should-error (ponteggio-sessione-set-mode "plan") :type 'user-error)
           (ponteggio-sessione-say "hello")
-          (should (equal ponteggio-buffer-state (ponteggio-state-waiting "Bash")))
+          (should (equal ponteggio-buffer-state (mestiere-state-waiting "Bash")))
           (should-error (ponteggio-sessione-say "again") :type 'user-error)
           (ponteggio-test--answer t)
-          (should (equal ponteggio-buffer-state (ponteggio-state-working)))
+          (should (equal ponteggio-buffer-state (mestiere-state-working)))
           (ponteggio-sessione-stop)
-          (should (equal ponteggio-buffer-state (ponteggio-state-idle)))
+          (should (equal ponteggio-buffer-state (mestiere-state-idle)))
           (should (equal (reverse ponteggio-test--asked)
                          '(run (say "hello") (answer 7 t) stop))))
       (kill-buffer buffer))))
@@ -1833,7 +1833,7 @@ never a terminal, which would run what it is sent."
 
 (ert-deftest ponteggio-sessione-goals-are-yours-and-the-agent-reaches-them ()
   "Goals set in a session; the agent reads them, and says one reached, with its tools."
-  (let ((goals (lambda (events) (seq-reduce #'ponteggio-goals-after events nil))))
+  (let ((goals (lambda (events) (seq-reduce #'mestiere-goals-after events nil))))
     (should (equal (funcall goals '((goal "a") (said "x") (goal "b") (reached 2 "b") (reached 3 "c")))
                    '(("a") ("b" . t))))
     ;; Two of the same text: the one that is said is.
@@ -1888,7 +1888,7 @@ The check is Sinopia's, and is loaded from there: without it this is skipped."
   (pcase-let* ((model (nth 4 (ponteggio-model "http://localhost:9/v1/" "qwen"
                                               ponteggio-harness-lettore)))
                (`(,url ,headers ,body)
-                (ponteggio-harness-request model '(((role . "user") (content . "è?"))) nil))
+                (mestiere-harness-request model '(((role . "user") (content . "è?"))) nil))
                (sent (json-parse-string (decode-coding-string body 'utf-8) :object-type 'alist
                                         :array-type 'list :false-object nil)))
     (should (equal url "http://localhost:9/v1/chat/completions"))
@@ -1900,38 +1900,38 @@ The check is Sinopia's, and is loaded from there: without it this is skipped."
                             (alist-get 'tools sent))
                    '("read_file" "list_files" "search")))
     ;; The key, when there is one, goes in a header, and is not printed until it is sent.
-    (let ((headers (cadr (ponteggio-harness-request model nil (sinopia-secret "host" "k3y")))))
+    (let ((headers (cadr (mestiere-harness-request model nil (sinopia-secret "host" "k3y")))))
       (should-not (string-search "k3y" (format "%S" headers)))
-      (should (equal (ponteggio-harness--open headers)
+      (should (equal (mestiere-harness--open headers)
                      '(("Content-Type" . "application/json")
                        ("Authorization" . "Bearer k3y")))))))
 
 (ert-deftest ponteggio-harness-reads-what-the-model-answers ()
-  (should (equal (ponteggio-harness-read
+  (should (equal (mestiere-harness-read
                   '((choices ((message (role . "assistant") (content . " Here. ")
                                        (reasoning . "I think"))))))
-                 (sinopia-ok (list (list (ponteggio-told-reply "Here.")) nil
+                 (sinopia-ok (list (list (mestiere-told-reply "Here.")) nil
                                    '((role . "assistant") (content . " Here. "))))))
   (pcase-let ((`(ok (,events ,calls ,message))
-               (ponteggio-harness-read
+               (mestiere-harness-read
                 '((choices ((message (role . "assistant") (content . "")
                                      (tool_calls ((id . "c1") (index . 0) (type . "function")
-                                                  (function (name . "read_file")
+                                                         (function (name . "read_file")
                                                             (arguments . "{\"path\":\"a\"}")))))))))))
-    (should (equal events (list (ponteggio-told-use "read_file" "{\"path\":\"a\"}"))))
+    (should (equal events (list (mestiere-told-use "read_file" "{\"path\":\"a\"}"))))
     (should (equal calls '(("c1" "read_file" "{\"path\":\"a\"}"))))
     (should (equal (alist-get 'tool_calls message)
                    [((id . "c1") (type . "function")
                      (function (name . "read_file") (arguments . "{\"path\":\"a\"}")))])))
-  (should (equal (car (ponteggio-harness-read '((error (message . "no such model")))))
+  (should (equal (car (mestiere-harness-read '((error (message . "no such model")))))
                  'err)))
 
 (ert-deftest ponteggio-harness-a-model-has-only-its-tools-and-its-folder ()
   (let* ((folder (file-name-as-directory (make-temp-file "space" t)))
          (outside (make-temp-file "fuori"))
          (plan (lambda (name arguments)
-                 (ponteggio-harness-plan ponteggio-harness-lettore (list "c" name arguments)
-                                         folder))))
+                 (mestiere-harness-plan ponteggio-harness-lettore (list "c" name arguments)
+                                        folder))))
     (unwind-protect
         (progn
           (make-symbolic-link outside (expand-file-name "link" folder))
@@ -1952,7 +1952,7 @@ The check is Sinopia's, and is loaded from there: without it this is skipped."
   (let ((folder (file-name-as-directory (make-temp-file "space" t))))
     (unwind-protect
         (let ((tell (lambda (name arguments)
-                      (pcase-let ((`(ok ,plan) (ponteggio-harness-plan
+                      (pcase-let ((`(ok ,plan) (mestiere-harness-plan
                                                 ponteggio-harness-lettore
                                                 (list "c" name arguments) folder)))
                         (should (equal (sinopia-effect-denote (sinopia-effect-reading plan))
@@ -2033,10 +2033,10 @@ It speaks HTTP as little as a client of `url' needs."
                          '(ready said reply use result note ask answered done)))
           (with-current-buffer buffer (ponteggio-sessione-say "What does README say?"))
           (should (equal (buffer-local-value 'ponteggio-buffer-state buffer)
-                         (ponteggio-state-working)))
+                         (mestiere-state-working)))
           (should (ponteggio-test--until
                    (lambda () (equal (buffer-local-value 'ponteggio-buffer-state buffer)
-                                     (ponteggio-state-idle)))))
+                                     (mestiere-state-idle)))))
           (let ((text (with-current-buffer buffer (buffer-string)))
                 (heard (funcall (cdr model))))
             (should (string-search "> What does README say?" text))
@@ -2075,7 +2075,7 @@ It speaks HTTP as little as a client of `url' needs."
           (ponteggio-sessione-say "hello")
           (should-error (ponteggio-sessione-say "again") :type 'user-error)
           (ponteggio-sessione-stop)
-          (should (equal ponteggio-buffer-state (ponteggio-state-idle)))
+          (should (equal ponteggio-buffer-state (mestiere-state-idle)))
           (should (string-search "# you stopped the turn" (buffer-string)))
           (should-error (ponteggio-sessione-stop) :type 'user-error))
       (kill-buffer buffer)
@@ -2084,7 +2084,7 @@ It speaks HTTP as little as a client of `url' needs."
 
 (ert-deftest ponteggio-harness-always-is-for-every-write-or-one-program ()
   (let ((always (lambda (effect)
-                  (ponteggio-harness-always-of (ponteggio-harness-question effect)))))
+                  (mestiere-harness-always-of (mestiere-harness-question effect)))))
     (should (equal (funcall always (sinopia-effect-write "/a b/c" "x")) "write"))
     (should (equal (funcall always (sinopia-effect-run '("make" "test") #'ignore)) "run make"))
     (should (equal (funcall always (sinopia-effect-live '("my prog" "x") #'ignore)) "run \"my prog\""))
@@ -2094,26 +2094,26 @@ It speaks HTTP as little as a client of `url' needs."
                    "run /bin/sh -c ls"))
     (should (equal (funcall always (sinopia-effect-run '("python3.13" "a.py") #'ignore))
                    "run python3.13 a.py"))
-    (should (equal (ponteggio-harness-question (sinopia-effect-run '("rm" "a b") #'ignore))
+    (should (equal (mestiere-harness-question (sinopia-effect-run '("rm" "a b") #'ignore))
                    "run rm \"a b\""))))
 
 (ert-deftest ponteggio-harness-edits-a-text-that-is-there-once ()
-  (should (equal (ponteggio-harness-edit "a b a" "b" "c") (sinopia-ok "a c a")))
-  (should (eq (car (ponteggio-harness-edit "a b a" "a" "c")) 'err))
-  (should (eq (car (ponteggio-harness-edit "a b a" "z" "c")) 'err))
-  (should (eq (car (ponteggio-harness-edit "a b a" "" "c")) 'err)))
+  (should (equal (mestiere-harness-edit "a b a" "b" "c") (sinopia-ok "a c a")))
+  (should (eq (car (mestiere-harness-edit "a b a" "a" "c")) 'err))
+  (should (eq (car (mestiere-harness-edit "a b a" "z" "c")) 'err))
+  (should (eq (car (mestiere-harness-edit "a b a" "" "c")) 'err)))
 
 (ert-deftest ponteggio-harness-the-worker-writes-edits-and-runs ()
   (let* ((folder (file-name-as-directory (make-temp-file "space" t)))
          (plan (lambda (name arguments)
-                 (pcase-let ((`(ok ,plan) (ponteggio-harness-plan ponteggio-harness-operaio
-                                                                  (list "c" name arguments) folder)))
+                 (pcase-let ((`(ok ,plan) (mestiere-harness-plan ponteggio-harness-operaio
+                                                                 (list "c" name arguments) folder)))
                    plan)))
          (file (lambda (name) (expand-file-name name (file-truename folder)))))
     (unwind-protect
         (progn
           (should (equal (sinopia-effect-denote
-                          (ponteggio-harness-guard
+                          (mestiere-harness-guard
                            (funcall plan "write_file" "{\"path\":\"a\",\"content\":\"uno\"}") nil)
                           (list :commands (list (cons (list "test" "-d" (file-name-directory (funcall file "a")))
                                                       '(ok "")))
@@ -2122,14 +2122,14 @@ It speaks HTTP as little as a client of `url' needs."
                                (list (cons (funcall file "a") "uno")))))
           ;; A folder that is not there is made, and that is asked too.
           (should (equal (nth 1 (sinopia-effect-denote
-                                 (ponteggio-harness-guard
+                                 (mestiere-harness-guard
                                   (funcall plan "write_file" "{\"path\":\"d/a\",\"content\":\"\"}") nil)
                                  (list :commands (list (cons (list "mkdir" "-p" (funcall file "d/"))
                                                              '(ok "")))
                                        :person '("y" "y"))))
                          (format "run mkdir -p %s\nwrite %s\n" (funcall file "d/") (funcall file "d/a"))))
           (should (equal (nth 3 (sinopia-effect-denote
-                                 (ponteggio-harness-guard
+                                 (mestiere-harness-guard
                                   (funcall plan "edit_file" "{\"path\":\"a\",\"old\":\"n\",\"new\":\"N\"}")
                                   '("write"))
                                  (list :files (list (cons (funcall file "a") "uno")))))
@@ -2143,11 +2143,11 @@ It speaks HTTP as little as a client of `url' needs."
                                (funcall plan "run" "{\"command\":\"echo \\\"a b\\\" $HOME\"}")
                                '(:commands ((("echo" "a b" "$HOME") . (ok "a b $HOME\n"))))))
                          "a b $HOME\n"))
-          (should (eq (car (ponteggio-harness-plan ponteggio-harness-operaio
-                                                   '("c" "run" "{\"command\":[1]}") folder))
+          (should (eq (car (mestiere-harness-plan ponteggio-harness-operaio
+                                                  '("c" "run" "{\"command\":[1]}") folder))
                       'err))
-          (should (eq (car (ponteggio-harness-plan ponteggio-harness-lettore
-                                                   '("c" "run" "{\"command\":[\"make\"]}") folder))
+          (should (eq (car (mestiere-harness-plan ponteggio-harness-lettore
+                                                  '("c" "run" "{\"command\":[\"make\"]}") folder))
                       'err)))
       (delete-directory folder t))))
 
@@ -2182,7 +2182,7 @@ It speaks HTTP as little as a client of `url' needs."
                                            (buffer-string))
                          "ciao"))
           (ponteggio-test--answer nil)
-          (should (ponteggio-test--until (lambda () (equal (funcall state) (ponteggio-state-idle)))))
+          (should (ponteggio-test--until (lambda () (equal (funcall state) (mestiere-state-idle)))))
           (should (file-exists-p (expand-file-name "a.txt" folder)))
           (should (string-search "Done." (buffer-string)))
           (should (string-search "? run rm a.txt asks leave: r shows it, to answer" (buffer-string)))
@@ -2310,7 +2310,7 @@ Also one that comes after a reading, which is over as soon as it begins."
          (idle (lambda (buffer)
                  (ponteggio-test--until
                   (lambda () (equal (buffer-local-value 'ponteggio-buffer-state buffer)
-                                    (ponteggio-state-idle)))))))
+                                    (mestiere-state-idle)))))))
     (unwind-protect
         (with-current-buffer buffer
           (ponteggio-sessione-goal "a.txt is there")

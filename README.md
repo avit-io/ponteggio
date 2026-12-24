@@ -42,8 +42,8 @@ schermo alle spalle.
 (ponteggio-what-garzone "1" 'claude "/work/api/" '(terminal) nil)
 ;; ⇒ (garzone "1" claude "/work/api/" (terminal) nil)
 
-;; Lo stato dopo un evento è una funzione pura.
-(ponteggio-state-after '((working)) '(done t))            ; ⇒ ((idle))
+;; Lo stato dopo un evento è una funzione pura: è di Mestiere, e vale per ogni garzone.
+(mestiere-state-after '((working)) '(done t))             ; ⇒ ((idle))
 
 ;; Ciò che un comando sa del frame è un valore, letto in un punto solo.
 (ponteggio-snapshot-line (ponteggio-snapshot-read))         ; ⇒ "! 1"
@@ -291,7 +291,8 @@ Che cosa l'abbonamento permette e che cosa no, e che cosa ne segue per i gradi s
 
 ## Provarlo
 
-Serve Emacs 30.1 o più recente, e Sinopia: un clone accanto a questo, o `SINOPIA=…` la sua radice.
+Serve Emacs 30.1 o più recente, e Sinopia, Mestiere e Spolvero: cloni accanto a questo, o
+`SINOPIA=…`, `MESTIERE=…` e `SPOLVERO=…` le loro radici.
 
 ```
 make test       # le leggi, come test di ERT: anche i comandi, sul frame del batch,
@@ -304,8 +305,8 @@ La CI è `nix flake check`, alle revisioni del `flake.lock`.
 
 ## Averlo in Emacs
 
-Con Nix, il flake dà un overlay che aggiunge `ponteggio`, e Sinopia con lui, ai pacchetti di ogni
-Emacs:
+Con Nix, il flake dà un overlay che aggiunge `ponteggio`, e con lui Sinopia, Mestiere e Spolvero, ai
+pacchetti di ogni Emacs:
 
 ```nix
 inputs.ponteggio.url = "github:avit-io/ponteggio";
@@ -313,7 +314,7 @@ inputs.ponteggio.url = "github:avit-io/ponteggio";
 emacs.pkgs.withPackages (epkgs: [ epkgs.ponteggio ])
 ```
 
-Senza Nix bastano le due `lisp/` nel `load-path`.
+Senza Nix servono nel `load-path` le `lisp/` dei quattro, e `acp` e `mcp-server-lib`.
 
 ## I gradi
 
@@ -332,4 +333,6 @@ Senza Nix bastano le due `lisp/` nel `load-path`.
 
 - [Sinopia](https://github.com/avit-io/sinopia): la libreria su cui è scritto (le somme, le leggi
   come test) e il controllo delle «parti buone», che Ponteggio rispetta.
+- [Mestiere](https://github.com/avit-io/mestiere): ciò che sta fra un agente e chi lo guarda. Gli
+  eventi, i lettori e l'harness sono suoi.
 - [Intonaco](https://github.com/avit-io/intonaco): il metodo, nucleo puro ed effetto al bordo.

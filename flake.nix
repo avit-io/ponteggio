@@ -5,6 +5,17 @@
   # (tools/good-parts.el). Its nixpkgs is ours: one Emacs for both.
   inputs.sinopia.url = "github:avit-io/sinopia";
   inputs.nixpkgs.follows = "sinopia/nixpkgs";
+  # Mestiere: what stands between an agent and Ponteggio, the events, the readers of ACP and of the
+  # hooks, and the harness of a model.  Its Sinopia, its Ocra, its Taccuino and its Capitolato are
+  # ours.
+  inputs.mestiere = {
+    url = "github:avit-io/mestiere";
+    inputs.nixpkgs.follows = "sinopia/nixpkgs";
+    inputs.sinopia.follows = "sinopia";
+    inputs.ocra.follows = "ocra";
+    inputs.taccuino.follows = "taccuino";
+    inputs.capitolato.follows = "capitolato";
+  };
   # Spolvero: the pages are written on it.  Its Sinopia, its Ocra and its Taccuino are ours.
   inputs.spolvero = {
     url = "github:avit-io/spolvero";
@@ -27,7 +38,7 @@
     inputs.ocra.follows = "ocra";
   };
 
-  outputs = { self, nixpkgs, sinopia, spolvero, ocra, taccuino, capitolato }:
+  outputs = { self, nixpkgs, sinopia, mestiere, spolvero, ocra, taccuino, capitolato }:
     let
       # ponytail: x86_64-linux only, like Sinopia; genAttrs over systems when needed.
       system = "x86_64-linux";
@@ -46,25 +57,30 @@
         from = {
           inherit (sinopia.lib.skills) good-parts law-first refactoring;
           inherit (capitolato.lib.skills) capitolato;
+          inherit (mestiere.lib.skills) mestiere;
         };
       };
     in
     {
       # For those who want Ponteggio in their own Emacs: it joins the packages of every Emacs,
-      # with Sinopia and Spolvero, so `emacs.pkgs.withPackages (epkgs: [ epkgs.ponteggio ])` has
-      # the three.  The overlay of Spolvero has that of Sinopia in it.
-      overlays.default = nixpkgs.lib.composeExtensions spolvero.overlays.default (final: prev: {
-        emacsPackagesFor = emacs: (prev.emacsPackagesFor emacs).overrideScope (efinal: eprev: {
-          ponteggio = efinal.trivialBuild {
-            pname = "ponteggio";
-            version = "0.1.0";
-            src = ./lisp;
-            # acp: the Agent Client Protocol, in which a session speaks to its agent; mcp-server-lib:
-            # the tools it is given, over MCP.
-            packageRequires = [ efinal.sinopia efinal.spolvero efinal.acp efinal.mcp-server-lib ];
-          };
-        });
-      });
+      # with Sinopia, Mestiere and Spolvero, so `emacs.pkgs.withPackages (epkgs: [ epkgs.ponteggio ])`
+      # has the four.  The overlays of Mestiere and of Spolvero have that of Sinopia in them.
+      overlays.default = nixpkgs.lib.composeManyExtensions [
+        mestiere.overlays.default
+        spolvero.overlays.default
+        (final: prev: {
+          emacsPackagesFor = emacs: (prev.emacsPackagesFor emacs).overrideScope (efinal: eprev: {
+            ponteggio = efinal.trivialBuild {
+              pname = "ponteggio";
+              version = "0.1.0";
+              src = ./lisp;
+              # acp: the Agent Client Protocol, in which a session speaks to its agent; mcp-server-lib:
+              # the tools it is given, over MCP.
+              packageRequires = [ efinal.sinopia efinal.mestiere efinal.spolvero efinal.acp efinal.mcp-server-lib ];
+            };
+          });
+        })
+      ];
 
       packages.${system} = {
         default = pkgs.emacs-nox.pkgs.ponteggio;
@@ -93,10 +109,10 @@
           } ''
           export HOME=$TMPDIR
           cp -r $src/. . && chmod -R u+w .
-          emacs --batch -Q -L lisp -L ${sinopia}/lisp -L ${spolvero}/lisp --eval '(setq byte-compile-error-on-warn t)' \
+          emacs --batch -Q -L lisp -L ${sinopia}/lisp -L ${mestiere}/lisp -L ${spolvero}/lisp --eval '(setq byte-compile-error-on-warn t)' \
             -f batch-byte-compile lisp/*.el
           rm -f lisp/*.elc
-          emacs --batch -Q -L lisp -L ${sinopia}/lisp -L ${spolvero}/lisp -l ${sinopia}/tools/good-parts.el \
+          emacs --batch -Q -L lisp -L ${sinopia}/lisp -L ${mestiere}/lisp -L ${spolvero}/lisp -l ${sinopia}/tools/good-parts.el \
             $(for test in test/*-test.el; do echo "-l $test"; done) -f ert-run-tests-batch-and-exit
           touch $out
         '';
@@ -116,7 +132,7 @@
         package = pkgs.runCommand "ponteggio-test-package"
           { nativeBuildInputs = [ (pkgs.emacs-nox.pkgs.withPackages (epkgs: [ epkgs.ponteggio ])) ]; } ''
           export HOME=$TMPDIR
-          emacs --batch --eval "(progn (require 'ponteggio) (princ (ponteggio-state-mark (ponteggio-state-working))))"
+          emacs --batch --eval "(progn (require 'ponteggio) (princ (ponteggio-state-mark (mestiere-state-working))))"
           touch $out
         '';
       };

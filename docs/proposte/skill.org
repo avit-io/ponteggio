@@ -35,7 +35,7 @@ della skill e ciò che hai scritto dopo.
 2. *Solo quelle del cantiere.* Quelle in =~/.agents/skills= sono fuori dal
    confine.
 3. *Intera o niente.* Se è più lunga di ciò che al modello si dice
-   (=ponteggio-harness-most=), una nota lo dice, e non parte.
+   (=mestiere-harness-most=), una nota lo dice, e non parte.
 4. *Nessun permesso.* =allowed-tools= si ignora, e uno script della skill è
    un =run= come gli altri.
 5. *I comandi annunciati.* ACP li manda con =available_commands_update=, che

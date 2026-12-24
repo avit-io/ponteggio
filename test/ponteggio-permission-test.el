@@ -137,7 +137,7 @@ is for its program, or for itself if the program runs others."
               (list (ponteggio-permission-test--gen-recipe nil))
               (lambda (recipe)
                 (let ((plan (ponteggio-permission-test--plan recipe)))
-                  (equal (ponteggio-permission-test--steps (ponteggio-harness-guard plan nil) nil)
+                  (equal (ponteggio-permission-test--steps (mestiere-harness-guard plan nil) nil)
                          (ponteggio-permission-test--steps plan nil))))))
 
 (sinopia-law-ert
@@ -148,7 +148,7 @@ the plan does what it did."
               (list (ponteggio-permission-test--gen-recipe t) (ponteggio-permission-test--gen-answers))
               (lambda (recipe answers)
                 (let* ((plan (ponteggio-permission-test--plan recipe))
-                       (guarded (ponteggio-harness-guard plan nil)))
+                       (guarded (mestiere-harness-guard plan nil)))
                   (and (named-let next ((steps (ponteggio-permission-test--steps guarded answers))
                                         (always nil))
                          (pcase steps
@@ -156,7 +156,7 @@ the plan does what it did."
                            (`((prompt ,question ,(or "y" "a")) ,change . ,rest)
                             (and (ponteggio-permission-test--change-p change)
                                  (equal question
-                                        (concat (ponteggio-harness-question
+                                        (concat (mestiere-harness-question
                                                  (append change (and (not (cddr change)) '(nil))))
                                                 "\n"))
                                  (next rest (if (equal (nth 2 (car steps)) "a")
@@ -219,7 +219,7 @@ An always, said to a change nobody knows, is for that one."
                                            (list (list 'out (format "The user said no to: %s\n" words)))))))
                           (follows (and k (funcall asked "erase /w/b" after)))
                           (steps (ponteggio-permission-test--steps
-                                  (ponteggio-harness-guard
+                                  (mestiere-harness-guard
                                    (list (append step (and k (list (lambda (_) after))))) nil)
                                   (list answer answer))))
                      (and (equal steps
@@ -228,7 +228,7 @@ An always, said to a change nobody knows, is for that one."
                                    ((guard (eq kind 'changes)) (funcall asked words (cons step follows)))
                                    (_ (cons step follows))))
                           (or (not (memq tag '(erase move)))
-                              (equal (ponteggio-harness-always-of words) words)))))))))
+                              (equal (mestiere-harness-always-of words) words)))))))))
 
 (sinopia-law-ert
  (sinopia-law 'permission-always-is-no-wider
@@ -243,7 +243,7 @@ which know it by its question: so the question reads back as that command."
               (pcase-lambda (`(,said ,then))
                 (let* ((asks (lambda (steps) (seq-count (lambda (step) (eq (car step) 'prompt)) steps)))
                        (plan #'ponteggio-permission-test--plan)
-                       (question (ponteggio-harness-question (car (funcall plan (list said)))))
+                       (question (mestiere-harness-question (car (funcall plan (list said)))))
                        (asked (if (ponteggio-permission-test--covers said then) 0 1)))
                   (and (pcase said
                          (`(write . ,_) t)
@@ -251,13 +251,13 @@ which know it by its question: so the question reads back as that command."
                           (equal (split-string-and-unquote (string-trim question) " +")
                                  (cons "run" command))))
                        (equal (funcall asks (ponteggio-permission-test--steps
-                                             (ponteggio-harness-guard (funcall plan (list said then)) nil)
+                                             (mestiere-harness-guard (funcall plan (list said then)) nil)
                                              '("a")))
                               (1+ asked))
                        (equal (funcall asks (ponteggio-permission-test--steps
-                                             (ponteggio-harness-guard
+                                             (mestiere-harness-guard
                                               (funcall plan (list then))
-                                              (list (ponteggio-harness-always-of (string-trim question))))
+                                              (list (mestiere-harness-always-of (string-trim question))))
                                              nil))
                               asked))))))
 
@@ -316,8 +316,8 @@ Not up, not by a link, not in a folder whose name begins the same, and not on
 another machine, which is not even called."
               (list (sinopia-gen-element (seq-filter
                                           (lambda (tool) (assq 'path (alist-get 'properties (nth 3 tool))))
-                                          (append ponteggio-harness-tools-reading
-                                                  ponteggio-harness-tools-changing)))
+                                          (append mestiere-harness-tools-reading
+                                                  mestiere-harness-tools-changing)))
                     (ponteggio-permission-test--gen-path))
               (lambda (tool path)
                 (let* ((top (file-truename (file-name-as-directory (make-temp-file "space" t))))
@@ -337,7 +337,7 @@ another machine, which is not even called."
                         (pcase (ponteggio-permission-test--with-far
                                 (lambda ()
                                   (condition-case nil (funcall (nth 4 tool) arguments root)
-                                    (error '(err "as `ponteggio-harness-plan' says it")))))
+                                    (error '(err "as `mestiere-harness-plan' says it")))))
                           (`(ok ,plan)
                            (seq-every-p
                             (lambda (path)
