@@ -269,6 +269,16 @@ That they do it is of the laws of the acts, which press them here and there."
      (,ponteggio-list-mode-map "<mouse-2>" ponteggio-list-go-mouse
                                ,dired-mode-map dired-mouse-find-file-other-window))))
 
+(ert-deftest ponteggio-no-key-reads-again-what-is-not-read ()
+  "In a session and in a question there is nothing to read again: g says so, and does not fail.
+Their parent gives it to `revert-buffer', which looks for a file."
+  (seq-do
+   (lambda (mode)
+     (with-temp-buffer
+       (funcall mode)
+       (should (equal (list mode (key-binding "g")) (list mode 'undefined)))))
+   '(ponteggio-sessione-mode ponteggio-question-mode)))
+
 (ert-deftest keys-follow-a-click ()
   "A click on the name of a garzone goes to it, and one on the title of a space to its directory.
 Elsewhere on the row it is a click, and no more: one can put point there."

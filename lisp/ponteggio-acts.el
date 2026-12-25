@@ -108,7 +108,9 @@ not to be asked again, n is no; q leaves it as it is."
   "y" #'ponteggio-question-yes
   "!" #'ponteggio-question-always
   "n" #'ponteggio-question-no
-  "q" #'ponteggio-question-leave)
+  "q" #'ponteggio-question-leave
+  ;; It reads a file again, and here there is none: the question is whole already.
+  "g" #'undefined)
 
 (define-derived-mode ponteggio-question-mode special-mode "Question"
   "The mode of what a garzone asks: all of it, to read before one answers.

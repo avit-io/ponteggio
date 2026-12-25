@@ -1482,6 +1482,19 @@ of nothing that Ponteggio keeps beside it."
               garzoni)
       (delete-directory directory t))))
 
+(ert-deftest ponteggio-review-keeps-the-keys-of-a-diff ()
+  "What a garzone has changed is a diff one only reads, also for who has `view-read-only'.
+View mode would take RET, which goes to the file, and n, which goes to the next piece."
+  (let ((view-read-only t))
+    (save-window-excursion
+      (ponteggio-review-show "x" temporary-file-directory "--- a/f\n+++ b/f\n@@ -1 +1 @@\n-a\n+b\n")
+      (unwind-protect
+          (with-current-buffer "*review: x*"
+            (should (equal (list major-mode buffer-read-only (bound-and-true-p view-mode)
+                                 (key-binding (kbd "RET")) (key-binding "n"))
+                           '(diff-mode t nil diff-goto-source diff-hunk-next))))
+        (kill-buffer "*review: x*")))))
+
 (ert-deftest ponteggio-sessione-tells-in-its-buffer ()
   "A session is opened beside, and a stand-in agent tells a turn in it.
 The stand-in is test/sessione/agent.sh: it speaks ACP, and asks leave as an

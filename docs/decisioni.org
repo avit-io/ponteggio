@@ -411,6 +411,18 @@ Dove Ponteggio ha già chiesto, con =D=, il processo si toglie prima, e non
 si chiede due volte. Con un modello dell'harness non c'è un processo, e
 nessuno chiede: resta com'era.
 
+** Ciò che Emacs dà a un modo, e qui non vale (2026-12-25)
+
+=special-mode= dà =g= a =revert-buffer=, che cerca un file: in una sessione
+e in una domanda era un errore. Lì =g= è spento, come =S= nell'elenco.
+
+La revisione è di sola lettura come =diff-mode= sa farsi da sé, con
+=diff-default-read-only=, e non con =read-only-mode=: quello, a chi ha
+=view-read-only=, accende View mode, che si prende =RET= e =n=.
+
+/Scartato/: =(setq buffer-read-only t)= dopo il modo. I tasti corti di
+=diff-mode= seguono =read-only-mode-hook=, e così non si accendono.
+
 ** Fermare un turno è dirlo all'agente (2026-12-19)
 
 Si manda =session/cancel= e l'agente chiude da sé. Un turno fermato non è

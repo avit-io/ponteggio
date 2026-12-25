@@ -38,6 +38,7 @@
 (require 'ponteggio-garzone)
 
 (declare-function project-root "project")
+(defvar diff-default-read-only)
 
 ;;;; Channels
 
@@ -266,7 +267,9 @@ C-c C-c stops the turn."
   "p" #'ponteggio-sessione-previous
   "+" #'ponteggio-sessione-goal
   "m" #'ponteggio-sessione-set-mode
-  "C-c C-c" #'ponteggio-sessione-stop)
+  "C-c C-c" #'ponteggio-sessione-stop
+  ;; It reads a file again, and here there is none: what the agent said is not read twice.
+  "g" #'undefined)
 
 (define-derived-mode ponteggio-sessione-mode special-mode "Sessione"
   "The mode of a session: what the agent and you have said, to read.
@@ -390,9 +393,11 @@ where."
       (let ((inhibit-read-only t))
         (erase-buffer)
         (insert patch))
-      (diff-mode)
+      ;; Read-only as Emacs makes a diff so, and not with `read-only-mode': for who has
+      ;; `view-read-only' that turns View mode on, which takes the keys of the diff.
+      (let ((diff-default-read-only t))
+        (diff-mode))
       (setq-local default-directory directory)
-      (read-only-mode 1)
       (goto-char (point-min)))
     (pop-to-buffer review)))
 
