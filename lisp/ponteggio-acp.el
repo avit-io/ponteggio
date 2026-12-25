@@ -1,5 +1,8 @@
 ;;; ponteggio-acp.el --- The channel of an agent that speaks ACP  -*- lexical-binding: t; -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;; Package-Requires: ((emacs "31.1") (sinopia "0.1.0") (mestiere "0.1.0") (mcp-server-lib "0.4"))
 
 ;;; Commentary:

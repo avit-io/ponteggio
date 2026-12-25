@@ -1,5 +1,8 @@
 ;;; ponteggio-strumenti.el --- What an agent can do with Ponteggio: tools, over MCP  -*- lexical-binding: t; -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;; Package-Requires: ((emacs "31.1") (mcp-server-lib "0.4"))
 
 ;;; Commentary:

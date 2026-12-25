@@ -339,3 +339,10 @@ Senza Nix servono nel `load-path` le `lisp/` dei quattro, e `mcp-server-lib`.
 - [Mestiere](https://github.com/avit-io/mestiere): ciò che sta fra un agente e chi lo guarda. Gli
   eventi, i lettori e l'harness sono suoi.
 - [Intonaco](https://github.com/avit-io/intonaco): il metodo, nucleo puro ed effetto al bordo.
+
+## Licenza
+
+Ponteggio è software libero: lo puoi ridistribuire e modificare secondo la GNU Lesser General Public
+License, versione 3 o, a tua scelta, una successiva. È distribuito senza alcuna garanzia. Il testo è
+in [COPYING.LESSER](COPYING.LESSER), e in [COPYING](COPYING) c'è quello della GNU General Public
+License, a cui la prima si aggiunge.

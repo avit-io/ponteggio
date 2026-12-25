@@ -1,5 +1,8 @@
 ;;; ponteggio-about.el --- What Ponteggio is, what it stands on, how it is set  -*- lexical-binding: t; -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;; Package-Requires: ((emacs "31.1") (sinopia "0.1.0") (spolvero "0.1.0"))
 
 ;;; Commentary:

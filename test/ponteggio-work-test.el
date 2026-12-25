@@ -1,5 +1,8 @@
 ;;; ponteggio-work-test.el --- The laws of working from the list  -*- lexical-binding: t; -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;;; Commentary:
 ;; The laws of docs/design.org, « Agire dall'elenco ».  The garzoni are those of
 ;; ponteggio-garzone-test.el, and the keys are pressed in `*Ponteggio*'.  No program runs in

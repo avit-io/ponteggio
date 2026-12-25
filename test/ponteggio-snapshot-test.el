@@ -1,5 +1,8 @@
 ;;; ponteggio-snapshot-test.el --- The laws of the line and of the list  -*- lexical-binding: t; -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;;; Commentary:
 ;; The laws of docs/design.org, « La riga e l'elenco » and « Il buffer dell'elenco ».  The first
 ;; are of values: a snapshot is generated, and no buffer is there.  The others are of the

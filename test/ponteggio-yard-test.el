@@ -1,5 +1,8 @@
 ;;; ponteggio-yard-test.el --- What the words of the claims mean here  -*- lexical-binding: t; -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;;; Commentary:
 ;; The laws are the claims of docs/design.org, and ponteggio-laws.el is written from them: it is
 ;; not to be touched.  Here is what each of their words means, and where the cases come from.

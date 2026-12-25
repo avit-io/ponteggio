@@ -1,5 +1,8 @@
 ;;; ponteggio-garzone-test.el --- Garzoni without agents, and what happens to them  -*- lexical-binding: t; -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;;; Commentary:
 ;; The laws of who a garzone is are claims, in docs/design.org, « Il garzone »: here are the
 ;; garzoni they are tried on, real buffers, and other laws too.  What happens to the garzoni is generated: they are opened, in either channel, tell events,

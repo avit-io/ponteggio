@@ -1,5 +1,8 @@
 ;;; ponteggio-seen-test.el --- Garzoni one looks at, or away from  -*- lexical-binding: t; -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;;; Commentary:
 ;; The laws of who has finished are claims, in docs/design.org, « Chi ha finito »: here is what
 ;; one does while they are tried.  The garzoni are those of

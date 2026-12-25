@@ -1,5 +1,8 @@
 ;;; ponteggio-permission-test.el --- Who may be told: a law of the tools  -*- lexical-binding: t; -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;;; Commentary:
 ;; Whom a garzone may write to, through the tools: a law that docs/design.org names under
 ;; « I permessi e gli strumenti ».  What a model may do, and in which folder, is of Mestiere, and
