@@ -1,6 +1,6 @@
 ;;; ponteggio-strumenti.el --- What an agent can do with Ponteggio: tools, over MCP  -*- lexical-binding: t; -*-
 
-;; Package-Requires: ((emacs "30.1") (mcp-server-lib "0.4"))
+;; Package-Requires: ((emacs "31.1") (mcp-server-lib "0.4"))
 
 ;;; Commentary:
 ;; An agent in a session can work on Ponteggio itself.  One greets it, it looks at the issues

@@ -305,6 +305,23 @@ Qwen Code: nei file dell'agente non si scrive niente, e raccontano solo i
 garzoni partiti da qui. Il JSON viaggia in base64, che in una stringa di
 Lisp non ha caratteri da proteggere.
 
+** Serve Emacs 31.1 (2026-12-25)
+
+L'hook passa l'evento a =emacsclient= sullo standard input, in una riga,
+perché un argomento ha un limite. L'=emacsclient= di Emacs 30 legge quella
+riga a pezzi di 8191 byte, e una più lunga arriva spezzata: Emacs la
+rifiuta, l'hook finisce bene, e l'evento è perso senza che nessuno lo dica.
+Succede da circa 6 KB di JSON: un file da scrivere, il risultato di una
+lettura. Dal 31.1 la riga è letta intera.
+
+Ponteggio dichiarava il 30.1, e la CI provava solo l'Emacs di nixpkgs, che è
+il 31.1: con il 30.2 =ponteggio-hook-hands-the-event-to-emacs= è rosso. Ora
+dichiara ciò che è provato.
+
+/Scartato/: tenere il 30, passando l'evento in un file e a =emacsclient=
+solo il suo nome. È un posto in più dove un evento resta se qualcosa va
+storto, e una versione in più da provare a ogni passo.
+
 ** Un terminale prima si mostra, poi parte (2026-12-20)
 
 Prende la misura una volta, dalla finestra scelta. Partito prima, in una
@@ -381,6 +398,30 @@ Ogni modifica tiene la sua patch sulla sua riga, e =d= le raccoglie in
 =diff-mode=. Di Claude Code si prendono i suoi blocchi, perché come testo
 vecchio dà solo le righe attorno. Mostra ciò che l'agente racconta: il
 rimedio è in [[file:proposte/worktree.org][un worktree]].
+
+** Chiudere chiede, in ogni canale (2026-12-25)
+
+Il processo di un garzone in testo nasceva con =:noquery=: =C-x k=, =k=
+nell'elenco e uscire da Emacs lo chiudevano senza chiedere, anche a metà di
+un turno. Nel terminale Emacs chiedeva, e la guida lo diceva di tutti e due.
+Ora è il processo del buffer come ogni altro, e chi chiede è Emacs:
+Ponteggio non ha una domanda sua.
+
+Dove Ponteggio ha già chiesto, con =D=, il processo si toglie prima, e non
+si chiede due volte. Con un modello dell'harness non c'è un processo, e
+nessuno chiede: resta com'era.
+
+** Ciò che Emacs dà a un modo, e qui non vale (2026-12-25)
+
+=special-mode= dà =g= a =revert-buffer=, che cerca un file: in una sessione
+e in una domanda era un errore. Lì =g= è spento, come =S= nell'elenco.
+
+La revisione è di sola lettura come =diff-mode= sa farsi da sé, con
+=diff-default-read-only=, e non con =read-only-mode=: quello, a chi ha
+=view-read-only=, accende View mode, che si prende =RET= e =n=.
+
+/Scartato/: =(setq buffer-read-only t)= dopo il modo. I tasti corti di
+=diff-mode= seguono =read-only-mode-hook=, e così non si accendono.
 
 ** Fermare un turno è dirlo all'agente (2026-12-19)
 

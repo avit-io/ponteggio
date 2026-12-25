@@ -28,8 +28,23 @@ dice: lo apri con =C-c p t=.
 
 In un terminale quasi ogni tasto va al programma che ci gira, non a
 Emacs: =C-k=, =C-a=, le frecce, =C-r= sono della shell o dell'agente.
-Restano a Emacs i tasti che cominciano con =C-c= e =C-x=, e =M-x=: per
-questo =C-c p …=, =C-x o=, =C-x b=, =C-x t …= funzionano anche lì.
+Restano a Emacs i tasti che cominciano con =C-c=: per questo =C-c p …=
+funziona in ogni terminale. Con eat e con vterm restano a Emacs anche
+=C-x= e =M-x=, e =C-x o=, =C-x b=, =C-x t …= funzionano come altrove. Con
+=term=, il terminale di default, vanno al programma.
+
+Con =term=, quello che Emacs ha da sé, =C-c= prende il posto di =C-x=:
+
+| =C-c o= =C-c b= =C-c 1= | ciò che altrove fanno =C-x o=, =C-x b=, =C-x 1=, e così le altre lettere |
+| =C-c M-x=               | =M-x=                                                                    |
+| =C-c C-c=               | manda =C-c= al programma: lo interrompe                                  |
+| =C-c C-j=               | ferma i tasti: il terminale si legge come un buffer                      |
+| =C-c C-k=               | torna al programma                                                       |
+| =S-<insert>=            | incolla, come se lo scrivessi                                            |
+
+Anche =C-c p= lì sarebbe =C-x p=, i comandi del progetto. Le lettere che
+Ponteggio usa sono le sue; le altre restano quelle: =C-c p p= cambia
+progetto.
 
 Con =eat= (in Intonaco c'è):
 
@@ -66,6 +81,10 @@ finestra, e lo schermo si rompe. Si abbassa il minimo:
 
 Il terminale cambia di continuo, e per prenderne un pezzo lo fermi.
 
+Con =term=: =C-c C-j=, poi ti muovi, cerchi e copi con =M-w= come in ogni
+buffer, e =C-x= e =M-x= sono di nuovo di Emacs; =C-c C-k= torna al
+programma.
+
 Con =eat=: =C-c C-e=, poi ti muovi, cerchi e copi con =M-w= come in ogni
 buffer; =C-c C-j= torna al programma.
 
@@ -86,18 +105,18 @@ Il programma intanto va avanti; quando esci, lo rivedi com'è.
 Con un Emacs che resta acceso, Ponteggio fa ciò che di solito si chiede
 a tmux:
 
-| tmux                       | qui                                                 |
-|----------------------------+-----------------------------------------------------|
-| la sessione che sopravvive | =emacs --daemon=                                    |
-| attaccarsi                 | =emacsclient -t -a ''= (lo avvia se non c'è)         |
-| staccarsi                  | chiudere il terminale, o =C-x 5 0=                  |
-| una window per progetto    | un progetto: =C-x p p=; un tab, se lo vuoi (cap. 8) |
-| i pane                     | le finestre: =C-x 3=, =C-x 2=, =C-x o=, =C-x 0=      |
-| lo zoom (=prefix z=)       | un tab con il solo buffer: =C-x t b=, poi =C-x t 0= |
-| una shell nel pane         | =C-c p t=                                           |
-| =send-keys=                | =C-c p s=                                           |
-| il copy mode               | =C-c C-e= con eat, =C-c C-t= con vterm              |
-| quale pane ti aspetta      | la riga, e =C-c p n=                                |
+| tmux                       | qui                                                        |
+|----------------------------+------------------------------------------------------------|
+| la sessione che sopravvive | =emacs --daemon=                                           |
+| attaccarsi                 | =emacsclient -t -a ''= (lo avvia se non c'è)               |
+| staccarsi                  | chiudere il terminale, o =C-x 5 0=                         |
+| una window per progetto    | un progetto: =C-x p p=; un tab, se lo vuoi (cap. 8)        |
+| i pane                     | le finestre: =C-x 3=, =C-x 2=, =C-x o=, =C-x 0=            |
+| lo zoom (=prefix z=)       | un tab con il solo buffer: =C-x t b=, poi =C-x t 0=        |
+| una shell nel pane         | =C-c p t=                                                  |
+| =send-keys=                | =C-c p s=                                                  |
+| il copy mode               | =C-c C-j= con term, =C-c C-e= con eat, =C-c C-t= con vterm |
+| quale pane ti aspetta      | la riga, e =C-c p n=                                       |
 
 Un terminale aperto da Ponteggio, se Emacs è un server, sa dov'è il suo
 Emacs: con =EDITOR=emacsclient=, un programma che apre un editor (=git

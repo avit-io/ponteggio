@@ -1405,6 +1405,96 @@ What is said is quoted as one says it, and a reply can quote so too: n does not 
 
 ;;;; The session, from the agent to the buffer
 
+(ert-deftest ponteggio-closing-a-garzone-that-runs-asks ()
+  "Emacs asks before one closes a garzone whose program runs, in each channel: an example.
+Who is asked and leaves keeps the garzone.  Who says yes is asked once, of that buffer, and
+of nothing that Ponteggio keeps beside it."
+  (let* ((directory (file-name-as-directory (make-temp-file "work" t)))
+         (ponteggio-agents
+          (list (cons 'stand-in
+                      (ponteggio-agent
+                       '("sleep" "30") #'ponteggio-agent-plain-launch nil
+                       (ponteggio-session
+                        (list "sh" (expand-file-name "test/sessione/agent.sh" ponteggio-test--root))
+                        '(ready mode said reply use result note ask answered done end change))))))
+         (ponteggio-garzone-terminal #'ponteggio-garzone-term)
+         (garzoni (list (cons 'terminal
+                              (ponteggio-garzone-open
+                               "stand-in" (ponteggio-garzone-new 'stand-in directory '(terminal))))
+                        (cons 'text (ponteggio-sessione-start directory 'stand-in))))
+         (asked (generate-new-buffer " *asked*"))
+         ;; What Emacs asks is written down, a line each, and the answer is ANSWER's.
+         (close (lambda (buffer answer)
+                  (cl-letf (((symbol-function 'yes-or-no-p)
+                             (lambda (prompt)
+                               (with-current-buffer asked (insert prompt "\n"))
+                               (funcall answer))))
+                    (kill-buffer buffer)
+                    ;; What ends after it, and what it closes, is heard here too.
+                    (ponteggio-test--until
+                     (lambda () (not (seq-some (lambda (process)
+                                                 (eq (process-get process 'ponteggio-buffer) buffer))
+                                               (process-list)))))
+                    (accept-process-output nil 0.2)))))
+    (unwind-protect
+        (seq-do
+         (pcase-lambda (`(,channel . ,buffer))
+           (let ((name (buffer-name buffer)))
+             (should (ponteggio-test--until (lambda () (process-live-p (get-buffer-process buffer)))))
+             (should (equal (list channel
+                                  (catch 'left (funcall close buffer (lambda () (throw 'left 'left))))
+                                  (buffer-live-p buffer))
+                            (list channel 'left t)))
+             (with-current-buffer asked (erase-buffer))
+             (funcall close buffer #'always)
+             (should (equal (list channel (buffer-live-p buffer)
+                                  (with-current-buffer asked (buffer-string)))
+                            (list channel nil
+                                  (format "Buffer \"%s\" has a running process; kill it? \n" name))))))
+         garzoni)
+      ;; An agent that is taken away, as D does, or ends: nobody is asked of what was beside it.
+      (let* ((buffer (ponteggio-sessione-start directory 'stand-in))
+             (process (get-buffer-process buffer)))
+        (with-current-buffer asked (erase-buffer))
+        (cl-letf (((symbol-function 'yes-or-no-p)
+                   (lambda (prompt) (with-current-buffer asked (insert prompt "\n")) t)))
+          (delete-process process)
+          (ponteggio-test--until
+           (lambda () (not (buffer-live-p (process-get process 'ponteggio-errors)))))
+          (accept-process-output nil 0.2))
+        (should (equal (with-current-buffer asked (buffer-string)) ""))
+        (kill-buffer buffer))
+      ;; Nor of one that began badly: its buffer goes, and so does its program.
+      (let ((before (process-list)))
+        (cl-letf (((symbol-function 'yes-or-no-p)
+                   (lambda (prompt) (with-current-buffer asked (insert prompt "\n")) nil))
+                  ((symbol-function 'ponteggio-state-begin) (lambda (&rest _) (error "It does not begin"))))
+          (should-error (ponteggio-sessione-start directory 'stand-in)))
+        (should (equal (list (with-current-buffer asked (buffer-string))
+                             (seq-filter #'process-live-p (seq-difference (process-list) before)))
+                       '("" nil))))
+      (kill-buffer asked)
+      (seq-do (pcase-lambda (`(,_ . ,buffer))
+                (when (buffer-live-p buffer)
+                  (when-let* ((process (get-buffer-process buffer)))
+                    (set-process-query-on-exit-flag process nil))
+                  (kill-buffer buffer)))
+              garzoni)
+      (delete-directory directory t))))
+
+(ert-deftest ponteggio-review-keeps-the-keys-of-a-diff ()
+  "What a garzone has changed is a diff one only reads, also for who has `view-read-only'.
+View mode would take RET, which goes to the file, and n, which goes to the next piece."
+  (let ((view-read-only t))
+    (save-window-excursion
+      (ponteggio-review-show "x" temporary-file-directory "--- a/f\n+++ b/f\n@@ -1 +1 @@\n-a\n+b\n")
+      (unwind-protect
+          (with-current-buffer "*review: x*"
+            (should (equal (list major-mode buffer-read-only (bound-and-true-p view-mode)
+                                 (key-binding (kbd "RET")) (key-binding "n"))
+                           '(diff-mode t nil diff-goto-source diff-hunk-next))))
+        (kill-buffer "*review: x*")))))
+
 (ert-deftest ponteggio-sessione-tells-in-its-buffer ()
   "A session is opened beside, and a stand-in agent tells a turn in it.
 The stand-in is test/sessione/agent.sh: it speaks ACP, and asks leave as an

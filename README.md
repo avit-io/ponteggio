@@ -293,7 +293,7 @@ Che cosa l'abbonamento permette e che cosa no, e che cosa ne segue per i gradi s
 
 ## Provarlo
 
-Serve Emacs 30.1 o più recente, e Sinopia, Mestiere e Spolvero: cloni accanto a questo, o
+Serve Emacs 31.1 o più recente, e Sinopia, Mestiere e Spolvero: cloni accanto a questo, o
 `SINOPIA=…`, `MESTIERE=…` e `SPOLVERO=…` le loro radici.
 
 ```
