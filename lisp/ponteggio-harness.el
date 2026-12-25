@@ -1,6 +1,6 @@
 ;;; ponteggio-harness.el --- Ponteggio's own harness: a model, a prompt, tools  -*- lexical-binding: t; -*-
 
-;; Package-Requires: ((emacs "30.1") (sinopia "0.1.0") (mestiere "0.1.0"))
+;; Package-Requires: ((emacs "31.1") (sinopia "0.1.0") (mestiere "0.1.0"))
 
 ;;; Commentary:
 ;; Claude Code and Qwen Code are someone else's harness under the buffer: their prompt, their

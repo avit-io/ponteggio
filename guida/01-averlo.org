@@ -23,7 +23,7 @@ lento: per lavorarci tutto il giorno conviene.
 * Senza Nix
 
 Le cartelle =lisp/= di Ponteggio, [[https://github.com/avit-io/sinopia][Sinopia]], [[https://github.com/avit-io/mestiere][Mestiere]] e [[https://github.com/avit-io/spolvero][Spolvero]] nel
-=load-path=, e il pacchetto =mcp-server-lib=. Serve Emacs 30.1 o più recente.
+=load-path=, e il pacchetto =mcp-server-lib=. Serve Emacs 31.1 o più recente.
 
 * Accenderlo
 

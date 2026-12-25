@@ -1,6 +1,6 @@
 ;;; ponteggio-acts.el --- What one does to a garzone from the list  -*- lexical-binding: t; -*-
 
-;; Package-Requires: ((emacs "30.1") (sinopia "0.1.0"))
+;; Package-Requires: ((emacs "31.1") (sinopia "0.1.0"))
 
 ;;; Commentary:
 ;; The list `*Ponteggio*' is where one works from: what one does there is done to the garzone at

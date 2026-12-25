@@ -1,6 +1,6 @@
 ;;; ponteggio-sessione.el --- An agent in a buffer: events instead of a terminal  -*- lexical-binding: t; -*-
 
-;; Package-Requires: ((emacs "30.1") (sinopia "0.1.0"))
+;; Package-Requires: ((emacs "31.1") (sinopia "0.1.0"))
 
 ;;; Commentary:
 ;; A garzone is a terminal: what one sees there is drawn by the agent, and Emacs does not know

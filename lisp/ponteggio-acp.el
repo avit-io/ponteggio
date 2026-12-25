@@ -1,6 +1,6 @@
 ;;; ponteggio-acp.el --- The channel of an agent that speaks ACP  -*- lexical-binding: t; -*-
 
-;; Package-Requires: ((emacs "30.1") (sinopia "0.1.0") (mestiere "0.1.0") (mcp-server-lib "0.4"))
+;; Package-Requires: ((emacs "31.1") (sinopia "0.1.0") (mestiere "0.1.0") (mcp-server-lib "0.4"))
 
 ;;; Commentary:
 ;; The agent of a session is run, not replaced: the turn, the tools and the model are its own.

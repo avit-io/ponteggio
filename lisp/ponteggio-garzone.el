@@ -1,6 +1,6 @@
 ;;; ponteggio-garzone.el --- An agent in a terminal: its events, its state  -*- lexical-binding: t; -*-
 
-;; Package-Requires: ((emacs "30.1") (sinopia "0.1.0") (mestiere "0.1.0"))
+;; Package-Requires: ((emacs "31.1") (sinopia "0.1.0") (mestiere "0.1.0"))
 
 ;;; Commentary:
 ;; A garzone is the boy of the workshop: here an agent that writes code, Claude Code, in a

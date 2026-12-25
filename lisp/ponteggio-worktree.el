@@ -1,6 +1,6 @@
 ;;; ponteggio-worktree.el --- A garzone on a worktree of its own  -*- lexical-binding: t; -*-
 
-;; Package-Requires: ((emacs "30.1") (sinopia "0.1.0"))
+;; Package-Requires: ((emacs "31.1") (sinopia "0.1.0"))
 
 ;;; Commentary:
 ;; A worktree is another directory of the same repository.  A garzone that works in one does not

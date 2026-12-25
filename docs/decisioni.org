@@ -305,6 +305,23 @@ Qwen Code: nei file dell'agente non si scrive niente, e raccontano solo i
 garzoni partiti da qui. Il JSON viaggia in base64, che in una stringa di
 Lisp non ha caratteri da proteggere.
 
+** Serve Emacs 31.1 (2026-12-25)
+
+L'hook passa l'evento a =emacsclient= sullo standard input, in una riga,
+perché un argomento ha un limite. L'=emacsclient= di Emacs 30 legge quella
+riga a pezzi di 8191 byte, e una più lunga arriva spezzata: Emacs la
+rifiuta, l'hook finisce bene, e l'evento è perso senza che nessuno lo dica.
+Succede da circa 6 KB di JSON: un file da scrivere, il risultato di una
+lettura. Dal 31.1 la riga è letta intera.
+
+Ponteggio dichiarava il 30.1, e la CI provava solo l'Emacs di nixpkgs, che è
+il 31.1: con il 30.2 =ponteggio-hook-hands-the-event-to-emacs= è rosso. Ora
+dichiara ciò che è provato.
+
+/Scartato/: tenere il 30, passando l'evento in un file e a =emacsclient=
+solo il suo nome. È un posto in più dove un evento resta se qualcosa va
+storto, e una versione in più da provare a ogni passo.
+
 ** Un terminale prima si mostra, poi parte (2026-12-20)
 
 Prende la misura una volta, dalla finestra scelta. Partito prima, in una

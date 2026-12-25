@@ -1,6 +1,6 @@
 ;;; ponteggio-about.el --- What Ponteggio is, what it stands on, how it is set  -*- lexical-binding: t; -*-
 
-;; Package-Requires: ((emacs "30.1") (sinopia "0.1.0") (spolvero "0.1.0"))
+;; Package-Requires: ((emacs "31.1") (sinopia "0.1.0") (spolvero "0.1.0"))
 
 ;;; Commentary:
 ;; A page, `*Su Ponteggio*', as Emacs has one of itself (`about-emacs').  It says what Ponteggio
