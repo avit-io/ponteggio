@@ -157,12 +157,10 @@ api  ~/src/api/
 
 * Le leggi
 
-Quelle di aprire, di guardare e di portare sono nel [[file:../design.org][disegno]].
+Quelle di aprire, di guardare, di portare e di pulire sono nel [[file:../design.org][disegno]].
 
 | Legge                          | Che cosa dice                                                                 |
 |--------------------------------+-------------------------------------------------------------------------------|
-| =worktree-leaves-yours-alone=  | aprire e pulire non cambiano la tua cartella, il tuo ramo, l'indice           |
-| =clean-loses-nothing-unsaid=   | ciò che si perde era solo lì, ed è stato detto: senza un sì non cambia niente |
 | =close-keeps-the-worktree=     | chiudere il garzone, o Emacs, lascia worktree e ramo, e l'elenco li mostra    |
 
 * I passi
@@ -172,7 +170,7 @@ Quelle di aprire, di guardare e di portare sono nel [[file:../design.org][disegn
 2. /Fatto./ *Aprire*: =w= come prefisso, =C-c p w=.
 3. /Fatto./ *Guardare*: ~=~, dal disco, anche dall'elenco.
 4. /Fatto./ *Portare*: =a=, dall'elenco e dal suo buffer.
-5. *Pulire*: =D=.
+5. /Fatto./ *Pulire*: =D=, dall'elenco e dal suo buffer.
 6. *Il worktree senza garzone* nell'elenco.
 
 * Che cosa non fa

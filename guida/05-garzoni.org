@@ -126,6 +126,7 @@ Da lì lavori, senza andare da nessuno:
 | =s=   | gli dici una riga                                                                                                                            |
 | ~=~   | guardi che cosa ha cambiato, come diff: su un worktree, tutto ciò che c'è lì e non da te; se no, in testo, le modifiche del turno            |
 | =a=   | porti nella tua cartella ciò che ha fatto sul suo [[file:03-cantieri.org][worktree]]: prima dice quanti file, e chiede                                                 |
+| =D=   | togli il garzone, il suo worktree e il suo ramo: prima dice che cosa c'è solo lì, e chiede                                                   |
 | =G=   | lo rilanci, se è uscito                                                                                                                      |
 | =k=   | lo chiudi, come =C-x k=                                                                                                                      |
 | =w g= | apri un garzone in quel cantiere, su un worktree suo; =w S= in testo                                                                         |

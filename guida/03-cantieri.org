@@ -73,14 +73,27 @@ correzione, anche se intanto hai fatto il commit. Se invece rimetti un file com'
 ~=~ e =a= ti ridanno il suo lavoro.
 
 Puoi anche tenerlo con git, come sempre: dal suo buffer sei già nella sua cartella, e lì
-=C-x g= di Magit è il suo ramo. Quando non serve più:
+=C-x g= di Magit è il suo ramo. 
+Quando non serve più, =D= negli stessi due posti: toglie il garzone, la cartella e il
+ramo. Prima ti dice che cosa c'è solo lì:
+
+#+begin_example
+pdf: nothing is only there.  Take it away?
+pdf: 2 commits are only there, but you have the files.  Take it away?
+pdf: 2 commits and 1 file are only there, and are lost (.envrc).  Take it away?
+#+end_example
+
+Alle prime due rispondi =y=; alla terza =yes= per intero. Un commit che è anche in un altro
+ramo, o mandato altrove, non si perde e non lo conta. Se il garzone è passato su un altro
+ramo va via anche quello, e te lo nomina: se era tuo, rispondi di no.
+
+Se chiudi il garzone con =k= il worktree resta, ma nell'elenco non c'è più: per ora lo
+togli con git, che non ti dice che cosa si perde.
 
 #+begin_example
 git worktree remove ../api.ponteggio/pdf
 git branch -D pdf
 #+end_example
-
-Il ramo tienilo, se il lavoro è solo lì.
 
 * I file non hanno cantiere
 

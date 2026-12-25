@@ -1,8 +1,8 @@
-;;; ponteggio-yard-review-test.el --- What the words of looking at a work, and bringing it, mean  -*- lexical-binding: t; -*-
+;;; ponteggio-yard-review-test.el --- What the words of a work on a worktree mean  -*- lexical-binding: t; -*-
 
 ;;; Commentary:
 ;; The laws are claims of docs/design.org, under « Il worktree », and ponteggio-yard-test.el makes
-;; tests of them.  Here is what the words of those that are of looking and of bringing mean, and
+;; tests of them.  Here is what the words of those that are of looking, bringing and cleaning mean, and
 ;; where the cases come from.
 ;;
 ;; A work is the steps that lead to it.  They are taken once, on a repository of git that is made
@@ -239,6 +239,15 @@ your last commit and in his; and the names he has touched."
                        (review-test--meet known (alist-get 'his known))))
            known)))
       ('(review) (ponteggio-worktree-changes yours his) known)
+      ;; It is on a branch of its own making, or on none; what it has done is sent elsewhere.
+      ('(he-branches) (ponteggio-worktree-test--git his "checkout" "-q" "-b" "fix") known)
+      ('(he-is-on-none) (ponteggio-worktree-test--git his "checkout" "-q" "--detach") known)
+      ('(he-sends) (ponteggio-worktree-test--git his "update-ref" "refs/remotes/origin/pdf" "HEAD") known)
+      (`(type-his ,name) (review-test--step his his known `(type ,name)))
+      ('(clean)
+       (pcase (ponteggio-worktree-only-there yours his)
+         (`(ok ,only) (should (equal (ponteggio-worktree-clean yours his only) '(ok nil)))))
+       known)
       ('(bring)
        (pcase (ponteggio-worktree-bring yours his)
          (`(ok ,(pred consp))
@@ -295,11 +304,46 @@ your last commit and in his; and the names he has touched."
      nil
      (lambda (yours)
        (unwind-protect (review-test--play yours work)
-         (seq-do (lambda (name)
-                   (when-let* ((buffer (review-test--buffer yours name)))
+         (seq-do (lambda (buffer)
+                   (when (string-prefix-p (directory-file-name (expand-file-name yours))
+                                          (or (buffer-file-name buffer) ""))
                      (with-current-buffer buffer (set-buffer-modified-p nil))
                      (kill-buffer buffer)))
-                 review-test--files))))))
+                 (buffer-list)))))))
+
+(defvar review-test--blobs (make-hash-table :test 'equal)
+  "What the objects of git have, by their names: the same name is the same everywhere.")
+
+(defun review-test--committed (top commit)
+  "How the files are in COMMIT of the repository TOP: each (NAME . CONTENT)."
+  (seq-map
+   (lambda (line)
+     (pcase-let* ((`(,how ,name) (split-string line "\t"))
+                  (`(,mode ,_ ,object) (split-string how))
+                  (text (or (gethash object review-test--blobs)
+                            (puthash object
+                                     (with-temp-buffer
+                                       (set-buffer-multibyte nil)
+                                       (let ((default-directory top) (coding-system-for-read 'no-conversion))
+                                         (call-process "git" nil t nil "cat-file" "blob" object))
+                                       (buffer-string))
+                                     review-test--blobs))))
+       (cons name (if (equal mode "120000") (list 'link text) (list text (equal mode "100755"))))))
+   (split-string (ponteggio-worktree-test--git top "ls-tree" "-r" "-z" commit) "\0" t)))
+
+(defun review-test--all-commits (yours his)
+  "All the commits of YOURS and HIS that are somewhere: in a branch, or where one is at work."
+  (split-string (apply #'ponteggio-worktree-test--git yours "rev-list" "--all" "HEAD"
+                       (and (file-directory-p his) (list (review-test--head his))))
+                "\n" t))
+
+(defun review-test--your-history (yours)
+  "Where YOURS is, what is staged there, and the branches, but for those of his that go."
+  (list (ponteggio-worktree-test--git yours "ls-files" "-s")
+        (ponteggio-worktree-test--git yours "rev-parse" "HEAD" "--symbolic-full-name" "HEAD")
+        (seq-remove (lambda (line) (string-match-p "refs/heads/\\(pdf\\|fix\\)\\'" line))
+                    (split-string (ponteggio-worktree-test--git yours "for-each-ref") "\n"))
+        (ponteggio-worktree-test--git yours "stash" "list")))
 
 (defun review-test--play (yours work)
   "What `review-test--after' gives of WORK, whose steps are taken in YOURS, a repository."
@@ -309,28 +353,44 @@ your last commit and in his; and the names he has touched."
          (his (cadr (ponteggio-worktree-make yours "pdf")))
          (known (seq-reduce (lambda (known step) (review-test--step yours his known step)) work
                             `((touched) (base . ,first) (brought) (left) (yours . ,first) (his . ,first))))
-         (both (list (review-test--everything yours) (review-test--everything his)))
-         (now (review-test--contents yours)))
+         (gone (not (file-directory-p his)))
+         (both (list (review-test--everything yours) (unless gone (review-test--everything his))))
+         (now (review-test--contents yours))
+         (commits (review-test--all-commits yours his)))
     `((yours-now . ,now) (his-now . ,(review-test--contents his))
-      (parted . ,(review-test--parted known now))
-      (in-emacs . ,(review-test--in-emacs yours))
-      (half . ,(seq-mapcat (lambda (top)
-                             (split-string (ponteggio-worktree-test--git top "diff" "--name-only" "-z"
-                                                                         "--diff-filter=U")
-                                           "\0" t))
-                           (list yours his)))
-      (history . ,(list (review-test--history yours) (review-test--history his)))
-      (to-bring . ,(ponteggio-worktree-to-bring yours his))
-      (ignored . ,(split-string (ponteggio-worktree-test--git
-                                 his "ls-files" "-z" "--others" "--ignored" "--exclude-standard")
-                                "\0" t))
+      (all-commits . ,commits)
+      (your-history . ,(review-test--your-history yours))
+      (still-there . ,(or (not gone)
+                          (not (string-empty-p (ponteggio-worktree-test--git
+                                                yours "for-each-ref" "refs/heads/pdf" "refs/heads/fix")))))
       (both . ,both)
-      (commits . ,(ponteggio-worktree-test--git
-                   his "rev-list" (concat (string-trim (ponteggio-worktree-test--git yours "rev-parse" "HEAD"))
-                                          "..HEAD")))
-      ,@(pcase-exhaustive (ponteggio-worktree-changes yours his)
-          (`(ok ,patch) `((patch . ,patch) (reviewed . ,(review-test--names patch)))))
+      ;; Only who asks for it needs it: of what is after one has cleaned.
+      ,@(when (member '(clean) work)
+          `((kept . ,(cons now (seq-map (lambda (commit) (review-test--committed yours commit)) commits)))))
+      ,@(unless gone (review-test--while-there yours his known))
       . ,known)))
+
+(defun review-test--while-there (yours his known)
+  "What `review-test--play' gives of YOURS and HIS, with what is KNOWN, if HIS is there."
+  `((parted . ,(review-test--parted known (review-test--contents yours)))
+    (in-emacs . ,(review-test--in-emacs yours))
+    (his-in-emacs . ,(review-test--in-emacs his))
+    (his-head . ,(review-test--head his))
+    (half . ,(seq-mapcat (lambda (top)
+                           (split-string (ponteggio-worktree-test--git top "diff" "--name-only" "-z"
+                                                                       "--diff-filter=U")
+                                         "\0" t))
+                         (list yours his)))
+    (history . ,(list (review-test--history yours) (review-test--history his)))
+    (to-bring . ,(ponteggio-worktree-to-bring yours his))
+    (only-there . ,(ponteggio-worktree-only-there yours his))
+    (ignored . ,(split-string (ponteggio-worktree-test--git
+                               his "ls-files" "-z" "--others" "--ignored" "--exclude-standard")
+                              "\0" t))
+    (commits . ,(ponteggio-worktree-test--git
+                 his "rev-list" (concat (review-test--head yours) "..HEAD")))
+    ,@(pcase-exhaustive (ponteggio-worktree-changes yours his)
+        (`(ok ,patch) `((patch . ,patch) (reviewed . ,(review-test--names patch)))))))
 
 (defvar review-test--works (make-hash-table :test 'equal)
   "The works that were tried, each with what `review-test--after' gives of it.")
@@ -389,6 +449,42 @@ your last commit and in his; and the names he has touched."
 (defun yard-unsaved-p (work file) (nth 2 (assoc file (review-test--of work 'in-emacs))))
 (defun yard-history (work) (review-test--of work 'history))
 
+(defun yard-clean (work) (append work '((clean))))
+(defun yard-cleans-p (work) (eq (car (review-test--of work 'only-there)) 'ok))
+
+(defun yard-listed-p (work file)
+  "Whether FILE is said, by its name or by that of a folder it is in."
+  (pcase-exhaustive (review-test--of work 'only-there)
+    (`(stopped ,_) nil)
+    (`(ok ,only)
+     (let-alist only
+       (seq-some (lambda (name) (or (equal name file)
+                                    (and (string-suffix-p "/" name) (string-prefix-p name file))))
+                 (append .files .ignored))))))
+
+(defun review-test--commit-of (work commit)
+  "The name git has for COMMIT, a number: one of those there are before WORK cleans."
+  (if (stringp commit)
+      commit
+    (let ((commits (review-test--of (seq-remove (lambda (step) (equal step '(clean))) work) 'all-commits)))
+      (seq-elt commits (% commit (length commits))))))
+
+(defun yard-has-p (work commit)
+  (and (member (review-test--commit-of work commit) (review-test--of work 'all-commits)) t))
+(defun yard-counted-p (work commit)
+  (pcase-exhaustive (review-test--of work 'only-there)
+    (`(stopped ,_) nil)
+    (`(ok ,only) (and (member (review-test--commit-of work commit) (alist-get 'commits only)) t))))
+(defun yard-last-commit (work) (review-test--of work 'his-head))
+
+(defun yard-kept-so-p (work file content)
+  (seq-some (lambda (files) (equal (alist-get file files nil nil #'equal) content)) (review-test--of work 'kept)))
+(defun yard-still-there-p (work) (review-test--of work 'still-there))
+(defun yard-your-history (work) (review-test--of work 'your-history))
+(defun yard-being-written-p (work file) (nth 2 (assoc file (review-test--of work 'his-in-emacs))))
+(defun yard-which-nothing-else-does (work)
+  (seq-find (lambda (file) (yard-being-written-p work file)) review-test--files))
+
 (defun yard-reviewed-p (work file) (and (member file (review-test--of work 'reviewed)) t))
 
 (defun yard-with-review (work file content)
@@ -419,6 +515,10 @@ your last commit and in his; and the names he has touched."
 (defun yard-gen-line ()
   "A generator of lines: one that some files have, and one that who writes adds."
   (sinopia-gen-element '("mine" "mine" "mine" "one" "one")))
+
+(defun yard-gen-commit ()
+  "A generator of commits: each is a number, for they have a name only when they are made."
+  (sinopia-gen-element (number-sequence 0 11)))
 
 (defun review-test--gen-step ()
   "A generator of what happens to a work."
@@ -465,7 +565,14 @@ to stop who brings, or something is."
   (let ((gen (sinopia-gen-map (lambda (parts) (apply #'append parts))
                               (sinopia-gen-tuple (list (sinopia-gen-list (review-test--gen-step))
                                                        (review-test--gen-scene))))))
-    (seq-map (lambda (seed) (sinopia-gen-run gen seed 8)) (number-sequence 1131001 1131150)))
+    (seq-map-indexed
+     (lambda (seed n)
+       ;; Where its commits are, and what you write there, is nothing to who looks or brings.
+       `(,@(pcase (% n 4) (1 '((he-branches))) (3 '((he-is-on-none))))
+         ,@(sinopia-gen-run gen seed 8)
+         ,@(when (eql 0 (% n 3)) '((he-sends)))
+         ,@(when (eql 5 (% n 7)) (seq-map (lambda (name) (list 'type-his name)) review-test--files))))
+     (number-sequence 1131001 1131150)))
   "The works the laws are tried on: the same for all, so that each is made once.
 Where the numbers start is one of the places where no law speaks of too few: some
 speak of a file, and of three lines, that have to be those of the work.")
@@ -605,16 +712,27 @@ Git knows it by the time of its index, and here the index is a copy."
 
 ;;;; Bringing, where no law says it
 
-(defun review-test--press-a (buffer yes)
-  "Press a in BUFFER, and answer YES or not: (ASKED SAID), what it asks and what one reads then."
+(defun review-test--press (key buffer answer)
+  "Press KEY in BUFFER, and answer what ANSWER, a function, gives when it is asked.
+It gives (ASKED SAID WHOLE): what it asks, what one reads then, and whether it
+wants the whole word."
   (let* ((asked (make-hash-table))
-         (said (cl-letf (((symbol-function 'y-or-n-p)
-                          (lambda (question) (puthash 'question question asked) yes)))
+         (asks (lambda (whole)
+                 (lambda (question)
+                   (puthash 'question question asked)
+                   (puthash 'whole whole asked)
+                   (funcall answer))))
+         (said (cl-letf (((symbol-function 'y-or-n-p) (funcall asks nil))
+                         ((symbol-function 'yes-or-no-p) (funcall asks t)))
                  (with-current-buffer buffer
                    (condition-case failure
-                       (call-interactively (keymap-lookup (current-local-map) "a"))
+                       (call-interactively (keymap-lookup (current-local-map) key))
                      (user-error (cadr failure)))))))
-    (list (gethash 'question asked) said)))
+    (list (gethash 'question asked) said (gethash 'whole asked))))
+
+(defun review-test--press-a (buffer yes)
+  "Press a in BUFFER, and answer YES or not: (ASKED SAID), as `review-test--press'."
+  (seq-take (review-test--press "a" buffer (lambda () yes)) 2))
 
 (ert-deftest ponteggio-bring-asks-and-does-what-one-says ()
   "The key a, from the list and from its buffer, says how many files; with no nothing changes."
@@ -819,6 +937,166 @@ What was brought is remembered all the same, and no command of git shows it."
        (should (equal (car (ponteggio-worktree-bring top his)) 'ok))
        (should (equal (review-test--content yours) (funcall lines "one" "six")))
        (should (equal (ponteggio-worktree-changes top his) '(ok "")))))))
+
+;;;; Cleaning, where no law says it
+
+(defun review-test--press-d (buffer answer)
+  "Press D in BUFFER, and answer with ANSWER: (ASKED SAID WHOLE), as `review-test--press'."
+  (review-test--press "D" buffer answer))
+
+(ert-deftest ponteggio-clean-asks-as-much-as-is-lost ()
+  "With nothing to lose, or commits you have the files of, y is enough; if not, the whole word."
+  (review-test--with-garzone
+   '(terminal) t
+   (lambda (buffer his top)
+     (let ((asks (lambda () (review-test--press-d buffer #'ignore)))
+           (was (review-test--everything top)))
+       (should (equal (funcall asks) '("pdf: nothing is only there.  Take it away? " nil nil)))
+       (review-test--put (expand-file-name "../a" his) '("his\n" nil))
+       (should (equal (funcall asks)
+                      '("pdf: 1 file is only there, and is lost (a).  Take it away? " nil t)))
+       (ponteggio-worktree-test--git his "commit" "-qam" "his")
+       (should (equal (funcall asks)
+                      '("pdf: 1 commit and 1 file are only there, and are lost (a).  Take it away? " nil t)))
+       ;; With no, nothing has changed.
+       (should (equal (seq-elt (review-test--everything top) 0) (seq-elt was 0)))
+       (should (buffer-live-p buffer))
+       (ponteggio-worktree-bring top his)
+       (should (equal (funcall asks)
+                      '("pdf: 1 commit is only there, but you have the files.  Take it away? " nil nil)))
+       ;; You have changed it since: it is not there as he had it.
+       (review-test--put (expand-file-name "a" top) '("his\nand yours\n" nil))
+       (should (nth 2 (funcall asks)))))))
+
+(ert-deftest ponteggio-clean-takes-it-all-away ()
+  "From the list, with yes, there is no buffer, no folder and no branch; what is beside stays."
+  (review-test--with-garzone
+   '(terminal) t
+   (lambda (buffer _his top)
+     (ponteggio-list)
+     (with-current-buffer "*Ponteggio*" (goto-char (point-min)) (search-forward "pdf"))
+     (should (string-search "not there any more" (nth 1 (review-test--press-d "*Ponteggio*" #'always))))
+     (should-not (buffer-live-p buffer))
+     (should (equal (directory-files (ponteggio-worktree--beside top) nil directory-files-no-dot-files-regexp)
+                    '("there")))
+     (should (string-empty-p (ponteggio-worktree-test--git top "for-each-ref" "refs/heads/pdf")))
+     (should (equal (length (split-string (ponteggio-worktree-test--git top "worktree" "list") "\n" t)) 1)))))
+
+(ert-deftest ponteggio-clean-says-the-branches ()
+  "It names the branches that go, if it is not that of its name alone: one can be yours."
+  (review-test--with-garzone
+   '(terminal) t
+   (lambda (buffer his top)
+     (ponteggio-worktree-test--git top "branch" "yours")
+     (ponteggio-worktree-test--git his "checkout" "-q" "yours")
+     (should (string-search "with the branches pdf and yours?" (car (review-test--press-d buffer #'ignore))))
+     ;; A commit of the one it is not on has files that nobody sees there.
+     (review-test--put (expand-file-name "../a" his) '("his\n" nil))
+     (ponteggio-worktree-test--git his "commit" "-qam" "his")
+     (ponteggio-worktree-test--git his "checkout" "-q" "pdf")
+     (should (string-search "nothing is only there" (car (review-test--press-d buffer #'ignore))))
+     (ponteggio-worktree-test--git his "merge" "-q" "yours")
+     (ponteggio-worktree-test--git top "branch" "-D" "yours")
+     (ponteggio-worktree-test--git his "checkout" "-q" "-b" "other" "HEAD~1")
+     (pcase-let ((`(,asked ,_ ,whole) (review-test--press-d buffer #'ignore)))
+       (should whole)
+       (should (string-search "1 commit is only there, and is lost." asked))))))
+
+(ert-deftest ponteggio-clean-stops-who-is-at-work ()
+  "It asks, stops it and looks again: if it has gone on meanwhile, nothing goes."
+  (review-test--with-garzone
+   '(terminal) t
+   (lambda (buffer his _top)
+     (with-current-buffer buffer (setq-local ponteggio-buffer-state '(working)))
+     (let ((process (make-process :name "pdf" :buffer buffer :command '("sleep" "60") :noquery t)))
+       (pcase-let ((`(,asked ,said ,_)
+                    (review-test--press-d
+                     buffer (lambda ()
+                              (should (process-live-p process))
+                              (review-test--put (expand-file-name "late" his) '("late\n" nil))
+                              t))))
+         (should (string-prefix-p "pdf is still working: " asked))
+         (should (string-search "has gone on meanwhile" said)))
+       (should-not (process-live-p process))
+       (should (file-exists-p (expand-file-name "late" his)))
+       (should (buffer-live-p buffer))
+       (should (string-search "sub/late" (car (review-test--press-d buffer #'always))))
+       (should-not (file-exists-p his))
+       (should-not (buffer-live-p buffer))))))
+
+(ert-deftest ponteggio-clean-does-not-go-if-one-is-there ()
+  "A file of his that is not saved stops it, and so does another garzone in there."
+  (review-test--with-garzone
+   '(terminal) t
+   (lambda (buffer his top)
+     (review-test--step his his nil '(type "b"))
+     (unwind-protect
+         (pcase-let ((`(,asked ,said ,_) (review-test--press-d buffer #'always)))
+           (should-not asked)
+           (should (string-search "Not saved: sub/b" said)))
+       (with-current-buffer (review-test--buffer his "b") (set-buffer-modified-p nil) (kill-buffer)))
+     (let ((other (generate-new-buffer "helper")))
+       (unwind-protect
+           (progn
+             (with-current-buffer other
+               (ponteggio-pontata-mark (ponteggio-garzone-new 'quiet his '(terminal))))
+             (should (string-search "there is also helper" (nth 1 (review-test--press-d buffer #'always)))))
+         (kill-buffer other)))
+     (should (file-exists-p his))
+     (should (file-exists-p top))))
+  (review-test--with-garzone
+   '(terminal) nil
+   (lambda (buffer _his top)
+     (should (string-search "no worktree" (nth 1 (review-test--press-d buffer #'always))))
+     (should (file-exists-p top)))))
+
+(ert-deftest ponteggio-clean-says-what-one-has-not-seen ()
+  "What git ignores is named, a folder by its name, if yours is not the same; and so is a repository."
+  (review-test--with-garzone
+   '(terminal) t
+   (lambda (buffer his top)
+     (seq-do (lambda (folder)
+               (review-test--put (expand-file-name "build/deep/x" folder) '("same\n" nil)))
+             (list top (expand-file-name "../" his)))
+     (should (string-search "nothing is only there" (car (review-test--press-d buffer #'ignore))))
+     (review-test--put (expand-file-name "../build/deep/x" his) '("his\n" nil))
+     (should (string-search "lost (build/)" (car (review-test--press-d buffer #'ignore))))
+     (delete-directory (expand-file-name "../build" his) t)
+     (let ((inside (expand-file-name "inside/" his)))
+       (make-directory inside)
+       (ponteggio-worktree-test--git inside "init" "-q")
+       (review-test--put (expand-file-name "x" inside) '("x\n" nil))
+       (review-test--commit inside)
+       (should (string-search "sub/inside/" (car (review-test--press-d buffer #'ignore))))))))
+
+(ert-deftest ponteggio-clean-that-fails-keeps-the-branch ()
+  "If git does not take the folder away, because one has locked it, its commits are there still."
+  (review-test--with-garzone
+   '(terminal) t
+   (lambda (buffer his top)
+     (ponteggio-worktree-test--git top "worktree" "lock" (string-remove-suffix "/sub/" his))
+     (should (string-search "locked" (nth 1 (review-test--press-d buffer #'always))))
+     (should (file-exists-p his))
+     (should (buffer-live-p buffer))
+     (should-not (string-empty-p (ponteggio-worktree-test--git top "for-each-ref" "refs/heads/pdf")))
+     (ponteggio-worktree-test--git top "worktree" "unlock" (string-remove-suffix "/sub/" his)))))
+
+(ert-deftest ponteggio-clean-knows-who-else-has-a-commit ()
+  "A commit that is where another works, or in a tag, or in what is put aside, does not go."
+  (review-test--with-garzone
+   '(terminal) t
+   (lambda (buffer his top)
+     (review-test--put (expand-file-name "../a" his) '("his\n" nil))
+     (ponteggio-worktree-test--git his "commit" "-qam" "his")
+     (let ((nothing (lambda () (string-search "nothing is only there" (car (review-test--press-d buffer #'ignore)))))
+           (other (cadr (ponteggio-worktree-make top "other"))))
+       (should-not (funcall nothing))
+       (ponteggio-worktree-test--git other "checkout" "-q" "--detach" "pdf")
+       (should (funcall nothing))
+       (ponteggio-worktree-test--git other "checkout" "-q" "other")
+       (should-not (funcall nothing))
+       (ponteggio-worktree-test--git top "tag" "kept" "pdf")
+       (should (funcall nothing))))))
 
 (provide 'ponteggio-yard-review-test)
 ;;; ponteggio-yard-review-test.el ends here

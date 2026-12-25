@@ -6,6 +6,7 @@
 ;;
 ;; Beside the words and the cases there has to be:
 ;; - `yard-which-and-it-says-which', of work, file: the which that the law says there is.
+;; - `yard-which-nothing-else-does', of work: the which that the law says there is.
 
 ;;; Code:
 
@@ -783,6 +784,90 @@ tocca."
     (lambda (work file)
       (if (yard-unsaved-p work file)
           (equal (yard-in-emacs (yard-bring work) file) (yard-in-emacs work file))
+        'beside)))
+   (sinopia-law
+    'clean-loses-nothing-unsaid/a-file-that-goes-was-said
+    "Ciò che va via, un file o un commit, è stato detto. Anche un file che git ignora."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file)
+      (if (and (yard-cleans-p work)
+               (not (yard-kept-so-p (yard-clean work) file (yard-his work file))))
+          (yard-listed-p work file)
+        'beside)))
+   (sinopia-law
+    'clean-loses-nothing-unsaid/a-commit-that-goes-was-counted
+    "Ciò che va via, un file o un commit, è stato detto. Anche un file che git ignora."
+    (list (yard-gen-work) (yard-gen-commit))
+    (lambda (work commit)
+      (if (and (yard-has-p work commit) (not (yard-has-p (yard-clean work) commit)))
+          (yard-counted-p work commit)
+        'beside)))
+   (sinopia-law
+    'clean-says-only-what-goes/what-you-have-is-not-said
+    "Un file che da te è uguale non si perde, e nemmeno ciò che è in un commit che resta: su un
+altro ramo, tuo o mandato altrove."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file)
+      (if (equal (yard-his work file) (yard-yours work file))
+          (not (yard-listed-p work file))
+        'beside)))
+   (sinopia-law
+    'clean-says-only-what-goes/nor-what-is-in-a-commit-that-stays
+    "Un file che da te è uguale non si perde, e nemmeno ciò che è in un commit che resta: su un
+altro ramo, tuo o mandato altrove."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file)
+      (if (and (equal (yard-his work file) (yard-committed work file))
+               (not (yard-counted-p work (yard-last-commit work))))
+          (not (yard-listed-p work file))
+        'beside)))
+   (sinopia-law
+    'clean-says-only-what-goes/a-commit-that-stays-is-not-counted
+    "Un file che da te è uguale non si perde, e nemmeno ciò che è in un commit che resta: su un
+altro ramo, tuo o mandato altrove."
+    (list (yard-gen-work) (yard-gen-commit))
+    (lambda (work commit)
+      (if (and (yard-cleans-p work) (yard-has-p (yard-clean work) commit))
+          (not (yard-counted-p work commit))
+        'beside)))
+   (sinopia-law
+    'clean-leaves-only-yours/nothing-of-it-is-there
+    "Di quel lavoro non resta niente: la cartella, il ramo che ha avuto, quello su cui è. Ciò
+che è tuo resta com'era."
+    (list (yard-gen-work))
+    (lambda (work) (if (yard-cleans-p work) (not (yard-still-there-p (yard-clean work))) 'beside)))
+   (sinopia-law
+    'clean-leaves-only-yours/your-files-are-as-they-were
+    "Di quel lavoro non resta niente: la cartella, il ramo che ha avuto, quello su cui è. Ciò
+che è tuo resta com'era."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file) (equal (yard-yours (yard-clean work) file) (yard-yours work file))))
+   (sinopia-law
+    'clean-leaves-only-yours/your-history-is-as-it-was
+    "Di quel lavoro non resta niente: la cartella, il ramo che ha avuto, quello su cui è. Ciò
+che è tuo resta com'era."
+    (list (yard-gen-work))
+    (lambda (work) (equal (yard-your-history (yard-clean work)) (yard-your-history work))))
+   (sinopia-law
+    'clean-stops-if-you-write-there/what-you-write-there-stops-it
+    "Se hai aperto un suo file e non l'hai salvato, si ferma e lo dice. Niente altro lo ferma."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file) (if (yard-being-written-p work file) (not (yard-cleans-p work)) 'beside)))
+   (sinopia-law
+    'clean-stops-if-you-write-there/nothing-else-does
+    "Se hai aperto un suo file e non l'hai salvato, si ferma e lo dice. Niente altro lo ferma."
+    (list (yard-gen-work))
+    (lambda (work)
+      (if (not (yard-cleans-p work))
+          (let ((which (yard-which-nothing-else-does work))) (yard-being-written-p work which))
+        'beside)))
+   (sinopia-law
+    'clean-stops-if-you-write-there/then-it-is-all-as-it-was
+    "Se hai aperto un suo file e non l'hai salvato, si ferma e lo dice. Niente altro lo ferma."
+    (list (yard-gen-work))
+    (lambda (work)
+      (if (not (yard-cleans-p work))
+          (equal (yard-both (yard-clean work)) (yard-both work))
         'beside)))
    (sinopia-law
     'a-command-that-fails-is-said-to-fail

@@ -257,8 +257,9 @@ tells is not heard."
 (defvar-keymap ponteggio-sessione-mode-map
   :doc "The keys of a session: RET writes something to say, s says a line; r shows what
 is asked, to answer it; n and p go to the next thing one said, and to the one
-before; = shows what it has changed, a brings it to your folder; + adds a
-goal; m chooses the mode of the agent; C-c C-c stops the turn."
+before; = shows what it has changed, a brings it to your folder, D takes the
+garzone and its worktree away; + adds a goal; m chooses the mode of the agent;
+C-c C-c stops the turn."
   "RET" #'ponteggio-sessione-write
   "s" #'ponteggio-sessione-say
   "n" #'ponteggio-sessione-next
