@@ -57,7 +57,13 @@ Buffer, finestre e tab (capitolo 2):
 | =C-x t b= | un buffer in un tab nuovo: lo zoom | =C-x t 0=   | chiude il tab          |
 | =C-x t o= | tab successivo                     | =C-x t RET= | un tab per nome        |
 
-Dentro un terminale eat (capitolo 4):
+Dentro un terminale term (capitolo 4), dove =C-c= prende il posto di =C-x=:
+
+| =C-c o= =C-c b= | come =C-x o=, =C-x b=             | =C-c M-x=    | =M-x=              |
+| =C-c C-j=       | leggere e copiare, come un buffer | =C-c C-k=    | torna al programma |
+| =C-c C-c=       | manda =C-c= al programma          | =S-<insert>= | incolla            |
+
+Dentro un terminale eat:
 
 | =C-c C-e= | leggere e copiare, come un buffer | =C-c C-j= | torna al programma |
 | =C-c C-c= | manda =C-c= al programma          | =C-y=     | incolla            |
