@@ -125,6 +125,7 @@ Da lì lavori, senza andare da nessuno:
 | =r=   | rispondi: mostra la domanda intera, con la modifica come diff, e lì =y= sì, =!= sempre, =n= no, =q= la lascia. Nel terminale ti porta da lui |
 | =s=   | gli dici una riga                                                                                                                            |
 | ~=~   | guardi che cosa ha cambiato, come diff: su un worktree, tutto ciò che c'è lì e non da te; se no, in testo, le modifiche del turno            |
+| =a=   | porti nella tua cartella ciò che ha fatto sul suo [[file:03-cantieri.org][worktree]]: prima dice quanti file, e chiede                                                 |
 | =G=   | lo rilanci, se è uscito                                                                                                                      |
 | =k=   | lo chiudi, come =C-x k=                                                                                                                      |
 | =w g= | apri un garzone in quel cantiere, su un worktree suo; =w S= in testo                                                                         |

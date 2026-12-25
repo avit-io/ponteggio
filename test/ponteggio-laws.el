@@ -3,6 +3,9 @@
 ;;; Commentary:
 ;; Capitolato wrote it from design.org: a law changes there, and not here.
 ;; Its words are functions of who requires this, and begin with `yard-'.
+;;
+;; Beside the words and the cases there has to be:
+;; - `yard-which-and-it-says-which', of work, file: the which that the law says there is.
 
 ;;; Code:
 
@@ -578,6 +581,209 @@ parte."
 rami."
     (list (yard-gen-work))
     (lambda (work) (equal (yard-both (yard-review work)) (yard-both work))))
+   (sinopia-law
+    'bring-is-what-you-looked-at/what-you-left-is-his
+    "Arriva ciò che ~=~ mostra, e nient'altro. Un file che tu non hai toccato diventa il suo."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file)
+      (if (and (yard-brings-p work)
+               (yard-reviewed-p work file)
+               (equal (yard-yours work file) (yard-parted work file)))
+          (equal (yard-yours (yard-bring work) file) (yard-his work file))
+        'beside)))
+   (sinopia-law
+    'bring-is-what-you-looked-at/what-is-not-reviewed-stays
+    "Arriva ciò che ~=~ mostra, e nient'altro. Un file che tu non hai toccato diventa il suo."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file)
+      (if (not (yard-reviewed-p work file))
+          (equal (yard-yours (yard-bring work) file) (yard-yours work file))
+        'beside)))
+   (sinopia-law
+    'bring-keeps-what-you-changed/your-lines-are-there
+    "Se avete cambiato tutti e due lo stesso file ci sono le tue modifiche e le sue: ogni riga
+che hai aggiunto c'è ancora, e sotto la tua il resto è com'è da lui."
+    (list (yard-gen-work) (yard-gen-file) (yard-gen-line))
+    (lambda (work file line)
+      (if (and (yard-has-line-p (yard-yours work file) line)
+               (not (yard-has-line-p (yard-parted work file) line)))
+          (yard-has-line-p (yard-yours (yard-bring work) file) line)
+        'beside)))
+   (sinopia-law
+    'bring-keeps-what-you-changed/under-your-line-is-his
+    "Se avete cambiato tutti e due lo stesso file ci sono le tue modifiche e le sue: ogni riga
+che hai aggiunto c'è ancora, e sotto la tua il resto è com'è da lui."
+    (list (yard-gen-work) (yard-gen-file) (yard-gen-line))
+    (lambda (work file line)
+      (if (and (yard-brings-p work)
+               (yard-reviewed-p work file)
+               (not (yard-has-line-p (yard-parted work file) line))
+               (not (yard-has-line-p (yard-his work file) line))
+               (equal (yard-yours work file) (yard-above (yard-parted work file) line)))
+          (equal (yard-yours (yard-bring work) file) (yard-above (yard-his work file) line))
+        'beside)))
+   (sinopia-law
+    'bring-is-all-or-nothing/one-is-enough
+    "Basta un file che lo ferma, e non cambia niente: né un file, né il punto da cui si riparte.
+E dice quale."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file) (if (yard-blocks-p work file) (not (yard-brings-p work)) 'beside)))
+   (sinopia-law
+    'bring-is-all-or-nothing/then-no-file-changes
+    "Basta un file che lo ferma, e non cambia niente: né un file, né il punto da cui si riparte.
+E dice quale."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file)
+      (if (not (yard-brings-p work))
+          (equal (yard-yours (yard-bring work) file) (yard-yours work file))
+        'beside)))
+   (sinopia-law
+    'bring-is-all-or-nothing/nor-does-where-you-parted
+    "Basta un file che lo ferma, e non cambia niente: né un file, né il punto da cui si riparte.
+E dice quale."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file)
+      (if (not (yard-brings-p work))
+          (equal (yard-parted (yard-bring work) file) (yard-parted work file))
+        'beside)))
+   (sinopia-law
+    'bring-is-all-or-nothing/and-it-says-which
+    "Basta un file che lo ferma, e non cambia niente: né un file, né il punto da cui si riparte.
+E dice quale."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file)
+      (if (and (yard-reviewed-p work file) (not (yard-brings-p work)))
+          (let ((which (yard-which-and-it-says-which work file))) (yard-blocks-p work which))
+        'beside)))
+   (sinopia-law
+    'bring-stops-only-for-a-reason/the-same-place-does
+    "Lo ferma una riga su cui vi scontrate, un file che non hai salvato, un file a metà di un
+conflitto. Non lo fermano due modifiche lontane, né un file che ha toccato uno solo, né uno che
+non si porta."
+    (list (yard-gen-work) (yard-gen-file) (yard-gen-line) (yard-gen-line))
+    (lambda (work file your-line his-line)
+      (if (and (not (equal your-line his-line))
+               (not (yard-ignored-p work file))
+               (equal (yard-yours work file) (yard-below (yard-parted work file) your-line))
+               (equal (yard-his work file) (yard-below (yard-parted work file) his-line)))
+          (yard-blocks-p work file)
+        'beside)))
+   (sinopia-law
+    'bring-stops-only-for-a-reason/what-is-not-saved-does
+    "Lo ferma una riga su cui vi scontrate, un file che non hai salvato, un file a metà di un
+conflitto. Non lo fermano due modifiche lontane, né un file che ha toccato uno solo, né uno che
+non si porta."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file)
+      (if (and (yard-reviewed-p work file) (yard-unsaved-p work file))
+          (yard-blocks-p work file)
+        'beside)))
+   (sinopia-law
+    'bring-stops-only-for-a-reason/what-is-half-merged-does
+    "Lo ferma una riga su cui vi scontrate, un file che non hai salvato, un file a metà di un
+conflitto. Non lo fermano due modifiche lontane, né un file che ha toccato uno solo, né uno che
+non si porta."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file)
+      (if (and (yard-reviewed-p work file) (yard-half-merged-p work file))
+          (yard-blocks-p work file)
+        'beside)))
+   (sinopia-law
+    'bring-stops-only-for-a-reason/two-far-lines-do-not
+    "Lo ferma una riga su cui vi scontrate, un file che non hai salvato, un file a metà di un
+conflitto. Non lo fermano due modifiche lontane, né un file che ha toccato uno solo, né uno che
+non si porta."
+    (list (yard-gen-work) (yard-gen-file) (yard-gen-line) (yard-gen-line) (yard-gen-line))
+    (lambda (work file your-line his-line between)
+      (if (and (not (yard-unsaved-p work file))
+               (not (yard-half-merged-p work file))
+               (yard-has-line-p (yard-parted work file) between)
+               (not (yard-has-line-p (yard-parted work file) your-line))
+               (not (yard-has-line-p (yard-parted work file) his-line))
+               (equal (yard-yours work file) (yard-above (yard-parted work file) your-line))
+               (equal (yard-his work file) (yard-below (yard-parted work file) his-line)))
+          (not (yard-blocks-p work file))
+        'beside)))
+   (sinopia-law
+    'bring-stops-only-for-a-reason/nor-does-who-is-alone
+    "Lo ferma una riga su cui vi scontrate, un file che non hai salvato, un file a metà di un
+conflitto. Non lo fermano due modifiche lontane, né un file che ha toccato uno solo, né uno che
+non si porta."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file)
+      (if (and (not (yard-unsaved-p work file))
+               (not (yard-half-merged-p work file))
+               (equal (yard-yours work file) (yard-parted work file)))
+          (not (yard-blocks-p work file))
+        'beside)))
+   (sinopia-law
+    'bring-stops-only-for-a-reason/nor-what-is-not-reviewed
+    "Lo ferma una riga su cui vi scontrate, un file che non hai salvato, un file a metà di un
+conflitto. Non lo fermano due modifiche lontane, né un file che ha toccato uno solo, né uno che
+non si porta."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file)
+      (if (not (yard-reviewed-p work file)) (not (yard-blocks-p work file)) 'beside)))
+   (sinopia-law
+    'bring-again-brings-the-rest/they-part-again-there
+    "Portato una volta, è portato: ~=~ è vuoto, anche dopo il tuo commit, e se lui corregge
+arriva solo la correzione. Se invece rimetti un file com'era, il suo lavoro lì è di nuovo da
+portare."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file)
+      (if (and (yard-brings-p work) (not (yard-ignored-p work file)))
+          (equal (yard-parted (yard-bring work) file) (yard-his work file))
+        'beside)))
+   (sinopia-law
+    'bring-again-brings-the-rest/your-commit-does-not-move-it
+    "Portato una volta, è portato: ~=~ è vuoto, anche dopo il tuo commit, e se lui corregge
+arriva solo la correzione. Se invece rimetti un file com'era, il suo lavoro lì è di nuovo da
+portare."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file) (equal (yard-parted (yard-you-commit work) file) (yard-parted work file))))
+   (sinopia-law
+    'bring-again-brings-the-rest/what-you-throw-away-is-there-again
+    "Portato una volta, è portato: ~=~ è vuoto, anche dopo il tuo commit, e se lui corregge
+arriva solo la correzione. Se invece rimetti un file com'era, il suo lavoro lì è di nuovo da
+portare."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file)
+      (if (and (yard-brings-p work)
+               (yard-reviewed-p work file)
+               (equal (yard-yours work file) (yard-parted work file)))
+          (yard-reviewed-p (yard-you-write (yard-bring work) file (yard-yours work file)) file)
+        'beside)))
+   (sinopia-law
+    'bring-is-only-in-your-files/the-history-is-as-it-was
+    "Cambiano i tuoi file, e basta: il commit lo fai tu. Lui non si accorge di niente."
+    (list (yard-gen-work))
+    (lambda (work) (equal (yard-history (yard-bring work)) (yard-history work))))
+   (sinopia-law
+    'bring-is-only-in-your-files/his-is-as-it-was
+    "Cambiano i tuoi file, e basta: il commit lo fai tu. Lui non si accorge di niente."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file) (equal (yard-his (yard-bring work) file) (yard-his work file))))
+   (sinopia-law
+    'bring-shows-in-emacs/what-is-open-is-read-again
+    "Un file che hai aperto è ciò che c'è ora sul disco. Uno in cui stavi scrivendo non si
+tocca."
+    (list (yard-gen-work) (yard-gen-file) (yard-gen-line))
+    (lambda (work file line)
+      (if (and (yard-brings-p work)
+               (yard-reviewed-p work file)
+               (yard-opened-p work file)
+               (yard-has-line-p (yard-yours (yard-bring work) file) line))
+          (equal (yard-in-emacs (yard-bring work) file) (yard-yours (yard-bring work) file))
+        'beside)))
+   (sinopia-law
+    'bring-shows-in-emacs/what-you-were-writing-stays
+    "Un file che hai aperto è ciò che c'è ora sul disco. Uno in cui stavi scrivendo non si
+tocca."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file)
+      (if (yard-unsaved-p work file)
+          (equal (yard-in-emacs (yard-bring work) file) (yard-in-emacs work file))
+        'beside)))
    (sinopia-law
     'a-command-that-fails-is-said-to-fail
     "Un comando finito male è detto finito male, anche se non ha scritto niente: che non si è

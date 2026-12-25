@@ -58,7 +58,21 @@ no. Ciò che hai fatto tu intanto non c'è, e non c'è ciò che git ignora. =RET
 pezzo apre il suo file in quel punto. Guardare non cambia niente, e lo puoi fare
 anche mentre lavora.
 
-Per tenerlo usi git come sempre: dal suo buffer sei già nella sua cartella, e lì
+Per averlo nella tua cartella, =a= negli stessi due posti. Ti dice quanti file sono, e
+se rispondi =y= li scrive nei tuoi, senza commit: li provi, li cambi, e il commit lo
+fai tu. Le tue modifiche restano, anche nello stesso file. Se un file non si può
+portare non ne porta nessuno, e ti dice quale e perché:
+
+- avete cambiato tutti e due le stesse righe: chiedi al garzone di riallinearsi a
+  te, o guardi ~=~ e scegli;
+- l'hai aperto e non salvato: lo salvi, e ridai =a=;
+- è a metà di un conflitto di git, da te o da lui.
+
+Se poi trovi un difetto glielo dici con =s=, lui corregge, e =a= porta solo la
+correzione, anche se intanto hai fatto il commit. Se invece rimetti un file com'era,
+~=~ e =a= ti ridanno il suo lavoro.
+
+Puoi anche tenerlo con git, come sempre: dal suo buffer sei già nella sua cartella, e lì
 =C-x g= di Magit è il suo ramo. Quando non serve più:
 
 #+begin_example
