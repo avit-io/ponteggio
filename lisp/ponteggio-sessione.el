@@ -291,7 +291,9 @@ agent cannot be in it, FIRST is not said."
       (setq-local ponteggio-sessione-first-mode mode))
     (condition-case failure
         (ponteggio-sessione-run buffer)
-      (error (kill-buffer buffer)
+      ;; Nobody is asked about a program that did not begin well.
+      (error (when-let* ((process (get-buffer-process buffer))) (delete-process process))
+             (kill-buffer buffer)
              (signal (car failure) (cdr failure))))))
 
 (defvar-local ponteggio-sessione-to nil

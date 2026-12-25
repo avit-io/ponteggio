@@ -161,11 +161,13 @@ it.  If it fails, that is said, and the others are heard all the same."
                                 :command command
                                 :connection-type 'pipe
                                 :coding 'utf-8-unix
-                                :noquery t
                                 :file-handler (file-remote-p default-directory)
                                 :stderr errors
                                 :filter #'ponteggio-acp--read
                                 :sentinel #'ponteggio-acp--ended)))
+    ;; One is asked before the agent is closed, and not of what reads its errors.
+    (when-let* ((reader (get-buffer-process errors)))
+      (set-process-query-on-exit-flag reader nil))
     (process-put process 'ponteggio-buffer buffer)
     (process-put process 'ponteggio-errors errors)
     (process-put process 'ponteggio-run run)))

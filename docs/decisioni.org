@@ -399,6 +399,18 @@ Ogni modifica tiene la sua patch sulla sua riga, e =d= le raccoglie in
 vecchio dà solo le righe attorno. Mostra ciò che l'agente racconta: il
 rimedio è in [[file:proposte/worktree.org][un worktree]].
 
+** Chiudere chiede, in ogni canale (2026-12-25)
+
+Il processo di un garzone in testo nasceva con =:noquery=: =C-x k=, =k=
+nell'elenco e uscire da Emacs lo chiudevano senza chiedere, anche a metà di
+un turno. Nel terminale Emacs chiedeva, e la guida lo diceva di tutti e due.
+Ora è il processo del buffer come ogni altro, e chi chiede è Emacs:
+Ponteggio non ha una domanda sua.
+
+Dove Ponteggio ha già chiesto, con =D=, il processo si toglie prima, e non
+si chiede due volte. Con un modello dell'harness non c'è un processo, e
+nessuno chiede: resta com'era.
+
 ** Fermare un turno è dirlo all'agente (2026-12-19)
 
 Si manda =session/cancel= e l'agente chiude da sé. Un turno fermato non è
