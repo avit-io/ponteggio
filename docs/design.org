@@ -422,6 +422,12 @@ due. Non fa commit. Se c'è un file che non si può portare non ne porta nessuno
 dice quale e perché: vi scontrate sulle stesse righe, non l'hai salvato, è a metà di
 un conflitto. Poi ~=~ mostra solo ciò che il garzone cambia ancora.
 
+=D=, da dove è =a=, pulisce: dice che cosa c'è solo lì, chiede, ferma il garzone, e
+toglie il buffer, la cartella, il ramo che ha avuto e quello su cui è; se sono altri dal
+suo nome li dice. Se si perde qualcosa, a chiedere è una domanda a cui si risponde
+=yes= per intero. Commit di cui hai già tutti i file si dicono, e basta =y=. Se intanto
+qualcosa è cambiato non toglie niente, e si rifà.
+
 Senza un worktree ~=~ è ciò che il garzone racconta, nel canale testo: le
 modifiche del turno, o tutte con =C-u=. Nel terminale non le racconta, e lo dice.
 
@@ -1630,6 +1636,110 @@ Un file che hai aperto è ciò che c'è ora sul disco. Uno in cui stavi scrivend
   (Π ((work Work) (file File))
     (→ (≡ (unsaved work file) true)
        (≡ (in-emacs (bring work) file) (in-emacs work file)))))
+#+end_src
+
+Pulire è togliere il worktree, e buttare ciò che c'è solo lì: prima si dice che cosa.
+
+#+begin_src capitolato
+(claim clean  (→ Work Work))                   ; premi =D=, e dici di sì
+(claim cleans (→ Work Bool))                   ; =D= toglie? o c'è chi lo ferma
+(claim listed (→ Work File Bool))              ; =D= dice che questo file è solo lì
+
+(claim Commit Type)                            ; un commit, di chiunque
+(claim has     (→ Work Commit Bool))           ; c'è ancora: in un ramo, o dove qualcuno lavora
+(claim counted (→ Work Commit Bool))           ; =D= lo conta fra quelli che sono solo lì
+#+end_src
+
+*** =clean-loses-nothing-unsaid=
+
+Ciò che va via, un file o un commit, è stato detto. Anche un file che git ignora.
+
+#+begin_src capitolato
+(claim kept-so (→ Work File Content Bool))     ; il file è così da te, o in un commit che c'è ancora
+
+(claim a-file-that-goes-was-said
+  (Π ((work Work) (file File))
+    (→ (≡ (cleans work) true)
+       (≡ (kept-so (clean work) file (his work file)) false)
+       (≡ (listed work file) true))))
+
+(claim a-commit-that-goes-was-counted
+  (Π ((work Work) (commit Commit))
+    (→ (≡ (has work commit) true)
+       (≡ (has (clean work) commit) false)
+       (≡ (counted work commit) true))))
+#+end_src
+
+*** =clean-says-only-what-goes=
+
+Un file che da te è uguale non si perde, e nemmeno ciò che è in un commit che resta: su un altro ramo,
+tuo o mandato altrove.
+
+#+begin_src capitolato
+(claim last-commit (→ Work Commit))            ; l'ultimo commit del garzone
+
+(claim what-you-have-is-not-said
+  (Π ((work Work) (file File))
+    (→ (≡ (his work file) (yours work file))
+       (≡ (listed work file) false))))
+
+(claim nor-what-is-in-a-commit-that-stays
+  (Π ((work Work) (file File))
+    (→ (≡ (his work file) (committed work file))
+       (≡ (counted work (last-commit work)) false)
+       (≡ (listed work file) false))))
+
+(claim a-commit-that-stays-is-not-counted
+  (Π ((work Work) (commit Commit))
+    (→ (≡ (cleans work) true)
+       (≡ (has (clean work) commit) true)
+       (≡ (counted work commit) false))))
+#+end_src
+
+*** =clean-leaves-only-yours=
+
+Di quel lavoro non resta niente: la cartella, il ramo che ha avuto, quello su cui è. Ciò che è tuo
+resta com'era.
+
+#+begin_src capitolato
+(claim still-there  (→ Work Bool))             ; c'è ancora la sua cartella, o uno di quei rami
+(claim your-history (→ Work History))          ; dove sei, ciò che hai pronto per un commit, gli altri rami
+
+(claim nothing-of-it-is-there
+  (Π ((work Work))
+    (→ (≡ (cleans work) true)
+       (≡ (still-there (clean work)) false))))
+
+(claim your-files-are-as-they-were
+  (Π ((work Work) (file File))
+    (≡ (yours (clean work) file) (yours work file))))
+
+(claim your-history-is-as-it-was
+  (Π ((work Work))
+    (≡ (your-history (clean work)) (your-history work))))
+#+end_src
+
+*** =clean-stops-if-you-write-there=
+
+Se hai aperto un suo file e non l'hai salvato, si ferma e lo dice. Niente altro lo ferma.
+
+#+begin_src capitolato
+(claim being-written (→ Work File Bool))       ; un file suo, che hai aperto in Emacs e non hai salvato
+
+(claim what-you-write-there-stops-it
+  (Π ((work Work) (file File))
+    (→ (≡ (being-written work file) true)
+       (≡ (cleans work) false))))
+
+(claim nothing-else-does
+  (Π ((work Work))
+    (→ (≡ (cleans work) false)
+       (Σ File (λ (which) (≡ (being-written work which) true))))))
+
+(claim then-it-is-all-as-it-was
+  (Π ((work Work))
+    (→ (≡ (cleans work) false)
+       (≡ (both (clean work)) (both work)))))
 #+end_src
 
 ** I permessi e gli strumenti
