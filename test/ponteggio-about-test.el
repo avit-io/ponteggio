@@ -1,5 +1,8 @@
 ;;; ponteggio-about-test.el --- The page that says what Ponteggio is, and how it is set  -*- lexical-binding: t; -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;;; Commentary:
 ;; The page is an application of Spolvero: what it shows is a function of what was read, and
 ;; what it does is said by its update.  So most of this is on values; the last tests open the

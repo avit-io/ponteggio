@@ -1,5 +1,8 @@
 ;;; ponteggio-yard-review-test.el --- What the words of a work on a worktree mean  -*- lexical-binding: t; -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;;; Commentary:
 ;; The laws are claims of docs/design.org, under « Il worktree », and ponteggio-yard-test.el makes
 ;; tests of them.  Here is what the words of those that are of looking, bringing and cleaning mean, and

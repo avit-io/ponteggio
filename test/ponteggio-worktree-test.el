@@ -1,5 +1,8 @@
 ;;; ponteggio-worktree-test.el --- The laws of the worktree of a garzone  -*- lexical-binding: t; -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;;; Commentary:
 ;; The laws of docs/design.org, « Il worktree ».  They are of what git does, so git is here: a
 ;; repository is made for each case, in a state one could have it in, and thrown away.

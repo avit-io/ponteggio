@@ -1,5 +1,8 @@
 ;;; ponteggio-pontata.el --- Who works in a space, and who waits for you  -*- lexical-binding: t; -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;; Package-Requires: ((emacs "31.1") (sinopia "0.1.0") (mestiere "0.1.0"))
 
 ;;; Commentary:

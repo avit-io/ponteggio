@@ -1,5 +1,8 @@
 ;;; ponteggio-disegno-test.el --- The design and the laws keep together  -*- lexical-binding: t; -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;;; Commentary:
 ;; docs/design.org names the laws, and the code answers to them.  This reads the design, and
 ;; docs/passi.org, which says how far the code is, and holds them to what there is:

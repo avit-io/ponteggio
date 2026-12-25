@@ -1,5 +1,8 @@
 ;;; ponteggio-test.el --- The laws of Ponteggio, as tests  -*- lexical-binding: t; -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;;; Commentary:
 ;; The laws of the events and of the state are checked on values, without a frame and without
 ;; an agent.  The tests of the commands want a frame that can be split: `ponteggio-test--frame'

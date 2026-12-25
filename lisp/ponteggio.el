@@ -1,5 +1,8 @@
 ;;; ponteggio.el --- A scaffold before the wall: agents in Emacs  -*- lexical-binding: t; -*-
 
+;; Copyright (C) 2026 Alvise Vitturi
+;; SPDX-License-Identifier: LGPL-3.0-or-later
+
 ;; Version: 0.1.0
 ;; Package-Requires: ((emacs "31.1") (sinopia "0.1.0"))
 ;; Keywords: frames, convenience, tools
