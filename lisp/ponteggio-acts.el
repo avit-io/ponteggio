@@ -9,9 +9,9 @@
 ;;
 ;; r answers what it asks, s says a line to it, G starts it again, k closes it, + opens another
 ;; in the space, and w is the prefix of who opens one on a worktree of its own; = shows what it has
-;; changed, from the disk if it has a worktree, and a brings that to your folder.  An answer is a key
-;; of neither the list nor a garzone's buffer, where one reads and n is what comes next: r shows
-;; the whole question, with the patch if it is to change a file, and there y, ! and n answer it.
+;; changed, from the disk if it has a worktree, a brings that to your folder, and D takes garzone and
+;; worktree away.  An answer is a key of neither the list nor a garzone's buffer, where one reads and
+;; n is what comes next: r shows the whole question, with the patch if it is to change a file, and there y, ! and n answer it.
 ;; What a channel does not do, is not done: in a terminal the agent asks by itself, and r goes there.
 
 ;;; Code:
@@ -163,16 +163,27 @@ changes of its last turn, or with a prefix argument, ALL, of the whole session."
       ((pred ponteggio-text-p) (ponteggio-sessione-review buffer all))
       (_ (user-error "It has no worktree, and in a terminal it does not tell what it changes")))))
 
+(defun ponteggio-acts--on-worktree ()
+  "The garzone on a worktree that is at point in the list, or that one is on."
+  (let ((buffer (if (derived-mode-p 'ponteggio-list-mode) (ponteggio-list-garzone) (current-buffer))))
+    (pcase (buffer-local-value 'ponteggio-buffer-what buffer)
+      (`(garzone ,_ ,_ ,_ ,_ ,(pred stringp)) buffer)
+      (_ (user-error "It has no worktree: it works in your folder")))))
+
 (defun ponteggio-bring ()
   "Bring to your folder what a garzone has done on its worktree, if you say so.
 It is the one at point in the list, or that of the buffer one is on.  It is what
 \\[ponteggio-review] shows, and what you have changed stays.  If one file cannot
 be brought none is, and it is said why.  The commit is yours to make."
   (interactive nil ponteggio-list-mode ponteggio-sessione-mode)
-  (let ((buffer (if (derived-mode-p 'ponteggio-list-mode) (ponteggio-list-garzone) (current-buffer))))
-    (pcase (buffer-local-value 'ponteggio-buffer-what buffer)
-      (`(garzone ,_ ,_ ,_ ,_ ,(pred stringp)) (ponteggio-worktree-take buffer))
-      (_ (user-error "It has no worktree: it works in your folder")))))
+  (ponteggio-worktree-take (ponteggio-acts--on-worktree)))
+
+(defun ponteggio-clean ()
+  "Take away a garzone and its worktree, if you say so: folder, branch and buffer.
+It is the one at point in the list, or that of the buffer one is on.  It says
+first what is only there, commits and files, and would be lost."
+  (interactive nil ponteggio-list-mode ponteggio-sessione-mode)
+  (ponteggio-worktree-put-away (ponteggio-acts--on-worktree)))
 
 (defun ponteggio-list-say ()
   "Say a line to the garzone at point, as one writes to it.
@@ -218,6 +229,8 @@ argument, it asks which."
 (keymap-set ponteggio-sessione-mode-map "=" #'ponteggio-review)
 (keymap-set ponteggio-list-mode-map "a" #'ponteggio-bring)
 (keymap-set ponteggio-sessione-mode-map "a" #'ponteggio-bring)
+(keymap-set ponteggio-list-mode-map "D" #'ponteggio-clean)
+(keymap-set ponteggio-sessione-mode-map "D" #'ponteggio-clean)
 (keymap-set ponteggio-list-mode-map "s" #'ponteggio-list-say)
 (keymap-set ponteggio-list-mode-map "G" #'ponteggio-list-again)
 (keymap-set ponteggio-list-mode-map "k" #'ponteggio-list-close)

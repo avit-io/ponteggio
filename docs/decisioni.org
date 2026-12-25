@@ -397,6 +397,25 @@ niente registro, niente oggetti nuovi.
 Agente, strumento e harness non sono somme di Sinopia: hanno dentro delle
 funzioni, e su una funzione non c'è legge da provare.
 
+** Pulire è dire prima che cosa si perde (2026-12-25)
+
+=D= toglie garzone, cartella e rami. Non si torna indietro, e quindi prima conta che
+cosa c'è solo lì.
+
+- /I commit si dicono sempre/, anche se di quei commit hai già tutti i file. La
+  proposta diceva che dopo =a= non c'è niente da dire: è vero dei file, e non dei
+  commit. In quel caso però basta =y=.
+- /I rami si nominano/, se non è solo quello che ha il nome del lavoro. Il garzone
+  può essere passato su un ramo che era tuo, e lo si vede prima di dire di sì.
+- /Dopo il sì il garzone si ferma, e si conta un'altra volta/. Se è cambiato
+  qualcosa non va via niente: ciò che si perde sarebbe altro da ciò che hai letto.
+- /Un suo file aperto e non salvato ferma/, come per =a=; e così un altro garzone
+  che lavora lì dentro.
+- /Ciò che git ignora si dice per nome/, una cartella intera col suo, se da te non è
+  uguale. Di un repository dentro il repository si dice sempre: git ne sa un commit,
+  e non che cosa c'è.
+- Non si dice ciò che il garzone ha già buttato da sé, con =reset= o =--amend=.
+
 ** Portare è scrivere nei tuoi file (2026-12-25)
 
 =a= fa arrivare da te ciò che ~=~ mostra. Non è un merge: nessun commit, niente di

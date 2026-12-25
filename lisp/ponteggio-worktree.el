@@ -17,6 +17,8 @@
 ;; To bring it, `ponteggio-worktree-bring', is to write that in yours, as if you had: all of it or
 ;; nothing, and with no commit.  What was brought is remembered, where git keeps what is of that
 ;; worktree, so that after it one looks at the rest, and brings the rest.
+;; To clean, `ponteggio-worktree-clean', is to take the worktree away, with its branches; and first
+;; to say what is there and nowhere else, `ponteggio-worktree-only-there'.
 ;;
 ;; shortcut: git is waited for; not waiting, when a repository is so large that one notices.
 
@@ -98,19 +100,23 @@ Git, and who looks for files, would find a repository in the repository."
 
 ;;;; Making one
 
-(defun ponteggio-worktree--unmake (top folder name)
-  "Take away FOLDER, a worktree of TOP that was just made, and its branch NAME.
-Nobody has worked there: nothing is lost."
-  (ponteggio-worktree--git top "worktree" "remove" "--force" (directory-file-name folder))
-  (ponteggio-worktree--git top "worktree" "prune")
-  (ponteggio-worktree--git top "branch" "-D" "--" name)
-  ;; The directories made to hold it, if there is nothing else in them.
+(defun ponteggio-worktree--forget (top folder branches)
+  "Take away BRANCHES of the repository TOP, now that FOLDER, a worktree, is gone.
+And the directories made to hold it, if there is nothing else in them."
+  (seq-do (lambda (branch) (ponteggio-worktree--git top "branch" "-D" "--" branch)) branches)
   (let ((beside (ponteggio-worktree--beside top)))
     (named-let up ((directory (file-name-directory (directory-file-name folder))))
       (when (and (string-prefix-p beside directory) (file-directory-p directory)
                  (directory-empty-p directory))
         (delete-directory directory)
         (up (file-name-directory (directory-file-name directory)))))))
+
+(defun ponteggio-worktree--unmake (top folder name)
+  "Take away FOLDER, a worktree of TOP that was just made, and its branch NAME.
+Nobody has worked there: nothing is lost."
+  (ponteggio-worktree--git top "worktree" "remove" "--force" (directory-file-name folder))
+  (ponteggio-worktree--git top "worktree" "prune")
+  (ponteggio-worktree--forget top folder (list name)))
 
 (defun ponteggio-worktree-make (space name)
   "Make a worktree NAME of the repository SPACE is in, from its last commit.
@@ -209,17 +215,18 @@ they were at a point before."
                    (with-temp-buffer (insert-file-contents file) (read (current-buffer))))))
       `(,kept ,@trees ,parted))))
 
-(defun ponteggio-worktree--with-tree (his parted then)
+(defun ponteggio-worktree--with-tree (his more then)
   "Call THEN with a tree of git, the files of HIS as they are, and a folder.
 Git keeps what is staged in an index, and files in its objects: here both are
 in the folder, that goes after with all that is there, so that nothing is
-written in HIS or in its repository.  What was brought since PARTED is there."
+written in HIS or in its repository.  MORE is a list of folders that have other
+objects, if they are there."
   (let* ((aside (file-name-as-directory (make-temp-file "ponteggio-work" t)))
          (path (lambda (name) (expand-file-name (ponteggio-worktree--ask his "rev-parse" "--git-path" name)
                                                 his)))
          (index (funcall path "index"))
          (objects (seq-filter #'file-directory-p
-                              (list (funcall path "objects") (ponteggio-worktree--store his parted "objects"))))
+                              (cons (funcall path "objects") more)))
          (process-environment
           (append (list (concat "GIT_INDEX_FILE=" aside "index")
                         (concat "GIT_OBJECT_DIRECTORY=" aside "objects")
@@ -319,7 +326,7 @@ called with an alist:
              (his (ponteggio-worktree--must (ponteggio-worktree--top his)))
              (parted (ponteggio-worktree--parted yours his)))
         (ponteggio-worktree--with-tree
-         his parted
+         his (list (ponteggio-worktree--store his parted "objects"))
          (lambda (tree aside)
            (pcase-let* ((`(,kept . ,points) (ponteggio-worktree--points his parted))
                         (history (ponteggio-worktree--history his points tree))
@@ -619,6 +626,226 @@ See `ponteggio-worktree-bring'."
            (`(ok ,(and (pred consp) files))
             (message "%s from %s: in your folder, with no commit" (ponteggio-worktree--files files) name))
            (other (funcall refused other)))))
+      (other (funcall refused other)))))
+
+;;;; Cleaning
+
+(defun ponteggio-worktree--branches (yours his)
+  "The branches that go with the worktree HIS of YOURS, the tops of the two.
+It is the one it was given, if it is there still, and the one it is on."
+  (let ((beside (ponteggio-worktree--beside yours)))
+    (seq-filter (lambda (branch)
+                  (ponteggio-worktree--ask yours "rev-parse" "--quiet" "--verify" (concat "refs/heads/" branch)))
+                (seq-uniq
+                 (append (and (string-prefix-p beside his)
+                              (list (directory-file-name (string-remove-prefix beside his))))
+                         (when-let* ((on (ponteggio-worktree--ask his "symbolic-ref" "--quiet" "HEAD")))
+                           (list (string-remove-prefix "refs/heads/" on))))))))
+
+(defun ponteggio-worktree--elsewhere (yours his branches)
+  "What makes git leave out the commits that stay when HIS and BRANCHES go.
+It is a list of arguments, for a git in YOURS: all that has a name but for
+BRANCHES, a tag or what was sent elsewhere too, and where others are at work."
+  ;; By itself --all is also where the worktrees are, and HIS is one.
+  (append '("--single-worktree" "--not")
+          (seq-map (lambda (branch) (concat "--exclude=refs/heads/" branch)) branches)
+          '("--all")
+          (seq-keep (lambda (worktree)
+                      (let ((lines (split-string worktree "\n" t)))
+                        (unless (member (concat "worktree " (directory-file-name his)) lines)
+                          (seq-some (lambda (line)
+                                      (and (string-prefix-p "HEAD " line) (string-remove-prefix "HEAD " line)))
+                                    lines))))
+                    (split-string (ponteggio-worktree--must
+                                   (ponteggio-worktree--git yours "worktree" "list" "--porcelain"))
+                                  "\n\n"))))
+
+(defun ponteggio-worktree--commits (yours his branches)
+  "The commits that go with HIS and BRANCHES, and those they were made on.
+\(GO OTHER POINTS): GO are all those that go, OTHER those of them that the files
+of HIS do not come from, for they are of a branch it is not on; and POINTS those
+that stay, and that the files of HIS come from."
+  (let* ((elsewhere (ponteggio-worktree--elsewhere yours his branches))
+         (commits (lambda (&rest arguments)
+                    (split-string (ponteggio-worktree--must
+                                   (apply #'ponteggio-worktree--git yours "rev-list" (append arguments elsewhere)))
+                                  "\n" t)))
+         (his-own (cons (ponteggio-worktree--must (ponteggio-worktree--git his "rev-parse" "--verify" "HEAD"))
+                        (when-let* ((other (ponteggio-worktree--ask his "rev-parse" "--quiet" "--verify"
+                                                                    "MERGE_HEAD")))
+                          (list other))))
+         (from (apply commits "--boundary" his-own))
+         (go (apply commits (append his-own (seq-map (lambda (branch) (concat "refs/heads/" branch)) branches)))))
+    (list go
+          (seq-difference go from)
+          (append (seq-difference his-own go)
+                  (seq-keep (lambda (line) (and (string-prefix-p "-" line) (substring line 1))) from)))))
+
+(defun ponteggio-worktree--files-only-there (yours his points)
+  "The files of HIS that are neither as in YOURS nor as at one of POINTS, commits."
+  (ponteggio-worktree--with-tree
+   his nil
+   (lambda (tree aside)
+     (let* ((history (ponteggio-worktree--history
+                      his
+                      ;; Made on nothing, all of it is new.
+                      (or points (list (ponteggio-worktree--must (ponteggio-worktree--git his "mktree"))))
+                      tree))
+            (mine (ponteggio-worktree--now yours (seq-map #'car history) aside)))
+       (append
+        (seq-keep (pcase-lambda (`(,name ,is . ,were))
+                    (unless (or (member is were) (equal is (gethash name mine))
+                                ;; Git is told to ignore it now: it is there, and is said with those.
+                                (and (null is) (file-regular-p (expand-file-name name his))))
+                      name))
+                  history)
+        ;; Of a repository in the repository git knows a commit, and not what is there.
+        (seq-keep (lambda (line)
+                    (let ((name (substring line (1+ (string-search "\t" line)))))
+                      (and (string-prefix-p "160000 " line)
+                           (file-directory-p (expand-file-name name his))
+                           (not (directory-empty-p (expand-file-name name his)))
+                           (file-name-as-directory name))))
+                  (ponteggio-worktree--names
+                   (ponteggio-worktree--must (ponteggio-worktree--output his "ls-files" "--stage" "-z")))))))))
+
+(defun ponteggio-worktree--ignored-only-there (yours his)
+  "What git is told to ignore, and is in HIS and not so in YOURS.
+It is of files, or of whole folders."
+  (seq-remove (lambda (name)
+                (ponteggio-worktree--ask yours "diff" "--no-index" "--quiet" "--no-ext-diff" "--no-textconv" "--"
+                                         (directory-file-name (expand-file-name name yours))
+                                         (directory-file-name (expand-file-name name his))))
+              (ponteggio-worktree--names
+               (ponteggio-worktree--must
+                (ponteggio-worktree--output his "ls-files" "--others" "--ignored" "--exclude-standard"
+                                            "--directory" "--no-empty-directory" "-z")))))
+
+(defun ponteggio-worktree-only-there (yours his)
+  "What would be lost if HIS, a worktree of YOURS, your folder, were taken away.
+\(ok ONLY), an alist:
+
+  commits  those that no other branch has, nor what was sent elsewhere
+  other    those of them that are of a branch HIS is not on
+  files    those that are neither as yours nor as in a commit that stays
+  ignored  what git is told to ignore, and you have not
+  branches that go with it
+
+Or (stopped NAMES), files of HIS that you are writing in Emacs, and have not
+saved; or (err WHY)."
+  (condition-case failure
+      (let* ((yours (ponteggio-worktree--must (ponteggio-worktree--top yours)))
+             (his (ponteggio-worktree--must (ponteggio-worktree--top his)))
+             (written (seq-keep (lambda (buffer)
+                                  (when-let* ((file (buffer-local-value 'buffer-file-truename buffer))
+                                              (file (expand-file-name file)))
+                                    (and (buffer-modified-p buffer) (string-prefix-p his file)
+                                         (string-remove-prefix his file))))
+                                (buffer-list))))
+        (if written
+            (list 'stopped written)
+          (pcase-let* ((branches (ponteggio-worktree--branches yours his))
+                       (`(,commits ,other ,points) (ponteggio-worktree--commits yours his branches)))
+            (sinopia-ok `((commits . ,commits)
+                          (other . ,other)
+                          (files . ,(ponteggio-worktree--files-only-there yours his points))
+                          (ignored . ,(ponteggio-worktree--ignored-only-there yours his))
+                          (branches . ,branches))))))
+    (ponteggio-worktree-failed (sinopia-err (cadr failure)))))
+
+(defun ponteggio-worktree-clean (yours his said)
+  "Take away HIS, a worktree of YOURS, your folder, with its branches.
+SAID is what one was told that is lost, as `ponteggio-worktree-only-there' has
+it: if it is no more so nothing is done.  Give (ok nil), or (changed ONLY), what
+is there now, or (stopped NAMES), or (err WHY)."
+  (pcase (ponteggio-worktree-only-there yours his)
+    (`(ok ,(and only (pred (not (equal said))))) (list 'changed only))
+    (`(ok ,only)
+     (condition-case failure
+         (let ((top (ponteggio-worktree--must (ponteggio-worktree--top yours)))
+               (folder (ponteggio-worktree--must (ponteggio-worktree--top his))))
+           (ponteggio-worktree--must
+            (ponteggio-worktree--git top "worktree" "remove" "--force" (directory-file-name folder)))
+           (ponteggio-worktree--forget top folder (alist-get 'branches only))
+           (sinopia-ok nil))
+       (ponteggio-worktree-failed (sinopia-err (cadr failure)))))
+    (other other)))
+
+(defun ponteggio-worktree--how-many (things one)
+  "How one says how many THINGS there are, each ONE; nil if there is none."
+  (pcase (length things)
+    (0 nil)
+    (1 (format "1 %s" one))
+    (n (format "%d %ss" n one))))
+
+(defun ponteggio-worktree--question (name working only)
+  "What is asked to clean NAME, who may be WORKING, when ONLY is lost: (ASK TEXT).
+ASK is the function to ask with: one that wants the whole word, if there is what
+is nowhere else."
+  (let-alist only
+    (let* ((files (append .files .ignored))
+           (lost (or files .other))
+           (many (string-join (seq-filter #'identity (list (ponteggio-worktree--how-many .commits "commit")
+                                                           (ponteggio-worktree--how-many files "file")))
+                              " and "))
+           (are (if (cdr (append .commits files)) "are" "is")))
+      (list (if lost #'yes-or-no-p #'y-or-n-p)
+            (concat name (if working " is still working: " ": ")
+                    (cond (lost (format "%s %s only there, and %s lost%s.  "
+                                        many are are
+                                        (if files
+                                            (format " (%s%s)" (string-join (seq-take files 5) ", ")
+                                                    (if (nthcdr 5 files) ", ..." ""))
+                                          "")))
+                          (.commits (format "%s %s only there, but you have the files.  " many are))
+                          (t "nothing is only there.  "))
+                    "Take it away"
+                    (if (equal .branches (list name))
+                        ""
+                      (pcase .branches
+                        ('nil "")
+                        (`(,branch) (format ", with the branch %s" branch))
+                        (_ (format ", with the branches %s" (string-join .branches " and ")))))
+                    "? ")))))
+
+(defun ponteggio-worktree--others (buffer top)
+  "The names of the garzoni that work in TOP, but for that of BUFFER."
+  (seq-keep (lambda (other)
+              (pcase (buffer-local-value 'ponteggio-buffer-what other)
+                ((and `(garzone . ,_) (guard (not (eq other buffer))))
+                 (and (string-prefix-p top (file-name-as-directory (file-truename (ponteggio-folder-of other))))
+                      (buffer-name other)))))
+            (buffer-list)))
+
+(defun ponteggio-worktree-put-away (buffer)
+  "Take away the garzone in BUFFER and its worktree, if you say so.
+What is only there is said first; and if meanwhile it has changed, it is stopped
+but nothing goes.  See `ponteggio-worktree-clean'."
+  (pcase-let* ((`(garzone ,_ ,_ ,space ,_ ,worktree) (buffer-local-value 'ponteggio-buffer-what buffer))
+               (name (buffer-name buffer))
+               (refused (lambda (result)
+                          (pcase-exhaustive result
+                            (`(err ,why) (user-error "%s" why))
+                            (`(changed ,_)
+                             (user-error "%s has gone on meanwhile, and is stopped: nothing is taken away" name))
+                            (`(stopped ,names) (user-error "Nothing is taken away.  Not saved: %s"
+                                                           (string-join names ", ")))))))
+    (when-let* ((others (ponteggio-worktree--others
+                         buffer (pcase (ponteggio-worktree--top worktree) (`(ok ,top) top) (_ worktree)))))
+      (user-error "In its worktree there is also %s" (string-join others ", ")))
+    (pcase (ponteggio-worktree-only-there space worktree)
+      (`(ok ,only)
+       (pcase-let ((`(,ask ,question)
+                    (ponteggio-worktree--question
+                     name (eq (car (buffer-local-value 'ponteggio-buffer-state buffer)) 'working) only)))
+         (when (funcall ask question)
+           ;; First it stops: or it could write after one has looked.
+           (when-let* ((process (get-buffer-process buffer))) (delete-process process))
+           (pcase (ponteggio-worktree-clean space worktree only)
+             ('(ok nil)
+              (when (buffer-live-p buffer) (kill-buffer buffer))
+              (message "%s is not there any more" name))
+             (other (funcall refused other))))))
       (other (funcall refused other)))))
 
 ;;;; The command

@@ -34,6 +34,7 @@ Nel buffer del garzone:
 | =n= =p=   | alla cosa che hai detto dopo, e a quella prima                                                       |
 | ~=~       | la revisione: le modifiche del turno, come diff; ~C-u =~: tutte. Su un [[file:03-cantieri.org][worktree]], tutto il suo lavoro |
 | =a=       | porti nella tua cartella ciò che ha fatto sul suo worktree                                           |
+| =D=       | togli il garzone col suo worktree, dopo averti detto che cosa si perde                               |
 | =m=       | scegli la modalità dell'agente, fra quelle che dà                                                    |
 | =+=       | dai un obiettivo in più al garzone                                                                   |
 | =C-c C-c= | fermi il turno: ciò che chiedeva ha un no                                                            |
