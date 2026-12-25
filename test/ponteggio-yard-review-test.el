@@ -163,6 +163,9 @@ in his, and the names he has touched."
                                  his "ls-files" "-z" "--others" "--ignored" "--exclude-standard")
                                 "\0" t))
       (both . ,both)
+      (commits . ,(ponteggio-worktree-test--git
+                   his "rev-list" (concat (string-trim (ponteggio-worktree-test--git yours "rev-parse" "HEAD"))
+                                          "..HEAD")))
       ,@(pcase-exhaustive (ponteggio-worktree-changes yours his)
           (`(ok ,patch) `((patch . ,patch) (reviewed . ,(review-test--names patch)))))
       . ,known)))
@@ -189,6 +192,7 @@ in his, and the names he has touched."
 (defun yard-ignored-p (work file) (and (member file (review-test--of work 'ignored)) t))
 (defun yard-touched-p (work file) (and (member file (review-test--of work 'touched)) t))
 (defun yard-both (work) (review-test--of work 'both))
+(defun yard-has-commits-p (work) (not (string-empty-p (review-test--of work 'commits))))
 
 (defun yard-take-commits (work) (append work '((you-take))))
 (defun yard-realign (work) (append work '((he-takes))))

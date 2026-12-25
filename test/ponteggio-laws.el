@@ -528,20 +528,18 @@ te è già uguale non c'è, e nemmeno ciò che git ignora."
     (lambda (work file) (if (yard-ignored-p work file) (not (yard-reviewed-p work file)) 'beside)))
    (sinopia-law
     'review-is-empty-once-yours/nothing-is-left
-    "Quando i suoi commit sono nella tua cartella non c'è niente da guardare, anche se poi vai
-avanti tu."
+    "Quando prendi i suoi commit non c'è più niente da guardare, anche se poi vai avanti tu."
     (list (yard-gen-work) (yard-gen-file))
     (lambda (work file)
-      (if (equal (yard-his work file) (yard-committed work file))
+      (if (and (yard-has-commits-p work) (equal (yard-his work file) (yard-committed work file)))
           (not (yard-reviewed-p (yard-take-commits work) file))
         'beside)))
    (sinopia-law
     'review-is-empty-once-yours/nor-when-you-go-on
-    "Quando i suoi commit sono nella tua cartella non c'è niente da guardare, anche se poi vai
-avanti tu."
+    "Quando prendi i suoi commit non c'è più niente da guardare, anche se poi vai avanti tu."
     (list (yard-gen-work) (yard-gen-file) (yard-gen-file) (yard-gen-content))
     (lambda (work file other content)
-      (if (equal (yard-his work file) (yard-committed work file))
+      (if (and (yard-has-commits-p work) (equal (yard-his work file) (yard-committed work file)))
           (not (yard-reviewed-p (yard-you-write (yard-take-commits work) other content) file))
         'beside)))
    (sinopia-law
@@ -569,7 +567,8 @@ lui non ha toccato non compare, e di uno che avete toccato tutti e due si vede s
 parte."
     (list (yard-gen-work) (yard-gen-file))
     (lambda (work file)
-      (if (yard-reviewed-p (yard-realign work) file)
+      (if (and (equal (yard-yours work file) (yard-you-saved work file))
+               (yard-reviewed-p (yard-realign work) file))
           (equal (yard-with-review (yard-realign work) file (yard-you-saved work file))
                  (yard-his (yard-realign work) file))
         'beside)))

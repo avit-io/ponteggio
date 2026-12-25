@@ -1363,21 +1363,24 @@ uguale non c'è, e nemmeno ciò che git ignora.
 
 *** =review-is-empty-once-yours=
 
-Quando i suoi commit sono nella tua cartella non c'è niente da guardare, anche se poi vai avanti tu.
+Quando prendi i suoi commit non c'è più niente da guardare, anche se poi vai avanti tu.
 
 #+begin_src capitolato
 (claim committed    (→ Work File Content))     ; com'è nel suo ultimo commit
+(claim has-commits  (→ Work Bool))             ; ha commit che tu non hai?
 (claim take-commits (→ Work Work))             ; unisci i suoi commit ai tuoi
 (claim you-write    (→ Work File Content Work))
 
 (claim nothing-is-left
   (Π ((work Work) (file File))
-    (→ (≡ (his work file) (committed work file))
+    (→ (≡ (has-commits work) true)
+       (≡ (his work file) (committed work file))
        (≡ (reviewed (take-commits work) file) false))))
 
 (claim nor-when-you-go-on
   (Π ((work Work) (file File) (other File) (content Content))
-    (→ (≡ (his work file) (committed work file))
+    (→ (≡ (has-commits work) true)
+       (≡ (his work file) (committed work file))
        (≡ (reviewed (you-write (take-commits work) other content) file) false))))
 #+end_src
 
@@ -1403,7 +1406,8 @@ ha toccato non compare, e di uno che avete toccato tutti e due si vede solo la s
 
 (claim then-it-starts-from-yours
   (Π ((work Work) (file File))
-    (→ (≡ (reviewed (realign work) file) true)
+    (→ (≡ (yours work file) (you-saved work file))
+       (≡ (reviewed (realign work) file) true)
        (≡ (with-review (realign work) file (you-saved work file))
           (his (realign work) file)))))
 #+end_src
