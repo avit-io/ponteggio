@@ -11,6 +11,9 @@
 ;; no other computer.  A worktree begins from the last commit of your directory, whatever branch
 ;; that is on.  It is beside the repository, in REPOSITORY.ponteggio/NAME, and on a branch of its
 ;; name, so that its commits are somewhere.
+;;
+;; To look at a work is to ask what is there that yours has not: `ponteggio-worktree-changes'.  It
+;; is read from the disk, so what a command has changed is there too, and nothing is written.
 ;; shortcut: git is waited for; not waiting, when a repository is so large that one notices.
 
 ;;; Code:
@@ -23,21 +26,30 @@
 
 ;;;; Git
 
-(defun ponteggio-worktree--git (directory &rest arguments)
-  "Run git in DIRECTORY with ARGUMENTS: (ok OUTPUT), or (err TEXT), what it says."
-  (let ((errors (make-temp-file "ponteggio-git")))
+(defun ponteggio-worktree--output (directory &rest arguments)
+  "Run git in DIRECTORY with ARGUMENTS: (ok OUTPUT), all of it, or (err TEXT)."
+  (let ((errors (make-temp-file "ponteggio-git"))
+        ;; What a file has is not to be guessed, nor the ends of its lines.
+        (coding-system-for-read 'utf-8-unix))
     (unwind-protect
         (with-temp-buffer
           (setq-local default-directory directory)
           (pcase (condition-case failure
                      (apply #'call-process "git" nil (list t errors) nil arguments)
                    (file-error (error-message-string failure)))
-            (0 (sinopia-ok (string-trim-right (buffer-string) "\n")))
+            (0 (sinopia-ok (buffer-string)))
             ((and (pred stringp) why) (sinopia-err why))
             (_ (sinopia-err (with-temp-buffer
                               (insert-file-contents errors)
                               (string-trim (string-remove-prefix "fatal: " (buffer-string))))))))
       (delete-file errors))))
+
+(defun ponteggio-worktree--git (directory &rest arguments)
+  "Run git in DIRECTORY with ARGUMENTS: (ok OUTPUT), or (err TEXT), what it says.
+OUTPUT is without the ends of line after it."
+  (pcase (apply #'ponteggio-worktree--output directory arguments)
+    (`(ok ,output) (sinopia-ok (string-trim-right output "\n")))
+    (failed failed)))
 
 (defun ponteggio-worktree--ask (directory &rest arguments)
   "What git answers in DIRECTORY to ARGUMENTS, or nil if it fails."
@@ -127,6 +139,109 @@ If OPEN fails, or is quit, the worktree goes."
            (ponteggio-worktree--unmake
             top (file-name-as-directory (expand-file-name name (ponteggio-worktree--beside top))) name)))
         (signal (car failure) (cdr failure)))))))
+
+;;;; Looking at a work
+
+(defun ponteggio-worktree--parted (yours his)
+  "Where YOURS and HIS, two folders, have parted: (ok COMMIT), or (err WHY)."
+  (pcase (ponteggio-worktree--git yours "rev-parse" "--verify" "HEAD")
+    (`(ok ,commit)
+     (if-let* ((parted (ponteggio-worktree--ask his "merge-base" "HEAD" commit)))
+         (sinopia-ok parted)
+       (sinopia-err "The two have no commit in common")))
+    (failed failed)))
+
+(defun ponteggio-worktree--with-tree (his then)
+  "Call THEN with a tree of git that has the files of HIS, a folder, as they are.
+Or give (err WHY).  Git keeps what is staged in an index, and files in its
+objects: here both are a copy that goes after, so that nothing is written in HIS
+or in its repository."
+  (let* ((aside (file-name-as-directory (make-temp-file "ponteggio-look" t)))
+         (path (lambda (name) (expand-file-name (ponteggio-worktree--ask his "rev-parse" "--git-path" name)
+                                                his)))
+         (index (funcall path "index"))
+         (process-environment
+          (append (list (concat "GIT_INDEX_FILE=" aside "index")
+                        (concat "GIT_OBJECT_DIRECTORY=" aside "objects")
+                        ;; In quotes, as a colon would end the name.
+                        (format "GIT_ALTERNATE_OBJECT_DIRECTORIES=\"%s\""
+                                (replace-regexp-in-string "[\"\\]" "\\\\\\&"
+                                                          (funcall path "objects"))))
+                  process-environment)))
+    (unwind-protect
+        (progn
+          (make-directory (concat aside "objects"))
+          ;; Its own index knows which files have not changed: only the others are read.  With its
+          ;; time: a file as old as the index is read too, for it can have changed just after.
+          (when (file-exists-p index) (copy-file index (concat aside "index") nil t))
+          (pcase (ponteggio-worktree--git his "add" "--all")
+            (`(ok ,_) (pcase (ponteggio-worktree--git his "write-tree")
+                        (`(ok ,tree) (funcall then tree))
+                        (failed failed)))
+            (failed failed)))
+      (delete-directory aside t))))
+
+(defun ponteggio-worktree--bytes (file)
+  "The bytes of FILE."
+  (with-temp-buffer
+    (set-buffer-multibyte nil)
+    (insert-file-contents-literally file)
+    (buffer-string)))
+
+(defun ponteggio-worktree--same-p (one other)
+  "Whether ONE and OTHER are the same file, for git: its bytes, and if it runs.
+Two that are not there are the same, and so two links to one place."
+  (let ((here (file-attributes one))
+        (there (file-attributes other)))
+    (and (eq (null here) (null there))
+         (equal (file-attribute-type here) (file-attribute-type there))
+         (or (not (null (file-attribute-type here)))
+             (null here)
+             (and (eql (file-attribute-size here) (file-attribute-size there))
+                  (eq (file-executable-p one) (file-executable-p other))
+                  (equal (ponteggio-worktree--bytes one) (ponteggio-worktree--bytes other)))))))
+
+(defun ponteggio-worktree--between (parted tree yours his)
+  "The changes from PARTED, a commit, to TREE, that HIS is, and that YOURS has not.
+As `ponteggio-worktree-changes' gives them."
+  (pcase (ponteggio-worktree--output his "diff-tree" "-r" "-z" "--no-renames" "--name-status" parted tree)
+    (`(ok ,changes)
+     (let ((left-out (seq-filter
+                      (pcase-lambda (`(,how ,name))
+                        (let ((file (expand-file-name name his)))
+                          (or (ponteggio-worktree--same-p file (expand-file-name name yours))
+                              ;; Git had it, and is told to ignore it now: gone, and it is there.
+                              (and (equal how "D") (file-attributes file) (not (file-directory-p file))))))
+                      (seq-partition (split-string changes "\0" t) 2))))
+       (apply #'ponteggio-worktree--output his
+              "-c" "core.quotePath=false" "diff-tree" "-r" "-p" "--binary" "--no-renames" parted tree
+              "--" "." (seq-map (pcase-lambda (`(,_ ,name)) (concat ":(exclude,literal)" name)) left-out))))
+    (failed failed)))
+
+(defun ponteggio-worktree-changes (yours his)
+  "What HIS, a worktree, has and YOURS, your folder, has not.
+\(ok PATCH), how its files have changed since the two parted, empty if there is
+nothing; or (err WHY).  All the worktree is looked at, whatever folder of it HIS
+is, but for what git is told to ignore.  Nothing is written, on either side."
+  (pcase (list (ponteggio-worktree--top yours) (ponteggio-worktree--top his))
+    (`((ok ,yours) (ok ,his))
+     (pcase (ponteggio-worktree--parted yours his)
+       (`(ok ,parted)
+        (ponteggio-worktree--with-tree
+         his (lambda (tree) (ponteggio-worktree--between parted tree yours his))))
+       (failed failed)))
+    ((or `(,(and failed `(err ,_)) ,_) `(,_ ,failed)) failed)))
+
+(defun ponteggio-worktree-review (buffer)
+  "Show what the garzone in BUFFER has done in its worktree, as a diff.
+What you have already is not in it: see `ponteggio-worktree-changes'."
+  (pcase-let ((`(garzone ,_ ,_ ,space ,_ ,worktree) (buffer-local-value 'ponteggio-buffer-what buffer)))
+    (pcase (ponteggio-worktree-changes space worktree)
+      (`(err ,why) (user-error "%s" why))
+      (`(ok "") (user-error "Nothing is there that you have not"))
+      (`(ok ,patch)
+       (pcase-let ((`(ok ,top) (ponteggio-worktree--top worktree)))
+         (ponteggio-review-show (buffer-name buffer) top patch))))))
 
 ;;;; The command
 

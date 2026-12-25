@@ -52,8 +52,14 @@ restano come sono. Ha i programmi del tuo cantiere, e nell'elenco sta lì
 sotto, con =worktree= nella sua riga. Parte dal tuo ultimo commit: se hai file
 cambiati dopo, Emacs ti dice quanti non ci sono.
 
-Per guardare e tenere il suo lavoro usi git come sempre: dal suo buffer sei già
-nella sua cartella, e lì =C-x g= di Magit è il suo ramo. Quando non serve più:
+Per guardare il suo lavoro, ~=~ sulla sua riga dell'elenco, o nel suo buffer se è
+in testo: è un diff di tutto ciò che c'è lì e non nella tua cartella, committato o
+no. Ciò che hai fatto tu intanto non c'è, e non c'è ciò che git ignora. =RET= su un
+pezzo apre il suo file in quel punto. Guardare non cambia niente, e lo puoi fare
+anche mentre lavora.
+
+Per tenerlo usi git come sempre: dal suo buffer sei già nella sua cartella, e lì
+=C-x g= di Magit è il suo ramo. Quando non serve più:
 
 #+begin_example
 git worktree remove ../api.ponteggio/pdf

@@ -483,6 +483,103 @@ il suo nome non lo trova."
     (lambda (way)
       (if (yard-is-there-p way) (equal (yard-addressed way) (yard-called way)) 'beside)))
    (sinopia-law
+    'review-is-what-yours-has-not/what-is-shown-gives-his
+    "Mostra ogni file che il garzone ha cambiato, e tutto ciò che ne ha cambiato. Un file che da
+te è già uguale non c'è, e nemmeno ciò che git ignora."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file)
+      (if (yard-reviewed-p work file)
+          (equal (yard-with-review work file (yard-parted work file)) (yard-his work file))
+        'beside)))
+   (sinopia-law
+    'review-is-what-yours-has-not/what-is-not-shown-you-have
+    "Mostra ogni file che il garzone ha cambiato, e tutto ciò che ne ha cambiato. Un file che da
+te è già uguale non c'è, e nemmeno ciò che git ignora."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file)
+      (if (and (not (yard-reviewed-p work file))
+               (not (yard-ignored-p work file))
+               (not (equal (yard-his work file) (yard-parted work file))))
+          (equal (yard-his work file) (yard-yours work file))
+        'beside)))
+   (sinopia-law
+    'review-is-what-yours-has-not/what-you-have-is-not-shown
+    "Mostra ogni file che il garzone ha cambiato, e tutto ciò che ne ha cambiato. Un file che da
+te è già uguale non c'è, e nemmeno ciò che git ignora."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file)
+      (if (equal (yard-his work file) (yard-yours work file))
+          (not (yard-reviewed-p work file))
+        'beside)))
+   (sinopia-law
+    'review-is-what-yours-has-not/what-is-as-it-was-is-not-shown
+    "Mostra ogni file che il garzone ha cambiato, e tutto ciò che ne ha cambiato. Un file che da
+te è già uguale non c'è, e nemmeno ciò che git ignora."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file)
+      (if (equal (yard-his work file) (yard-parted work file))
+          (not (yard-reviewed-p work file))
+        'beside)))
+   (sinopia-law
+    'review-is-what-yours-has-not/what-git-ignores-is-not-shown
+    "Mostra ogni file che il garzone ha cambiato, e tutto ciò che ne ha cambiato. Un file che da
+te è già uguale non c'è, e nemmeno ciò che git ignora."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file) (if (yard-ignored-p work file) (not (yard-reviewed-p work file)) 'beside)))
+   (sinopia-law
+    'review-is-empty-once-yours/nothing-is-left
+    "Quando i suoi commit sono nella tua cartella non c'è niente da guardare, anche se poi vai
+avanti tu."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file)
+      (if (equal (yard-his work file) (yard-committed work file))
+          (not (yard-reviewed-p (yard-take-commits work) file))
+        'beside)))
+   (sinopia-law
+    'review-is-empty-once-yours/nor-when-you-go-on
+    "Quando i suoi commit sono nella tua cartella non c'è niente da guardare, anche se poi vai
+avanti tu."
+    (list (yard-gen-work) (yard-gen-file) (yard-gen-file) (yard-gen-content))
+    (lambda (work file other content)
+      (if (equal (yard-his work file) (yard-committed work file))
+          (not (yard-reviewed-p (yard-you-write (yard-take-commits work) other content) file))
+        'beside)))
+   (sinopia-law
+    'review-is-not-of-others/what-he-never-touched-is-not-shown
+    "Ciò che hai fatto tu intanto non c'è, neanche se il garzone si riallinea a te: un file che
+lui non ha toccato non compare, e di uno che avete toccato tutti e due si vede solo la sua
+parte."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file)
+      (if (not (yard-touched-p work file)) (not (yard-reviewed-p work file)) 'beside)))
+   (sinopia-law
+    'review-is-not-of-others/nor-once-he-realigns
+    "Ciò che hai fatto tu intanto non c'è, neanche se il garzone si riallinea a te: un file che
+lui non ha toccato non compare, e di uno che avete toccato tutti e due si vede solo la sua
+parte."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file)
+      (if (not (yard-touched-p work file))
+          (not (yard-reviewed-p (yard-realign work) file))
+        'beside)))
+   (sinopia-law
+    'review-is-not-of-others/then-it-starts-from-yours
+    "Ciò che hai fatto tu intanto non c'è, neanche se il garzone si riallinea a te: un file che
+lui non ha toccato non compare, e di uno che avete toccato tutti e due si vede solo la sua
+parte."
+    (list (yard-gen-work) (yard-gen-file))
+    (lambda (work file)
+      (if (yard-reviewed-p (yard-realign work) file)
+          (equal (yard-with-review (yard-realign work) file (yard-you-saved work file))
+                 (yard-his (yard-realign work) file))
+        'beside)))
+   (sinopia-law
+    'review-changes-nothing/it-is-all-as-it-was
+    "Guardare non cambia niente, né da te né da lui: i file, ciò che è pronto per un commit, i
+rami."
+    (list (yard-gen-work))
+    (lambda (work) (equal (yard-both (yard-review work)) (yard-both work))))
+   (sinopia-law
     'a-command-that-fails-is-said-to-fail
     "Un comando finito male è detto finito male, anche se non ha scritto niente: che non si è
 trovato niente lo dice chi cerca."

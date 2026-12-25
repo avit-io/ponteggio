@@ -8,7 +8,8 @@
 ;; checks, the same effect, and the list stays where it is.
 ;;
 ;; r answers what it asks, s says a line to it, G starts it again, k closes it, + opens another
-;; in the space, and w is the prefix of who opens one on a worktree of its own.  An answer is a key
+;; in the space, and w is the prefix of who opens one on a worktree of its own; = shows what it has
+;; changed, from the disk if it has a worktree.  An answer is a key
 ;; of neither the list nor a garzone's buffer, where one reads and n is what comes next: r shows
 ;; the whole question, with the patch if it is to change a file, and there y, ! and n answer it.
 ;; What a channel does not do, is not done: in a terminal the agent asks by itself, and r goes there.
@@ -149,6 +150,19 @@ terminal the agent asks by itself: go to it."
          buffer (assq 'ask (buffer-local-value 'ponteggio-buffer-pending buffer)))
       (ponteggio-go buffer))))
 
+(defun ponteggio-review (&optional all)
+  "Show what a garzone has changed, as a diff.
+It is the one at point in the list, or that of the buffer one is on.  On a
+worktree of its own it is what is there and not in your folder, read from the
+disk.  With no worktree it is what it tells, if one speaks to it in text: the
+changes of its last turn, or with a prefix argument, ALL, of the whole session."
+  (interactive "P" ponteggio-list-mode ponteggio-sessione-mode)
+  (let ((buffer (if (derived-mode-p 'ponteggio-list-mode) (ponteggio-list-garzone) (current-buffer))))
+    (pcase (buffer-local-value 'ponteggio-buffer-what buffer)
+      (`(garzone ,_ ,_ ,_ ,_ ,(pred stringp)) (ponteggio-worktree-review buffer))
+      ((pred ponteggio-text-p) (ponteggio-sessione-review buffer all))
+      (_ (user-error "It has no worktree, and in a terminal it does not tell what it changes")))))
+
 (defun ponteggio-list-say ()
   "Say a line to the garzone at point, as one writes to it.
 If it cannot hear now it is said before one writes."
@@ -189,6 +203,8 @@ argument, it asks which."
 
 (keymap-set ponteggio-list-mode-map "r" #'ponteggio-answer)
 (keymap-set ponteggio-sessione-mode-map "r" #'ponteggio-answer)
+(keymap-set ponteggio-list-mode-map "=" #'ponteggio-review)
+(keymap-set ponteggio-sessione-mode-map "=" #'ponteggio-review)
 (keymap-set ponteggio-list-mode-map "s" #'ponteggio-list-say)
 (keymap-set ponteggio-list-mode-map "G" #'ponteggio-list-again)
 (keymap-set ponteggio-list-mode-map "k" #'ponteggio-list-close)

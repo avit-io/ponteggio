@@ -245,7 +245,7 @@ That they do it is of the laws of the acts, which press them here and there."
        (should (equal (list key bound) (list key commands)))))
    '(("s" ponteggio-send ponteggio-list-say ponteggio-sessione-say)
      ("r" nil ponteggio-answer ponteggio-answer)
-     ("=" nil nil ponteggio-sessione-review))))
+     ("=" nil ponteggio-review ponteggio-review))))
 
 (ert-deftest keys-are-of-emacs ()
   "Where Emacs has a key for what one does, it is that key: Emacs itself is the judge."
@@ -258,7 +258,7 @@ That they do it is of the laws of the acts, which press them here and there."
      (,ponteggio-question-mode-map "y" ponteggio-question-yes ,query-replace-map act)
      (,ponteggio-question-mode-map "n" ponteggio-question-no ,query-replace-map skip)
      (,ponteggio-question-mode-map "!" ponteggio-question-always ,query-replace-map automatic)
-     (,ponteggio-sessione-mode-map "=" ponteggio-sessione-review ,dired-mode-map dired-diff)
+     (,ponteggio-sessione-mode-map "=" ponteggio-review ,dired-mode-map dired-diff)
      (,ponteggio-sessione-mode-map "+" ponteggio-sessione-goal ,dired-mode-map dired-create-directory)
      (,ponteggio-sessione-mode-map "n" ponteggio-sessione-next ,diff-mode-shared-map diff-hunk-next)
      (,ponteggio-sessione-mode-map "p" ponteggio-sessione-previous

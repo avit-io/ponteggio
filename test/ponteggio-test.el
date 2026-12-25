@@ -1502,7 +1502,7 @@ agent asks it."
              (with-current-buffer name
                (should (equal (ponteggio-sessione-changes (current-buffer))
                               '("--- a.txt\n+++ a.txt\n@@ -0,0 +1,1 @@\n+hi\n")))
-               (ponteggio-sessione-review))
+               (ponteggio-review))
              (with-current-buffer (format "*review: %s*" name)
                (should (equal (list major-mode buffer-read-only (buffer-string))
                               '(diff-mode t "--- a.txt\n+++ a.txt\n@@ -0,0 +1,1 @@\n+hi\n")))
@@ -1531,7 +1531,7 @@ agent asks it."
              (should (equal (funcall text) (concat given "\n~ the session has ended\n" denied)))
              ;; A turn that changed nothing has nothing to review; the session has.
              (with-current-buffer name
-               (should-error (ponteggio-sessione-review) :type 'user-error)
+               (should-error (ponteggio-review) :type 'user-error)
                (should (equal (length (ponteggio-sessione-changes (current-buffer) t)) 1)))
              ;; The turn is stopped while it asks: what it asks is answered so, and it ends.
              (with-current-buffer name
