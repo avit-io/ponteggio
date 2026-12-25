@@ -14,6 +14,10 @@
 ;;
 ;; To look at a work is to ask what is there that yours has not: `ponteggio-worktree-changes'.  It
 ;; is read from the disk, so what a command has changed is there too, and nothing is written.
+;; To bring it, `ponteggio-worktree-bring', is to write that in yours, as if you had: all of it or
+;; nothing, and with no commit.  What was brought is remembered, where git keeps what is of that
+;; worktree, so that after it one looks at the rest, and brings the rest.
+;;
 ;; shortcut: git is waited for; not waiting, when a repository is so large that one notices.
 
 ;;; Code:
@@ -28,14 +32,22 @@
 
 (defun ponteggio-worktree--output (directory &rest arguments)
   "Run git in DIRECTORY with ARGUMENTS: (ok OUTPUT), all of it, or (err TEXT)."
+  (apply #'ponteggio-worktree--feed "" directory arguments))
+
+(defun ponteggio-worktree--feed (input directory &rest arguments)
+  "Run git in DIRECTORY with ARGUMENTS, and give it INPUT to read.
+The result is as that of `ponteggio-worktree--output'."
   (let ((errors (make-temp-file "ponteggio-git"))
-        ;; What a file has is not to be guessed, nor the ends of its lines.
-        (coding-system-for-read 'utf-8-unix))
+        ;; What a file has is not to be guessed, nor the ends of its lines, nor its name.
+        (coding-system-for-read 'utf-8-unix)
+        (coding-system-for-write 'utf-8-unix))
     (unwind-protect
         (with-temp-buffer
           (setq-local default-directory directory)
+          (insert input)
           (pcase (condition-case failure
-                     (apply #'call-process "git" nil (list t errors) nil arguments)
+                     (apply #'call-process-region (point-min) (point-max) "git" t (list t errors) nil
+                            arguments)
                    (file-error (error-message-string failure)))
             (0 (sinopia-ok (buffer-string)))
             ((and (pred stringp) why) (sinopia-err why))
@@ -140,33 +152,82 @@ If OPEN fails, or is quit, the worktree goes."
             top (file-name-as-directory (expand-file-name name (ponteggio-worktree--beside top))) name)))
         (signal (car failure) (cdr failure)))))))
 
-;;;; Looking at a work
+;;;; What is there that yours has not
+
+;; Here one function calls another with what git has said, and any of them can fail.  So that each
+;; does not have to say what to do then, a failure is an error, and those that are called from
+;; outside give it as a value: `ponteggio-worktree--with-work'.
+
+(define-error 'ponteggio-worktree-failed "Git has failed")
+
+(defun ponteggio-worktree--must (result)
+  "The value of RESULT, (ok VALUE), or the error that it is."
+  (pcase-exhaustive result
+    (`(ok ,value) value)
+    (`(err ,why) (signal 'ponteggio-worktree-failed (list why)))))
+
+(defun ponteggio-worktree--names (output)
+  "The names in OUTPUT of git, which has a null after each."
+  (split-string output "\0" t))
 
 (defun ponteggio-worktree--parted (yours his)
-  "Where YOURS and HIS, two folders, have parted: (ok COMMIT), or (err WHY)."
-  (pcase (ponteggio-worktree--git yours "rev-parse" "--verify" "HEAD")
-    (`(ok ,commit)
-     (if-let* ((parted (ponteggio-worktree--ask his "merge-base" "HEAD" commit)))
-         (sinopia-ok parted)
-       (sinopia-err "The two have no commit in common")))
-    (failed failed)))
+  "The commit from which YOURS and HIS, two folders, have parted.
+Who is merging has the commits of the other already, also before the merge has
+ended: git is asked of the commit that it will be."
+  (let* ((head (lambda (top)
+                 (ponteggio-worktree--must (ponteggio-worktree--git top "rev-parse" "--verify" "HEAD"))))
+         (merging (lambda (top)
+                    (when-let* ((other (ponteggio-worktree--ask top "rev-parse" "--quiet" "--verify"
+                                                                "MERGE_HEAD")))
+                      (list (funcall head top) other))))
+         (mine (list (funcall head yours)))
+         (his-own (list (funcall head his))))
+    (or (apply #'ponteggio-worktree--ask his "merge-base"
+               (if-let* ((ours (funcall merging yours)))
+                   (append his-own ours)
+                 (append mine (or (funcall merging his) his-own))))
+        (signal 'ponteggio-worktree-failed '("The two have no commit in common")))))
 
-(defun ponteggio-worktree--with-tree (his then)
-  "Call THEN with a tree of git that has the files of HIS, a folder, as they are.
-Or give (err WHY).  Git keeps what is staged in an index, and files in its
-objects: here both are a copy that goes after, so that nothing is written in HIS
-or in its repository."
-  (let* ((aside (file-name-as-directory (make-temp-file "ponteggio-look" t)))
+;; What was brought is remembered in a folder of Ponteggio, among what git keeps for the worktree:
+;; it goes when the worktree goes.  It is not a name of git, as a branch is: who looks at the
+;; history would see it, and git throws away what only another worktree has a name for.
+
+(defun ponteggio-worktree--store (his parted name)
+  "The file NAME of what is remembered of HIS, a worktree, since the commit PARTED."
+  (expand-file-name (format "ponteggio/%s/%s" parted name)
+                    (ponteggio-worktree--must (ponteggio-worktree--git his "rev-parse" "--absolute-git-dir"))))
+
+(defun ponteggio-worktree--points (his parted)
+  "Where the work of HIS can be taken from: (KEPT POINT...), the last first.
+Each POINT is a tree of git, what was brought one time after the other since
+PARTED, or PARTED, the commit.  What was brought before the two have parted
+there counts no more.  KEPT are the files that are brought even if yours are as
+they were at a point before."
+  (let ((file (ponteggio-worktree--store his parted "brought")))
+    (pcase-let ((`(,kept . ,trees)
+                 (when (file-exists-p file)
+                   (with-temp-buffer (insert-file-contents file) (read (current-buffer))))))
+      `(,kept ,@trees ,parted))))
+
+(defun ponteggio-worktree--with-tree (his parted then)
+  "Call THEN with a tree of git, the files of HIS as they are, and a folder.
+Git keeps what is staged in an index, and files in its objects: here both are
+in the folder, that goes after with all that is there, so that nothing is
+written in HIS or in its repository.  What was brought since PARTED is there."
+  (let* ((aside (file-name-as-directory (make-temp-file "ponteggio-work" t)))
          (path (lambda (name) (expand-file-name (ponteggio-worktree--ask his "rev-parse" "--git-path" name)
                                                 his)))
          (index (funcall path "index"))
+         (objects (seq-filter #'file-directory-p
+                              (list (funcall path "objects") (ponteggio-worktree--store his parted "objects"))))
          (process-environment
           (append (list (concat "GIT_INDEX_FILE=" aside "index")
                         (concat "GIT_OBJECT_DIRECTORY=" aside "objects")
-                        ;; In quotes, as a colon would end the name.
-                        (format "GIT_ALTERNATE_OBJECT_DIRECTORIES=\"%s\""
-                                (replace-regexp-in-string "[\"\\]" "\\\\\\&"
-                                                          (funcall path "objects"))))
+                        (concat "GIT_ALTERNATE_OBJECT_DIRECTORIES="
+                                ;; In quotes, as a colon would end the name.
+                                (mapconcat (lambda (folder)
+                                             (format "\"%s\"" (replace-regexp-in-string "[\"\\]" "\\\\\\&" folder)))
+                                           objects ":")))
                   process-environment)))
     (unwind-protect
         (progn
@@ -174,63 +235,140 @@ or in its repository."
           ;; Its own index knows which files have not changed: only the others are read.  With its
           ;; time: a file as old as the index is read too, for it can have changed just after.
           (when (file-exists-p index) (copy-file index (concat aside "index") nil t))
-          (pcase (ponteggio-worktree--git his "add" "--all")
-            (`(ok ,_) (pcase (ponteggio-worktree--git his "write-tree")
-                        (`(ok ,tree) (funcall then tree))
-                        (failed failed)))
-            (failed failed)))
+          (ponteggio-worktree--must (ponteggio-worktree--git his "add" "--all"))
+          (funcall then (ponteggio-worktree--must (ponteggio-worktree--git his "write-tree")) aside))
       (delete-directory aside t))))
 
-(defun ponteggio-worktree--bytes (file)
-  "The bytes of FILE."
-  (with-temp-buffer
-    (set-buffer-multibyte nil)
-    (insert-file-contents-literally file)
-    (buffer-string)))
+;; How a file is, for git, is (MODE OBJECT), or nil if it is not there: two that are equal are the
+;; same file.  MODE says if it runs, or is a link; OBJECT is the name of what it has.
 
-(defun ponteggio-worktree--same-p (one other)
-  "Whether ONE and OTHER are the same file, for git: its bytes, and if it runs.
-Two that are not there are the same, and so two links to one place."
-  (let ((here (file-attributes one))
-        (there (file-attributes other)))
-    (and (eq (null here) (null there))
-         (equal (file-attribute-type here) (file-attribute-type there))
-         (or (not (null (file-attribute-type here)))
-             (null here)
-             (and (eql (file-attribute-size here) (file-attribute-size there))
-                  (eq (file-executable-p one) (file-executable-p other))
-                  (equal (ponteggio-worktree--bytes one) (ponteggio-worktree--bytes other)))))))
+(defun ponteggio-worktree--differences (his point tree)
+  "How the files of TREE were at POINT, if not as they are: (NAME WAS IS)."
+  (seq-map
+   (pcase-lambda (`(,how ,name))
+     (pcase-let ((`(,was-mode ,mode ,was-object ,object ,_) (split-string (substring how 1)))
+                 (file (lambda (mode object) (unless (equal mode "000000") (list mode object)))))
+       (list name (funcall file was-mode was-object) (funcall file mode object))))
+   (seq-partition (ponteggio-worktree--names
+                   (ponteggio-worktree--must
+                    (ponteggio-worktree--output his "diff-tree" "-r" "-z" "--raw" "--no-abbrev" "--no-renames"
+                                                point tree)))
+                  2)))
 
-(defun ponteggio-worktree--between (parted tree yours his)
-  "The changes from PARTED, a commit, to TREE, that HIS is, and that YOURS has not.
-As `ponteggio-worktree-changes' gives them."
-  (pcase (ponteggio-worktree--output his "diff-tree" "-r" "-z" "--no-renames" "--name-status" parted tree)
-    (`(ok ,changes)
-     (let ((left-out (seq-filter
-                      (pcase-lambda (`(,how ,name))
-                        (let ((file (expand-file-name name his)))
-                          (or (ponteggio-worktree--same-p file (expand-file-name name yours))
-                              ;; Git had it, and is told to ignore it now: gone, and it is there.
-                              (and (equal how "D") (file-attributes file) (not (file-directory-p file))))))
-                      (seq-partition (split-string changes "\0" t) 2))))
-       (apply #'ponteggio-worktree--output his
-              "-c" "core.quotePath=false" "diff-tree" "-r" "-p" "--binary" "--no-renames" parted tree
-              "--" "." (seq-map (pcase-lambda (`(,_ ,name)) (concat ":(exclude,literal)" name)) left-out))))
-    (failed failed)))
+(defun ponteggio-worktree--place-p (top name)
+  "Whether a file can be at NAME in TOP: no folder is there, and it is in folders."
+  (named-let there ((folder top) (parts (split-string name "/")))
+    (let ((type (file-attribute-type (file-attributes (expand-file-name (car parts) folder)))))
+      (if (null (cdr parts))
+          (not (eq type t))
+        (or (null (file-attributes (expand-file-name (car parts) folder)))
+            (and (eq type t)
+                 (there (expand-file-name (car parts) folder) (cdr parts))))))))
+
+(defun ponteggio-worktree--now (top names aside)
+  "How the files NAMES of TOP are now: a table of those that are there.
+A name where no file can be is `no-place' there.  ASIDE is a folder for what git
+writes to know it."
+  (let ((process-environment (cons (concat "GIT_INDEX_FILE=" (make-temp-name (concat aside "now")))
+                                   process-environment))
+        (places (seq-group-by (lambda (name) (ponteggio-worktree--place-p top name)) names))
+        (table (make-hash-table :test 'equal)))
+    (seq-do (lambda (name) (puthash name 'no-place table)) (alist-get nil places))
+    ;; The names are said one by one: also one that git is told to ignore is read.
+    (ponteggio-worktree--must
+     (ponteggio-worktree--feed (mapconcat (lambda (name) (concat name "\0")) (alist-get t places) "")
+                               top "update-index" "-z" "--add" "--remove" "--stdin"))
+    (seq-do (lambda (line)
+              (pcase-let ((`(,mode ,object ,_) (split-string (substring line 0 (string-search "\t" line)))))
+                (puthash (substring line (1+ (string-search "\t" line))) (list mode object) table)))
+            (ponteggio-worktree--names
+             (ponteggio-worktree--must (ponteggio-worktree--output top "ls-files" "--stage" "-z"))))
+    table))
+
+(defun ponteggio-worktree--history (his points tree)
+  "The files of TREE that were not so at one of POINTS, at least.
+Each is (NAME IS WAS...): how it is there, and how it was at each point."
+  (let* ((tables (seq-map (lambda (point)
+                            (let ((table (make-hash-table :test 'equal)))
+                              (seq-do (pcase-lambda (`(,name . ,how)) (puthash name how table))
+                                      (ponteggio-worktree--differences his point tree))
+                              table))
+                          points))
+         (is (make-hash-table :test 'equal)))
+    (seq-do (lambda (table) (maphash (lambda (name how) (puthash name (nth 1 how) is)) table)) tables)
+    (seq-map (lambda (name)
+               (let ((now (gethash name is)))
+                 `(,name ,now ,@(seq-map (lambda (table) (car (gethash name table (list now)))) tables))))
+             (seq-sort #'string< (hash-table-keys is)))))
+
+(defun ponteggio-worktree--with-work (yours his then)
+  "Call THEN with the work of HIS that YOURS has not; what it gives, or (err WHY).
+YOURS and HIS are two folders, and all of the repository is looked at.  THEN is
+called with an alist:
+
+  yours his  the top of each
+  tree       the files of HIS, as they are now, as a tree of git
+  parted     the commit the two have parted from
+  points     all that the work can be taken from: `ponteggio-worktree--points'
+  history    the files that are not as they were: `ponteggio-worktree--history'
+  changes    those that yours has not: (NAME WAS MINE IS), how the file was, how
+             it is in YOURS, and how in HIS
+  aside      a folder for what is thrown away after"
+  (condition-case failure
+      (let* ((yours (ponteggio-worktree--must (ponteggio-worktree--top yours)))
+             (his (ponteggio-worktree--must (ponteggio-worktree--top his)))
+             (parted (ponteggio-worktree--parted yours his)))
+        (ponteggio-worktree--with-tree
+         his parted
+         (lambda (tree aside)
+           (pcase-let* ((`(,kept . ,points) (ponteggio-worktree--points his parted))
+                        (history (ponteggio-worktree--history his points tree))
+                        (mine (ponteggio-worktree--now yours (seq-map #'car history) aside)))
+             (funcall
+              then
+              `((yours . ,yours) (his . ,his) (tree . ,tree) (parted . ,parted) (points . ,points)
+                (history . ,history) (aside . ,aside)
+                (changes
+                 . ,(seq-keep
+                     (pcase-lambda (`(,name ,is . ,were))
+                       (let* ((mine (gethash name mine))
+                              ;; Put back as it was at a point, it is to be taken again from there.
+                              (was (if (and (member mine were) (not (member name kept))) mine (car were))))
+                         (unless (or (equal is was) (equal is mine)
+                                     ;; Git had it, and is told to ignore it now: gone, and it is there.
+                                     (and (null is) (file-regular-p (expand-file-name name his))))
+                           (list name was mine is))))
+                     history))))))))
+    (ponteggio-worktree-failed (sinopia-err (cadr failure)))))
+
+;;;; Looking at a work
+
+(defun ponteggio-worktree--patch (work)
+  "The changes of WORK, as a patch."
+  (let-alist work
+    (if (null .changes)
+        ""
+      ;; The tree that is as his, but for what has changed: and that is all there is between them.
+      (let ((line (pcase-lambda (`(,name ,was ,_ ,is))
+                    (pcase was
+                      ('nil (format "0 %s\t%s\0" (make-string (length (nth 1 is)) ?0) name))
+                      (`(,mode ,object) (format "%s %s\t%s\0" mode object name))))))
+        (ponteggio-worktree--must (ponteggio-worktree--git .his "read-tree" .tree))
+        (ponteggio-worktree--must
+         ;; First who goes: a folder can be there in place of a file.
+         (ponteggio-worktree--feed (mapconcat line (append (seq-remove #'cadr .changes) (seq-filter #'cadr .changes)) "")
+                                   .his "update-index" "-z" "--index-info"))
+        (ponteggio-worktree--must
+         (ponteggio-worktree--output
+          .his "-c" "core.quotePath=false" "diff-tree" "-r" "-p" "--binary" "--no-renames"
+          (ponteggio-worktree--must (ponteggio-worktree--git .his "write-tree")) .tree))))))
 
 (defun ponteggio-worktree-changes (yours his)
   "What HIS, a worktree, has and YOURS, your folder, has not.
 \(ok PATCH), how its files have changed since the two parted, empty if there is
 nothing; or (err WHY).  All the worktree is looked at, whatever folder of it HIS
 is, but for what git is told to ignore.  Nothing is written, on either side."
-  (pcase (list (ponteggio-worktree--top yours) (ponteggio-worktree--top his))
-    (`((ok ,yours) (ok ,his))
-     (pcase (ponteggio-worktree--parted yours his)
-       (`(ok ,parted)
-        (ponteggio-worktree--with-tree
-         his (lambda (tree) (ponteggio-worktree--between parted tree yours his))))
-       (failed failed)))
-    ((or `(,(and failed `(err ,_)) ,_) `(,_ ,failed)) failed)))
+  (ponteggio-worktree--with-work yours his (lambda (work) (sinopia-ok (ponteggio-worktree--patch work)))))
 
 (defun ponteggio-worktree-review (buffer)
   "Show what the garzone in BUFFER has done in its worktree, as a diff.
@@ -242,6 +380,246 @@ What you have already is not in it: see `ponteggio-worktree-changes'."
       (`(ok ,patch)
        (pcase-let ((`(ok ,top) (ponteggio-worktree--top worktree)))
          (ponteggio-review-show (buffer-name buffer) top patch))))))
+
+;;;; Bringing a work
+
+(defun ponteggio-worktree--unsaved-p (file)
+  "Whether FILE is open in Emacs with something that is not saved."
+  (if (file-symlink-p file)
+      ;; It is the link that would change, and not the file it leads to.
+      (when-let* ((buffer (get-file-buffer file))) (buffer-modified-p buffer))
+    (and (find-buffer-visiting file #'buffer-modified-p) t)))
+
+(defun ponteggio-worktree--object (work name object &optional link)
+  "A file, of those of WORK that go after, with what OBJECT of git has.
+It is as git writes it in a folder at NAME; or as it is, if it is of a LINK."
+  (let-alist work
+    (let ((file (make-temp-file (concat .aside "part")))
+          (default-directory .yours)
+          (coding-system-for-write 'utf-8-unix))
+      (unless (eql 0 (apply #'call-process "git" nil (list :file file) nil "cat-file"
+                            (if link (list "blob" object) (list "--filters" (concat "--path=" name) object))))
+        (signal 'ponteggio-worktree-failed (list (concat "Git does not give " name))))
+      file)))
+
+(defun ponteggio-worktree--join (work change)
+  "What CHANGE, one of WORK, makes of your file: (ok NEW), or (err clash).
+NEW is nil if it goes, or (MODE FILE), with FILE that has what it is to have."
+  (pcase-let* ((`(,name ,was ,mine ,is) change)
+               (all (list was mine is))
+               (files-p (lambda (modes) (seq-every-p (lambda (how) (member (car-safe how) modes)) all)))
+               (his (lambda () (ponteggio-worktree--object work name (nth 1 is) (equal (car is) "120000")))))
+    (cond
+     ;; A repository in the repository is not a file.
+     ((or (eq mine 'no-place) (equal (car is) "160000")) (sinopia-err 'clash))
+     ((equal mine was) (sinopia-ok (and is (list (car is) (funcall his)))))
+     ((not (funcall files-p '("100644" "100755"))) (sinopia-err 'clash))
+     (t
+      (let ((mode (car (if (equal (car is) (car was)) mine is)))
+            (yours (make-temp-file (concat (alist-get 'aside work) "part"))))
+        (copy-file (expand-file-name name (alist-get 'yours work)) yours t)
+        (cond
+         ((equal (nth 1 is) (nth 1 was)) (sinopia-ok (list mode yours)))
+         ((equal (nth 1 mine) (nth 1 was)) (sinopia-ok (list mode (funcall his))))
+         ;; It says how many times they clash, or that it cannot: of either nothing is to be had.
+         ((ponteggio-worktree--ask (alist-get 'yours work) "merge-file" "--quiet" yours
+                                   (ponteggio-worktree--object work name (nth 1 was)) (funcall his))
+          (sinopia-ok (list mode yours)))
+         (t (sinopia-err 'clash))))))))
+
+(defun ponteggio-worktree--half (top)
+  "The files of TOP that are in the middle of a conflict of git."
+  (seq-uniq (seq-map (lambda (line) (substring line (1+ (string-search "\t" line))))
+                     (ponteggio-worktree--names
+                      (ponteggio-worktree--must
+                       (ponteggio-worktree--output top "ls-files" "--unmerged" "-z"))))))
+
+(defun ponteggio-worktree--plan (work half)
+  "What it is to bring WORK.
+\(ok ((NAME . NEW)...)), all of it, or (stopped ((NAME . WHY)...)), what stops it.
+NEW is as in `ponteggio-worktree--join'; WHY is `half', if NAME is in HALF,
+`unsaved' or `clash'."
+  (let* ((ways (seq-map
+                (lambda (change)
+                  (let ((name (car change)))
+                    (cons name
+                          (cond ((member name half) (sinopia-err 'half))
+                                ((ponteggio-worktree--unsaved-p (expand-file-name name (alist-get 'yours work)))
+                                 (sinopia-err 'unsaved))
+                                (t (ponteggio-worktree--join work change))))))
+                (alist-get 'changes work)))
+         (stopped (seq-keep (pcase-lambda (`(,name . ,way)) (pcase way (`(err ,why) (cons name why)))) ways)))
+    (if stopped
+        (list 'stopped stopped)
+      (sinopia-ok (seq-map (pcase-lambda (`(,name . (ok ,new))) (cons name new)) ways)))))
+
+(defun ponteggio-worktree--with-plan (yours his then)
+  "Call THEN with the work of HIS for YOURS and what it is to bring it, a list.
+What stops it is given as `ponteggio-worktree--plan' does, with no call of THEN."
+  (condition-case failure
+      ;; Before: with the work, git reads another index.
+      (let ((half (seq-mapcat (lambda (folder)
+                                (ponteggio-worktree--half
+                                 (ponteggio-worktree--must (ponteggio-worktree--top folder))))
+                              (list yours his))))
+        (ponteggio-worktree--with-work
+         yours his
+         (lambda (work)
+           (pcase (ponteggio-worktree--plan work half)
+             (`(ok ,plan) (funcall then work plan))
+             (stopped stopped)))))
+    (ponteggio-worktree-failed (sinopia-err (cadr failure)))))
+
+(defun ponteggio-worktree-to-bring (yours his)
+  "What there is to bring from HIS, a worktree, to YOURS, your folder.
+\(ok NAMES), the files; (stopped ((NAME . WHY)...)), those that stop it all, and
+WHY is `clash', if you have both changed the same lines, `unsaved' or `half', in
+the middle of a conflict; or (err WHY).  Nothing is written."
+  (ponteggio-worktree--with-plan yours his (lambda (_work plan) (sinopia-ok (seq-map #'car plan)))))
+
+(defun ponteggio-worktree--put (file new)
+  "Make FILE as NEW is: (MODE HAS), a file with what it is to have, or nil."
+  (let ((there (file-attributes file)))
+    (when (and there (or (null new) (equal (car new) "120000") (file-symlink-p file)))
+      (delete-file file))
+    (pcase new
+      ('nil nil)
+      (`("120000" ,has)
+       (make-directory (file-name-directory file) t)
+       (make-symbolic-link (with-temp-buffer
+                             (let ((coding-system-for-read 'utf-8-unix)) (insert-file-contents has))
+                             (buffer-string))
+                           file))
+      (`(,mode ,has)
+       (make-directory (file-name-directory file) t)
+       ;; Who can read it, or write it, is as it was.
+       (let ((modes (if (file-regular-p file) (file-modes file) (logand (default-file-modes) #o666))))
+         (copy-file has file t)
+         (set-file-modes file (if (equal mode "100755")
+                                  (logior modes (ash (logand modes #o444) -2))
+                                (logand modes (lognot #o111)))))))))
+
+(defun ponteggio-worktree--as-it-is (file aside)
+  "A function that makes FILE as it is now, whatever happens to it.
+ASIDE is a folder to keep it in."
+  (pcase (file-attribute-type (file-attributes file))
+    ((and (pred stringp) where)
+     (lambda ()
+       (when (file-attributes file) (delete-file file))
+       (make-symbolic-link where file)))
+    ((guard (file-attributes file))
+     (let ((kept (make-temp-file (concat aside "kept"))))
+       (copy-file file kept t t t t)
+       (lambda ()
+         (when (file-symlink-p file) (delete-file file))
+         (copy-file kept file t t t t))))
+    (_ (lambda () (when (file-attributes file) (delete-file file))))))
+
+(defun ponteggio-worktree--remember (work)
+  "Remember that WORK is brought, now that your files have it.
+What git has thrown away by then is not to be missed, so that what is of the
+work, and not of the commit the two have parted from, is kept here too."
+  (let-alist work
+    (let* ((mine (ponteggio-worktree--now .yours (seq-map #'car .history) .aside))
+           ;; What is joined can be by chance as it was at a point before.
+           (kept (seq-keep (pcase-lambda (`(,name ,is . ,were))
+                             (let ((mine (gethash name mine)))
+                               (and (member mine were) (not (equal mine is)) name)))
+                           .history))
+           (before (butlast .points))
+           (file (ponteggio-worktree--store .his .parted "brought"))
+           (objects (ponteggio-worktree--store .his .parted "objects"))
+           (new (concat .aside "brought"))
+           (print-length nil)
+           (print-level nil)
+           (coding-system-for-write 'utf-8-unix))
+      (make-directory (expand-file-name "pack" objects) t)
+      (ponteggio-worktree--must
+       (ponteggio-worktree--feed (format "%s\n^%s\n" .tree .parted) .his
+                                 "pack-objects" "--quiet" "--revs" (expand-file-name "pack/pack" objects)))
+      (write-region (prin1-to-string `(,kept ,.tree ,@before)) nil new nil 'silent)
+      (rename-file new file t))))
+
+(defun ponteggio-worktree--read-again (file)
+  "Read FILE again in the buffer it is open in, if any: it has changed on the disk."
+  (when-let* (((file-exists-p file))
+              (buffer (or (get-file-buffer file) (find-buffer-visiting file)))
+              ((not (buffer-modified-p buffer))))
+    (with-current-buffer buffer (revert-buffer t t t))))
+
+(defun ponteggio-worktree-bring (yours his)
+  "Bring to YOURS, your folder, what HIS, a worktree, has and it has not.
+It gives what `ponteggio-worktree-to-bring' does, and if that is (ok NAMES) your
+files have it: all of them, or none if one cannot be written.  What you have
+changed stays, nothing is staged, and those you have open are read again."
+  (pcase (ponteggio-worktree--with-plan
+          yours his
+          (lambda (work plan)
+            (let-alist work
+              (let* ((file (lambda (name) (expand-file-name name .yours)))
+                     (undo (seq-map (pcase-lambda (`(,name . ,_))
+                                      (ponteggio-worktree--as-it-is (funcall file name) .aside))
+                                    plan))
+                     ;; Not to be left at the half.
+                     (inhibit-quit t))
+                (when plan
+                  (condition-case failure
+                      (progn
+                        (seq-do (pcase-lambda (`(,name . ,new)) (ponteggio-worktree--put (funcall file name) new))
+                                plan)
+                        (ponteggio-worktree--remember work))
+                    (error
+                     (seq-do #'funcall undo)
+                     (signal 'ponteggio-worktree-failed
+                             (list (if (eq (car failure) 'ponteggio-worktree-failed)
+                                       (cadr failure)
+                                     (error-message-string failure)))))))
+                (sinopia-ok (seq-map (lambda (it) (funcall file (car it))) plan))))))
+    (`(ok ,files)
+     (seq-do #'ponteggio-worktree--read-again files)
+     (sinopia-ok files))
+    (other other)))
+
+(defun ponteggio-worktree--files (names)
+  "How one says that there are NAMES."
+  (if (cdr names) (format "%d files" (length names)) "1 file"))
+
+(defun ponteggio-worktree--stopped (files)
+  "What one reads when FILES, each (NAME . WHY), stop who brings."
+  (concat
+   "Nothing is brought.  "
+   (mapconcat (pcase-lambda (`(,why . ,files))
+                (concat (string-join (seq-map #'car files) ", ")
+                        (pcase-exhaustive why
+                          ('clash ": you have both changed it there")
+                          ('unsaved ": not saved")
+                          ('half ": in the middle of a conflict"))))
+              (seq-group-by #'cdr files)
+              "; ")))
+
+(defun ponteggio-worktree-take (buffer)
+  "Bring the work of the garzone in BUFFER to your folder, if you say so.
+See `ponteggio-worktree-bring'."
+  (pcase-let ((`(garzone ,_ ,_ ,space ,_ ,worktree) (buffer-local-value 'ponteggio-buffer-what buffer))
+              (name (buffer-name buffer))
+              (refused (lambda (result)
+                         (pcase-exhaustive result
+                           (`(err ,why) (user-error "%s" why))
+                           (`(stopped ,files) (user-error "%s" (ponteggio-worktree--stopped files)))
+                           ('(ok nil) (user-error "Nothing is there that you have not"))))))
+    (pcase (ponteggio-worktree-to-bring space worktree)
+      (`(ok ,(and (pred consp) names))
+       (when (y-or-n-p (format "%s%s: bring %s to your folder? " name
+                               (if (eq (car (buffer-local-value 'ponteggio-buffer-state buffer)) 'working)
+                                   " is still working"
+                                 "")
+                               (ponteggio-worktree--files names)))
+         ;; What is there now, and not when it was asked.
+         (pcase (ponteggio-worktree-bring space worktree)
+           (`(ok ,(and (pred consp) files))
+            (message "%s from %s: in your folder, with no commit" (ponteggio-worktree--files files) name))
+           (other (funcall refused other)))))
+      (other (funcall refused other)))))
 
 ;;;; The command
 

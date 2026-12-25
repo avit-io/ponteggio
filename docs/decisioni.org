@@ -397,6 +397,32 @@ niente registro, niente oggetti nuovi.
 Agente, strumento e harness non sono somme di Sinopia: hanno dentro delle
 funzioni, e su una funzione non c'è legge da provare.
 
+** Portare è scrivere nei tuoi file (2026-12-25)
+
+=a= fa arrivare da te ciò che ~=~ mostra. Non è un merge: nessun commit, niente di
+pronto per un commit, e la sua cartella non si tocca.
+
+- /O tutto o niente/. Prima si decide per ogni file, poi si scrive; se una
+  scrittura non riesce, quelle di prima si disfano.
+- /Un file non salvato ferma/, se è da portare. Chiedere di salvarlo, come fa
+  Magit, era decidere al posto tuo quale versione vale.
+- /Se lo butti, torna/. Portato una volta e per sempre voleva dire che ~=~ non
+  mostra niente mentre a te quel lavoro manca. Si riconosce un file che è
+  proprio com'era; uno che hai cambiato anche tu resta portato.
+- /Chi sta unendo ha già i commit dell'altro/, anche a metà di un conflitto. Prima
+  ~=~ dava per suo ciò che lui stava prendendo da te.
+- /Dove si ricorda ciò che è portato/: in una cartella di Ponteggio, fra ciò che
+  git tiene per quel worktree, e se ne va con lui. Un riferimento di git era più
+  corto, ma il garzone lo vedeva nella sua storia, e un =git gc= dato dalla tua
+  cartella ne buttava gli oggetti: da lì =git log --all= da lui non andava più.
+- /Un nome che da lui è un file e da te una cartella ferma/, e così un
+  repository dentro il repository: non c'è un modo solo di metterli insieme.
+
+Tre =claim= di ~=~ hanno una condizione in più. =then-it-starts-from-yours= vale per
+un file che non hai a metà. =nothing-is-left= e =nor-when-you-go-on= valgono se da lui
+ci sono commit da prendere: se scrive, porti e lui disfa senza commit, ~=~ mostra
+che ha disfatto.
+
 ** Il lavoro si guarda dal disco (2026-12-24)
 
 Con un worktree ~=~ non chiede all'agente che cosa ha fatto: lo legge. C'è anche ciò

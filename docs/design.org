@@ -416,6 +416,12 @@ ha committato, i file nuovi, e ciò che ha cambiato la shell; non ciò che git
 ignora. Si guarda tutto il worktree, anche se il cantiere è una cartella del
 repository. =RET= su un pezzo apre il file del garzone.
 
+=a=, da dove è ~=~, porta quel lavoro nella tua cartella: prima dice quanti file, e
+chiede. Le tue modifiche restano, e se avete cambiato lo stesso file ci sono tutte e
+due. Non fa commit. Se c'è un file che non si può portare non ne porta nessuno, e
+dice quale e perché: vi scontrate sulle stesse righe, non l'hai salvato, è a metà di
+un conflitto. Poi ~=~ mostra solo ciò che il garzone cambia ancora.
+
 Senza un worktree ~=~ è ciò che il garzone racconta, nel canale testo: le
 modifiche del turno, o tutte con =C-u=. Nel terminale non le racconta, e lo dice.
 
@@ -439,7 +445,7 @@ si muove come in ogni altro, e i tasti sono comandi.
 | =RET=     | scrivergli, in un buffer a parte | =m= | la sua modalità              |
 | =s=       | dirgli una riga                  | =+= | un obiettivo in più          |
 | =r=       | rispondere a ciò che chiede      | ~=~ | ciò che ha cambiato, diff    |
-| =n= =p=   | alla cosa detta dopo, e prima    |     |                              |
+| =n= =p=   | alla cosa detta dopo, e prima    | =a= | portarlo nella tua cartella  |
 | =C-c C-c= | ferma il turno                   |     |                              |
 
 Un turno alla volta; se chiede più cose insieme, rispondi alla prima.
@@ -1323,7 +1329,9 @@ Guardare il lavoro è chiedere che cosa c'è lì che da te non c'è.
 (claim with-review (→ Work File Content Content)) ; questo, con ciò che ~=~ ne mostra
 #+end_src
 
-I due si separano quando il worktree nasce, e di nuovo ogni volta che uno prende i commit dell'altro.
+I due si separano quando il worktree nasce, e di nuovo ogni volta che uno prende i commit dell'altro, o
+che tu porti: da lì in poi si guarda, e si porta, solo il resto. Se rimetti un file com'era in uno di
+questi punti, per quel file si riparte da lì.
 
 *** =review-is-what-yours-has-not=
 
@@ -1363,21 +1371,24 @@ uguale non c'è, e nemmeno ciò che git ignora.
 
 *** =review-is-empty-once-yours=
 
-Quando i suoi commit sono nella tua cartella non c'è niente da guardare, anche se poi vai avanti tu.
+Quando prendi i suoi commit non c'è più niente da guardare, anche se poi vai avanti tu.
 
 #+begin_src capitolato
 (claim committed    (→ Work File Content))     ; com'è nel suo ultimo commit
+(claim has-commits  (→ Work Bool))             ; ha commit che tu non hai?
 (claim take-commits (→ Work Work))             ; unisci i suoi commit ai tuoi
 (claim you-write    (→ Work File Content Work))
 
 (claim nothing-is-left
   (Π ((work Work) (file File))
-    (→ (≡ (his work file) (committed work file))
+    (→ (≡ (has-commits work) true)
+       (≡ (his work file) (committed work file))
        (≡ (reviewed (take-commits work) file) false))))
 
 (claim nor-when-you-go-on
   (Π ((work Work) (file File) (other File) (content Content))
-    (→ (≡ (his work file) (committed work file))
+    (→ (≡ (has-commits work) true)
+       (≡ (his work file) (committed work file))
        (≡ (reviewed (you-write (take-commits work) other content) file) false))))
 #+end_src
 
@@ -1403,7 +1414,8 @@ ha toccato non compare, e di uno che avete toccato tutti e due si vede solo la s
 
 (claim then-it-starts-from-yours
   (Π ((work Work) (file File))
-    (→ (≡ (reviewed (realign work) file) true)
+    (→ (≡ (yours work file) (you-saved work file))
+       (≡ (reviewed (realign work) file) true)
        (≡ (with-review (realign work) file (you-saved work file))
           (his (realign work) file)))))
 #+end_src
@@ -1420,6 +1432,204 @@ Guardare non cambia niente, né da te né da lui: i file, ciò che è pronto per
 (claim it-is-all-as-it-was
   (Π ((work Work))
     (≡ (both (review work)) (both work))))
+#+end_src
+
+Portare è far arrivare quel lavoro nei tuoi file, come se l'avessi scritto tu.
+
+#+begin_src capitolato
+(claim bring  (→ Work Work))                   ; premi =a=, e dici di sì
+(claim brings (→ Work Bool))                   ; =a= porta? o c'è chi lo ferma, o non c'è niente
+(claim blocks (→ Work File Bool))              ; =a= si ferma per questo file, e ne dice il nome
+
+(claim has-line (→ Content Line Bool))         ; ha questa riga
+(claim above    (→ Content Line Content))      ; lo stesso, con questa riga in cima
+(claim below    (→ Content Line Content))      ; lo stesso, con questa riga in fondo
+#+end_src
+
+*** =bring-is-what-you-looked-at=
+
+Arriva ciò che ~=~ mostra, e nient'altro. Un file che tu non hai toccato diventa il suo.
+
+#+begin_src capitolato
+(claim what-you-left-is-his
+  (Π ((work Work) (file File))
+    (→ (≡ (brings work) true)
+       (≡ (reviewed work file) true)
+       (≡ (yours work file) (parted work file))
+       (≡ (yours (bring work) file) (his work file)))))
+
+(claim what-is-not-reviewed-stays
+  (Π ((work Work) (file File))
+    (→ (≡ (reviewed work file) false)
+       (≡ (yours (bring work) file) (yours work file)))))
+#+end_src
+
+*** =bring-keeps-what-you-changed=
+
+Se avete cambiato tutti e due lo stesso file ci sono le tue modifiche e le sue: ogni riga che hai
+aggiunto c'è ancora, e sotto la tua il resto è com'è da lui.
+
+#+begin_src capitolato
+(claim your-lines-are-there
+  (Π ((work Work) (file File) (line Line))
+    (→ (≡ (has-line (yours work file) line) true)
+       (≡ (has-line (parted work file) line) false)
+       (≡ (has-line (yours (bring work) file) line) true))))
+
+(claim under-your-line-is-his
+  (Π ((work Work) (file File) (line Line))
+    (→ (≡ (brings work) true)
+       (≡ (reviewed work file) true)
+       (≡ (has-line (parted work file) line) false)
+       (≡ (has-line (his work file) line) false)
+       (≡ (yours work file) (above (parted work file) line))
+       (≡ (yours (bring work) file) (above (his work file) line)))))
+#+end_src
+
+*** =bring-is-all-or-nothing=
+
+Basta un file che lo ferma, e non cambia niente: né un file, né il punto da cui si riparte. E dice
+quale.
+
+#+begin_src capitolato
+(claim one-is-enough
+  (Π ((work Work) (file File))
+    (→ (≡ (blocks work file) true)
+       (≡ (brings work) false))))
+
+(claim then-no-file-changes
+  (Π ((work Work) (file File))
+    (→ (≡ (brings work) false)
+       (≡ (yours (bring work) file) (yours work file)))))
+
+(claim nor-does-where-you-parted
+  (Π ((work Work) (file File))
+    (→ (≡ (brings work) false)
+       (≡ (parted (bring work) file) (parted work file)))))
+
+(claim and-it-says-which
+  (Π ((work Work) (file File))
+    (→ (≡ (reviewed work file) true)
+       (≡ (brings work) false)
+       (Σ File (λ (which) (≡ (blocks work which) true))))))
+#+end_src
+
+*** =bring-stops-only-for-a-reason=
+
+Lo ferma una riga su cui vi scontrate, un file che non hai salvato, un file a metà di un conflitto.
+Non lo fermano due modifiche lontane, né un file che ha toccato uno solo, né uno che non si porta.
+
+#+begin_src capitolato
+(claim unsaved     (→ Work File Bool))         ; l'hai aperto in Emacs, e ci hai scritto senza salvare
+(claim half-merged (→ Work File Bool))         ; è a metà di un conflitto di git, da te o da lui
+
+(claim the-same-place-does
+  (Π ((work Work) (file File) (your-line Line) (his-line Line))
+    (→ (¬ (≡ your-line his-line))
+       (≡ (ignored work file) false)
+       (≡ (yours work file) (below (parted work file) your-line))
+       (≡ (his work file) (below (parted work file) his-line))
+       (≡ (blocks work file) true))))
+
+(claim what-is-not-saved-does
+  (Π ((work Work) (file File))
+    (→ (≡ (reviewed work file) true)
+       (≡ (unsaved work file) true)
+       (≡ (blocks work file) true))))
+
+(claim what-is-half-merged-does
+  (Π ((work Work) (file File))
+    (→ (≡ (reviewed work file) true)
+       (≡ (half-merged work file) true)
+       (≡ (blocks work file) true))))
+
+(claim two-far-lines-do-not
+  (Π ((work Work) (file File) (your-line Line) (his-line Line) (between Line))
+    (→ (≡ (unsaved work file) false)
+       (≡ (half-merged work file) false)
+       (≡ (has-line (parted work file) between) true)
+       (≡ (has-line (parted work file) your-line) false)
+       (≡ (has-line (parted work file) his-line) false)
+       (≡ (yours work file) (above (parted work file) your-line))
+       (≡ (his work file) (below (parted work file) his-line))
+       (≡ (blocks work file) false))))
+
+(claim nor-does-who-is-alone
+  (Π ((work Work) (file File))
+    (→ (≡ (unsaved work file) false)
+       (≡ (half-merged work file) false)
+       (≡ (yours work file) (parted work file))
+       (≡ (blocks work file) false))))
+
+(claim nor-what-is-not-reviewed
+  (Π ((work Work) (file File))
+    (→ (≡ (reviewed work file) false)
+       (≡ (blocks work file) false))))
+#+end_src
+
+*** =bring-again-brings-the-rest=
+
+Portato una volta, è portato: ~=~ è vuoto, anche dopo il tuo commit, e se lui corregge arriva solo la
+correzione. Se invece rimetti un file com'era, il suo lavoro lì è di nuovo da portare.
+
+#+begin_src capitolato
+(claim you-commit (→ Work Work))               ; fai il commit di tutto ciò che hai
+
+(claim they-part-again-there
+  (Π ((work Work) (file File))
+    (→ (≡ (brings work) true)
+       (≡ (ignored work file) false)
+       (≡ (parted (bring work) file) (his work file)))))
+
+(claim your-commit-does-not-move-it
+  (Π ((work Work) (file File))
+    (≡ (parted (you-commit work) file) (parted work file))))
+
+(claim what-you-throw-away-is-there-again
+  (Π ((work Work) (file File))
+    (→ (≡ (brings work) true)
+       (≡ (reviewed work file) true)
+       (≡ (yours work file) (parted work file))
+       (≡ (reviewed (you-write (bring work) file (yours work file)) file) true))))
+#+end_src
+
+*** =bring-is-only-in-your-files=
+
+Cambiano i tuoi file, e basta: il commit lo fai tu. Lui non si accorge di niente.
+
+#+begin_src capitolato
+(claim History Type)                           ; i commit, i rami, ciò che è pronto per un commit
+(claim history (→ Work History))               ; quelli tuoi e suoi
+
+(claim the-history-is-as-it-was
+  (Π ((work Work))
+    (≡ (history (bring work)) (history work))))
+
+(claim his-is-as-it-was
+  (Π ((work Work) (file File))
+    (≡ (his (bring work) file) (his work file))))
+#+end_src
+
+*** =bring-shows-in-emacs=
+
+Un file che hai aperto è ciò che c'è ora sul disco. Uno in cui stavi scrivendo non si tocca.
+
+#+begin_src capitolato
+(claim opened   (→ Work File Bool))            ; l'hai aperto in Emacs?
+(claim in-emacs (→ Work File Content))         ; com'è lì, se l'hai aperto
+
+(claim what-is-open-is-read-again
+  (Π ((work Work) (file File) (line Line))
+    (→ (≡ (brings work) true)
+       (≡ (reviewed work file) true)
+       (≡ (opened work file) true)
+       (≡ (has-line (yours (bring work) file) line) true)
+       (≡ (in-emacs (bring work) file) (yours (bring work) file)))))
+
+(claim what-you-were-writing-stays
+  (Π ((work Work) (file File))
+    (→ (≡ (unsaved work file) true)
+       (≡ (in-emacs (bring work) file) (in-emacs work file)))))
 #+end_src
 
 ** I permessi e gli strumenti
