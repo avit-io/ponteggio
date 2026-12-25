@@ -1746,40 +1746,12 @@ Se hai aperto un suo file e non l'hai salvato, si ferma e lo dice. Niente altro 
 
 Che cosa un modello può fare, e in quale cartella, lo dicono le leggi di Mestiere: si chiede prima
 di ogni cambiamento, un no chiude il piano, un «sempre» vale solo per ciò che dice, e nessun
-percorso esce dal cantiere. Qui ne resta una, su chi si può scrivere.
+percorso esce dal cantiere. Così ciò che un modello sente di un comando finito male, o di ciò che ha
+cercato. Qui ne resta una, su chi si può scrivere.
 
 | Legge                          | Che cosa dice                                             |
 |--------------------------------+-----------------------------------------------------------|
 | =tell-reaches-only-who-it-may= | si scrive solo a chi le regole degli strumenti permettono |
-
-*** =a-command-that-fails-is-said-to-fail=
-
-Un comando finito male è detto finito male, anche se non ha scritto niente: che non si è trovato niente lo dice chi cerca.
-
-#+begin_src capitolato
-(claim Printed Type)                             ; ciò che un comando ha scritto
-
-(claim said-to-fail (→ Nat Printed Bool))        ; finito così, scritto questo: il modello sente che è fallito?
-
-(claim a-command-that-fails-is-said-to-fail
-  (Π ((code Nat) (printed Printed))
-    (→ (¬ (≡ code 0))
-       (≡ (said-to-fail code printed) true))))
-#+end_src
-
-*** =what-is-found-is-as-it-is-in-the-file=
-
-Di ciò che cerca, il modello legge le righe come sono nel file: di suo c'è solo il nome del file, accorciato.
-
-#+begin_src capitolato
-(claim Written Type)                             ; una riga di un file, che può nominare la cartella
-
-(claim found (→ (List Written) (List Written)))  ; cercate tutte: come le legge il modello
-
-(claim what-is-found-is-as-it-is-in-the-file
-  (Π ((lines (List Written)))
-    (≡ (found lines) lines)))
-#+end_src
 
 ** Emacs
 

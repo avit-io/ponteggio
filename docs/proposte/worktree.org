@@ -1,152 +1,21 @@
-#+title: Proposta: un garzone sul suo worktree
-#+subtitle: Affidare un lavoro, guardarlo, tenerlo o buttarlo
+#+title: Proposta: un worktree senza garzone
+#+subtitle: Chiudere non perde il lavoro, e l'elenco lo mostra
 
-Approvata. I passi, più sotto, dicono che cosa c'è già.
+Approvata, da fare. Il resto dei worktree è fatto: com'è lo dice il
+[[file:../design.org][disegno]], perché lo dicono le [[file:../decisioni.org][decisioni]].
 
 * Il problema
 
-I garzoni di un cantiere lavorano tutti nella tua cartella, dove lavori
-anche tu.
-
-- Due che toccano lo stesso file si pestano i piedi.
-- =git diff= mescola tutto: non dice chi ha fatto che cosa.
-- Buttare il lavoro di uno senza toccare il tuo è difficile.
-- La revisione di oggi (~=~, nel canale testo) è ciò che l'agente racconta:
-  ciò che cambia la shell non c'è, e nel terminale non c'è niente.
+=k= chiude il garzone e il suo worktree resta: chiudere non perde mai il lavoro. Ma
+nell'elenco non c'è più niente che lo dica. Ci si dimentica della cartella e del ramo,
+e =D=, che direbbe che cosa si perde, non si può usare: resta =git worktree remove=, che
+non lo dice.
 
 * L'idea
 
-Un /worktree/ è una seconda cartella dello stesso repository: la storia è la
-stessa, i file sono separati.
-
-#+begin_example
-~/src/api                  la tua: nessuno la tocca
-~/src/api.ponteggio/pdf    solo del garzone
-#+end_example
-
-Serve git, e basta: *come lo usi è affare tuo*. Un ramo e una PR, un merge
-in locale, un commit su =main=: Ponteggio non lo sa, e funziona lo stesso. Non
-sa quale sia il tuo ramo principale, e non parla con GitHub. Fa due domande
-sole:
-
-- *che cosa c'è lì che nella tua cartella non c'è*: è ciò che guardi;
-- *che cosa c'è lì e in nessun altro posto*: è ciò che perderesti buttandolo.
-
-* Una giornata
-
-#+begin_example
-      s  «manca il test»
-   ┌───────────────────┐
-   ▼                   │
-lavora ──► fermo ──► = guardi ──► a porti da te ──► il commit è tuo ──► D pulisci
-                       ├────► o lo tieni in un altro modo ──► D
-                       └────► da buttare ──► D
-#+end_example
-
-1. *Apri*: =C-c p w g= nel terminale, =C-c p w S= in testo; sull'elenco =w g= e
-   =w S=. Dai un nome al lavoro (=pdf=), e gli dici che cosa fare.
-2. *Guardi*: ~=~, quando è fermo o quando vuoi.
-3. *Correggi*: =s=, e riguardi. È il giro che si fa di più.
-4. *Porti*: =a=. Le sue modifiche sono nella tua cartella, come se le avessi
-   scritte tu, e senza commit. Le provi, le cambi, e il commit lo fai tu. O lo
-   tieni in un altro modo, come tieni ogni lavoro: lo chiedi al garzone, o lo
-   fai con Magit, che dal suo buffer è già nella sua cartella.
-5. *Pulisci*: =D=.
-
-* Le scelte
-
-1. *Lo dici tu.* =+= apre nella tua cartella, per lavorarci insieme; =w= su un
-   worktree, per affidare un lavoro. Nessuna domanda agli altri, e chi lavora
-   già nella tua cartella non ci si sposta: le sue modifiche sono mescolate
-   alle tue.
-2. *Il nome è del lavoro.* =w= lo chiede e propone =AGENTE-1=. È il nome della
-   cartella e del garzone, e di un ramo, perché i suoi commit stiano da
-   qualche parte: se non ti serve lo ignori, e =D= lo toglie. Il garzone può
-   farne un altro, e non cambia niente.
-3. *Dove.* Accanto al repository, in =REPO.ponteggio/NOME=, non dentro: git e
-   gli strumenti non vedono un repository nel repository.
-4. *Parte dall'ultimo commit della tua cartella*, qualunque sia il ramo su cui
-   sei. Il resto git lo sa; si ricorda solo l'ultima cosa che hai portato.
-5. *Il cantiere resta la tua cartella*, e nell'elenco il garzone sta lì. Che
-   lavora su un worktree si legge nella sua riga.
-6. *L'ambiente è quello del cantiere*: gli stessi programmi che hai tu. Un
-   =.envrc= che git non conosce nel worktree non c'è, e uno che c'è chiederebbe
-   =direnv allow= a ogni lavoro. Se lo permetti, nel terminale vale il suo.
-7. *Portare non è unire.* Non tocca la storia: né la tua, né la sua.
-8. *Ponteggio non fa commit, non unisce e non manda niente in giro.* Lo fanno
-   già il garzone, Magit, tu.
-
-* Come va
-
-** Guardare: ~=~
-
-In =diff-mode=, tutto ciò che c'è lì e non nella tua cartella: i commit, le
-modifiche non committate, i file nuovi. Ciò che git ignora no: ci sarebbe
-ogni =node_modules=. =RET= su un pezzo apre il file del garzone in quel punto.
-
-Si guarda tutto il worktree, anche se il cantiere è una cartella del
-repository: il garzone può aver cambiato altro, e va visto.
-
-Si parte dal punto in cui i due si separano, o da ciò che hai già portato. Così
-se tu vai avanti le tue modifiche non si mescolano, se il garzone si riallinea
-a te il diff resta il suo, e un file che da te è già uguale non c'è. Il suo
-indice non si tocca.
-
-Nel canale testo ~=~ c'è già: sono le modifiche che l'agente racconta. Senza un
-worktree restano quelle; con un worktree si legge dal disco, che sa anche ciò
-che ha cambiato la shell. Un garzone nel terminale senza worktree non ha né
-l'uno né l'altro, e lo dice.
-
-** Portare: =a=
-
-Porta nella tua cartella ciò che ~=~ mostra, senza commit e senza toccare
-l'indice. Prima lo dice:
-
-#+begin_example
-pdf: porto 3 file nella tua cartella? (y or n)
-#+end_example
-
-- *Le tue modifiche a metà restano.* Se avete cambiato righe diverse dello stesso
-  file, ci sono tutte e due.
-- *O tutto, o niente.* Se vi scontrate su una riga non cambia niente, e dice su
-  quali file. Chiedi al garzone di riallinearsi a te, o guardi ~=~ e scegli.
-- *Si può rifare.* Porti, trovi un difetto, glielo dici con =s=, lui corregge,
-  porti di nuovo: arriva solo la correzione, anche se intanto hai fatto il
-  commit.
-- *Se lo butti, torna.* Riporti un file com'era, con Magit o a mano: il lavoro
-  su quel file da te non c'è più, e ~=~ e =a= lo ridanno. Vale se il file è
-  proprio com'era: se l'hai cambiato anche tu, resta portato.
-- *Un file che hai aperto e non salvato ferma tutto*, se è fra quelli da
-  portare, e =a= ne dice il nome. Gli altri non c'entrano. I file aperti e
-  salvati si rileggono da soli.
-- *Si rifiuta se un file è a metà di un conflitto*, da lui o da te: porterebbe
-  i segni di git nei tuoi file. Se il garzone sta ancora lavorando lo dice nella
-  domanda. Arriva ciò che c'è quando dici di sì.
-
-** Pulire, o buttare: =D=
-
-Dice che cosa c'è solo lì, e chiede:
-
-#+begin_example
-pdf: non c'è niente che sia solo qui. Lo tolgo? (y or n)
-pdf: 2 commit e 3 file sono solo qui, e si perdono. Lo tolgo lo stesso? (yes or no)
-#+end_example
-
-Un commit che è anche in un altro ramo, tuo o mandato altrove, non si perde; e
-nemmeno un file che da te è uguale: dopo averlo portato, =D= non ha niente da
-dire. Se nel frattempo l'hai cambiato o buttato, torna a dirlo.
-Ciò che git ignora in ~=~ non si è visto: se c'è, e da te non è uguale, lo dice
-per nome, come =.envrc= o =node_modules/=.
-Poi ferma il garzone, chiude il buffer, toglie la cartella, il ramo su cui è, e
-quello che le aveva dato. I commit che dice sono quelli che si perdono togliendo
-questi. Ciò che è stato mandato altrove non lo tocca.
-
-** Chiudere il garzone
-
-=k= chiude il buffer; il worktree resta. *Chiudere non perde mai il lavoro.*
-L'elenco lo mostra sotto il suo cantiere, senza garzone, anche dopo aver
-riavviato Emacs. Lì ~=~ lo guarda, =D= lo pulisce, =w= ci mette un garzone,
-=RET= apre la cartella.
+L'elenco lo mostra sotto il suo cantiere, senza garzone, anche dopo aver riavviato
+Emacs. Lì ~=~ lo guarda, =a= lo porta, =D= lo pulisce, =w= ci mette un garzone, =RET= apre la
+cartella.
 
 #+begin_example
 api  ~/src/api/
@@ -155,34 +24,11 @@ api  ~/src/api/
  login                         worktree   -          2 commit, 1 file
 #+end_example
 
-* Le leggi
+* La legge
 
-Quelle di aprire, di guardare, di portare e di pulire sono nel [[file:../design.org][disegno]].
-
-| Legge                          | Che cosa dice                                                                 |
-|--------------------------------+-------------------------------------------------------------------------------|
-| =close-keeps-the-worktree=     | chiudere il garzone, o Emacs, lascia worktree e ramo, e l'elenco li mostra    |
-
-* I passi
-
-1. /Fatto./ *Dove lavora, nel valore.* Il garzone ha il cantiere e, se c'è,
-   il worktree.
-2. /Fatto./ *Aprire*: =w= come prefisso, =C-c p w=.
-3. /Fatto./ *Guardare*: ~=~, dal disco, anche dall'elenco.
-4. /Fatto./ *Portare*: =a=, dall'elenco e dal suo buffer.
-5. /Fatto./ *Pulire*: =D=, dall'elenco e dal suo buffer.
-6. *Il worktree senza garzone* nell'elenco.
-
-* Che cosa non fa
-
-- *I conflitti non spariscono.* Due lavori sulla stessa riga si scontrano
-  quando li metti insieme.
-- *Non copia ciò che git non conosce*: =node_modules=, una build. Ciò che hai
-  a metà e non hai committato, il garzone non lo vede.
-- *Riconosce ciò che è uguale, non ciò che somiglia.* Un file portato e poi
-  cambiato da te torna in ~=~ se il garzone si riallinea, e =D= lo conta fra ciò
-  che si perde.
-- *Fuori da git* =w= dice che non c'è un repository.
+| Legge                      | Che cosa dice                                                              |
+|----------------------------+----------------------------------------------------------------------------|
+| =close-keeps-the-worktree= | chiudere il garzone, o Emacs, lascia worktree e ramo, e l'elenco li mostra |
 
 * Da provare con un agente vero
 
