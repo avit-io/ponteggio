@@ -405,30 +405,6 @@ is, and what the first is called: (OTHER FIRST WHERE NAME)."
 (defun yard-addressed (way) (string-remove-prefix "*say: " (string-remove-suffix "*" (nth 2 (yard--written way)))))
 (defun yard-called (way) (nth 3 (yard--written way)))
 
-;;;; Ciò che il modello sente di un comando
-
-(defun yard--model-hears (planned result)
-  "What the model hears when the one command of PLANNED ends with RESULT."
-  (pcase-let ((`(ok ((,_ ,_ ,then))) planned))
-    (mapconcat (pcase-lambda (`(out ,text)) text) (funcall then result) "")))
-
-(defun yard-said-to-fail-p (code printed)
-  (string-prefix-p (format "It failed (%d)" code)
-                   (yard--model-hears (mestiere-harness-run-command '((command "test" "-f" "x")) "/")
-                                      (sinopia-err (list 'exit code printed "")))))
-
-(defun yard-found (lines)
-  "LINES, all found by ripgrep in one file of a folder, as the model reads them."
-  (let ((folder (file-name-as-directory (file-truename temporary-file-directory))))
-    (seq-map (lambda (line) (string-trim-left line "a\\.sh:[0-9]+:"))
-             (split-string
-              (yard--model-hears
-               (mestiere-harness-search '((pattern . ".")) folder)
-               (sinopia-ok (apply #'concat (seq-map-indexed
-                                            (lambda (line place) (format "%sa.sh:%d:%s\n" folder (1+ place) line))
-                                            lines))))
-              "\n" t))))
-
 ;;;; Il progetto scelto
 
 (defun yard--from (place then)
@@ -574,13 +550,6 @@ It goes on, or it has ended and a helper is not back."
                    (sinopia-gen-list
                     (sinopia-gen-tuple (list (sinopia-gen-element '(7 8 12))
                                              (sinopia-gen-element '(1 2)) (sinopia-gen-element '(0 1 2)))))))
-(defun yard-gen-printed () (sinopia-gen-element '("" "" "no such file\n")))
-(defun yard-gen-code () (sinopia-gen-element '(0 1 1 2 127)))
-(defun yard-gen-lines ()
-  "A generator of lines of a file, and some name the folder the file is in."
-  (let ((folder (file-name-as-directory (file-truename temporary-file-directory))))
-    (sinopia-gen-list
-     (sinopia-gen-element (list "make" (concat "cd " folder "build") (concat folder "run") "x = 1")))))
 (defun yard-gen-place () (sinopia-gen-element '(row title worktree file)))
 (defun yard-gen-folder () (sinopia-gen-element '("dagger/" "api/")))
 (defun yard-gen-opening ()

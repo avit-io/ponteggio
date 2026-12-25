@@ -15,7 +15,7 @@ spiega perché.
 - *8. Il terminale.* Esce da =ponteggio-agents= e dai garzoni.
 - *9. La guida e il README.* Le parole del glossario, dove mancano.
 
-Le funzioni nuove, [[file:proposte/worktree.org][worktree]] compreso, vengono dopo.
+Le funzioni nuove, che sono nelle [[file:proposte/][proposte]], vengono dopo.
 
 * Le leggi
 

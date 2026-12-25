@@ -368,6 +368,7 @@ your last commit and in his; and the names he has touched."
       ,@(when (member '(clean) work)
           `((kept . ,(cons now (seq-map (lambda (commit) (review-test--committed yours commit)) commits)))))
       ,@(unless gone (review-test--while-there yours his known))
+      ,@(when (member work review-test--stories) (review-test--before-one-acts yours his))
       . ,known)))
 
 (defun review-test--while-there (yours his known)
@@ -375,22 +376,25 @@ your last commit and in his; and the names he has touched."
   `((parted . ,(review-test--parted known (review-test--contents yours)))
     (in-emacs . ,(review-test--in-emacs yours))
     (his-in-emacs . ,(review-test--in-emacs his))
-    (his-head . ,(review-test--head his))
     (half . ,(seq-mapcat (lambda (top)
                            (split-string (ponteggio-worktree-test--git top "diff" "--name-only" "-z"
                                                                        "--diff-filter=U")
                                          "\0" t))
                          (list yours his)))
     (history . ,(list (review-test--history yours) (review-test--history his)))
+    ,@(pcase-exhaustive (ponteggio-worktree-changes yours his)
+        (`(ok ,patch) `((patch . ,patch) (reviewed . ,(review-test--names patch)))))))
+
+(defun review-test--before-one-acts (yours his)
+  "What the claims ask of YOURS and HIS only as the story leaves them, and not of what is after."
+  `((his-head . ,(review-test--head his))
     (to-bring . ,(ponteggio-worktree-to-bring yours his))
     (only-there . ,(ponteggio-worktree-only-there yours his))
     (ignored . ,(split-string (ponteggio-worktree-test--git
                                his "ls-files" "-z" "--others" "--ignored" "--exclude-standard")
                               "\0" t))
     (commits . ,(ponteggio-worktree-test--git
-                 his "rev-list" (concat (review-test--head yours) "..HEAD")))
-    ,@(pcase-exhaustive (ponteggio-worktree-changes yours his)
-        (`(ok ,patch) `((patch . ,patch) (reviewed . ,(review-test--names patch)))))))
+                 his "rev-list" (concat (review-test--head yours) "..HEAD")))))
 
 (defvar review-test--works (make-hash-table :test 'equal)
   "The works that were tried, each with what `review-test--after' gives of it.")

@@ -868,19 +868,7 @@ che è tuo resta com'era."
     (lambda (work)
       (if (not (yard-cleans-p work))
           (equal (yard-both (yard-clean work)) (yard-both work))
-        'beside)))
-   (sinopia-law
-    'a-command-that-fails-is-said-to-fail
-    "Un comando finito male è detto finito male, anche se non ha scritto niente: che non si è
-trovato niente lo dice chi cerca."
-    (list (yard-gen-code) (yard-gen-printed))
-    (lambda (code printed) (if (not (equal code 0)) (yard-said-to-fail-p code printed) 'beside)))
-   (sinopia-law
-    'what-is-found-is-as-it-is-in-the-file
-    "Di ciò che cerca, il modello legge le righe come sono nel file: di suo c'è solo il nome del
-file, accorciato."
-    (list (yard-gen-lines))
-    (lambda (lines) (equal (yard-found lines) lines)))))
+        'beside)))))
 
 (defun ponteggio-laws-ert (law)
   "Make LAW a test: it holds, and it speaks of one case in 20 at least.

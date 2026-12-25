@@ -137,12 +137,23 @@ not to be asked again, n is no; q leaves it as it is."
 
 ;;;; The acts
 
+(defun ponteggio-acts--garzone ()
+  "The garzone one acts on: at point in the list, or that of the buffer one is on."
+  (if (derived-mode-p 'ponteggio-list-mode) (ponteggio-list-garzone) (current-buffer)))
+
+(defun ponteggio-acts--on-worktree ()
+  "As `ponteggio-acts--garzone', for what is done on a worktree only."
+  (let ((buffer (ponteggio-acts--garzone)))
+    (pcase (buffer-local-value 'ponteggio-buffer-what buffer)
+      (`(garzone ,_ ,_ ,_ ,_ ,(pred stringp)) buffer)
+      (_ (user-error "It has no worktree: it works in your folder")))))
+
 (defun ponteggio-answer ()
   "Answer what a garzone asks: show all of it, and there y, ! or n.
 It is the one at point in the list, or that of the buffer one is on.  In a
 terminal the agent asks by itself: go to it."
   (interactive nil ponteggio-list-mode ponteggio-sessione-mode)
-  (let ((buffer (if (derived-mode-p 'ponteggio-list-mode) (ponteggio-list-garzone) (current-buffer))))
+  (let ((buffer (ponteggio-acts--garzone)))
     (unless (eq (car (buffer-local-value 'ponteggio-buffer-state buffer)) 'waiting)
       (user-error "It asks nothing"))
     (if (ponteggio-text-p (buffer-local-value 'ponteggio-buffer-what buffer))
@@ -157,18 +168,11 @@ worktree of its own it is what is there and not in your folder, read from the
 disk.  With no worktree it is what it tells, if one speaks to it in text: the
 changes of its last turn, or with a prefix argument, ALL, of the whole session."
   (interactive "P" ponteggio-list-mode ponteggio-sessione-mode)
-  (let ((buffer (if (derived-mode-p 'ponteggio-list-mode) (ponteggio-list-garzone) (current-buffer))))
+  (let ((buffer (ponteggio-acts--garzone)))
     (pcase (buffer-local-value 'ponteggio-buffer-what buffer)
       (`(garzone ,_ ,_ ,_ ,_ ,(pred stringp)) (ponteggio-worktree-review buffer))
       ((pred ponteggio-text-p) (ponteggio-sessione-review buffer all))
       (_ (user-error "It has no worktree, and in a terminal it does not tell what it changes")))))
-
-(defun ponteggio-acts--on-worktree ()
-  "The garzone on a worktree that is at point in the list, or that one is on."
-  (let ((buffer (if (derived-mode-p 'ponteggio-list-mode) (ponteggio-list-garzone) (current-buffer))))
-    (pcase (buffer-local-value 'ponteggio-buffer-what buffer)
-      (`(garzone ,_ ,_ ,_ ,_ ,(pred stringp)) buffer)
-      (_ (user-error "It has no worktree: it works in your folder")))))
 
 (defun ponteggio-bring ()
   "Bring to your folder what a garzone has done on its worktree, if you say so.
